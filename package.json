@@ -13,5 +13,8 @@
     "dev:web": "npm --workspace @pricelens/web run dev",
     "docker:up": "docker compose up --build",
     "docker:down": "docker compose down"
+  },
+  "overrides": {
+    "sharp": "0.35.3"
   }
 }

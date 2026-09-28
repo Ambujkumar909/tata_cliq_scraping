@@ -10,7 +10,7 @@
  */
 import sharp from 'sharp';
 
-function rgb2lab(r, g, b) {
+export function rgb2lab(r, g, b) {
   let R = r / 255, G = g / 255, B = b / 255;
   R = R > 0.04045 ? ((R + 0.055) / 1.055) ** 2.4 : R / 12.92;
   G = G > 0.04045 ? ((G + 0.055) / 1.055) ** 2.4 : G / 12.92;

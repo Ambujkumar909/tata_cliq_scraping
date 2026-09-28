@@ -44,7 +44,9 @@ const ttlWindow = (hours?: number | null) => {
 };
 
 const matchTypeTone = (t?: string | null) =>
-  t === 'EXACT MATCH' ? 'bg-emerald-500 text-ink-950'
+  t === 'DITTO SKU' ? 'bg-emerald-600 text-white'
+  : t === 'NEEDS REVIEW' ? 'bg-amber-400 text-ink-950'
+  : t === 'EXACT MATCH' ? 'bg-emerald-500 text-ink-950'
   : t === 'CLOSE MATCH' ? 'bg-sky-500 text-ink-950'
   : t === 'PARTIAL MATCH' ? 'bg-amber-500 text-ink-950'
   : 'bg-slate-200 dark:bg-white/[0.1] text-slate-600 dark:text-white/70';

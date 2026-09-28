@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { Archive, Zap, FileSpreadsheet, Upload } from 'lucide-react';
+import { Archive, Zap, FileSpreadsheet, Upload, ShieldCheck } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { Comparison, ProductListItem, Stats } from '@/lib/types';
 import { Logo } from '@/components/ui';
@@ -18,6 +18,21 @@ import { ExportModal } from '@/components/ExportModal';
 import { ImportModal } from '@/components/ImportModal';
 
 const PAGE_SIZE = 24;
+
+/** Audit-queue shortcut; the count is the number of pairs waiting on a human. */
+function ReviewLink() {
+  const [n, setN] = useState<number | null>(null);
+  useEffect(() => { api.review().then((q) => setN(q.total)).catch(() => {}); }, []);
+  return (
+    <Link
+      href="/review"
+      className="flex items-center gap-1.5 rounded-full bg-slate-100 px-3.5 py-2 font-medium text-slate-600 transition hover:bg-slate-200 hover:text-slate-900 dark:bg-white/[0.06] dark:text-white/70 dark:hover:bg-white/[0.12] dark:hover:text-white"
+    >
+      <ShieldCheck size={13} /> Review
+      {n ? <span className="rounded-full bg-amber-400 px-1.5 text-[10px] font-bold text-ink-950">{n}</span> : null}
+    </Link>
+  );
+}
 
 export default function Home() {
   const [stats, setStats] = useState<Stats | null>(null);
@@ -110,6 +125,7 @@ export default function Home() {
           >
             <FileSpreadsheet size={13} /> Export
           </button>
+          <ReviewLink />
           <Link
             href="/reports"
             className="flex items-center gap-1.5 rounded-full bg-slate-100 px-3.5 py-2 font-medium text-slate-600 transition hover:bg-slate-200 hover:text-slate-900 dark:bg-white/[0.06] dark:text-white/70 dark:hover:bg-white/[0.12] dark:hover:text-white"

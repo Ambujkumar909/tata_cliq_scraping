@@ -48,7 +48,15 @@ services:
       # stack is fully functional without Ajio charts.
       CHART_HARVEST: ${CHART_HARVEST:-false}
       CHART_HARVEST_GAP_MS: ${CHART_HARVEST_GAP_MS:-40000}
-      CHROME_PATH: ${CHROME_PATH:-/usr/bin/chromium-browser}
+      CHROME_PATH: ${CHROME_PATH:-/usr/bin/chromium}
+      # Ditto SKU check — see .env.example for what each knob does.
+      GARMENT_VERIFY: ${GARMENT_VERIFY:-true}
+      GARMENT_DITTO: ${GARMENT_DITTO:-0.90}
+      GARMENT_DITTO_CONFLICT: ${GARMENT_DITTO_CONFLICT:-0.95}
+      GARMENT_DE_MAX: ${GARMENT_DE_MAX:-12}
+      GARMENT_DE_REJECT: ${GARMENT_DE_REJECT:-20}
+      AUDIT_MIN: ${AUDIT_MIN:-0.85}
+      AUDIT_MIN_FOOTWEAR: ${AUDIT_MIN_FOOTWEAR:-0.80}
       INGEST_TARGET_COUNT: ${INGEST_TARGET_COUNT:-2000}
       # Saved comparisons are replayed for this long before re-scraping.
       REPORT_TTL_HOURS: ${REPORT_TTL_HOURS:-168}

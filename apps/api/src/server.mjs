@@ -12,6 +12,7 @@ import metaRoutes from './routes/meta.mjs';
 import productRoutes from './routes/products.mjs';
 import exportRoutes from './routes/export.mjs';
 import importRoutes from './routes/import.mjs';
+import reviewRoutes from './routes/review.mjs';
 import { importJobs } from './import/jobs.mjs';
 import { prewarmMyntra } from './sources/myntra.mjs';
 
@@ -50,6 +51,7 @@ async function build() {
   app.register(productRoutes, { prefix: '/api' });
   app.register(exportRoutes, { prefix: '/api' });
   app.register(importRoutes, { prefix: '/api' });
+  app.register(reviewRoutes, { prefix: '/api' });
 
   app.get('/', async () => ({ name: 'PriceLens API', docs: '/api/health' }));
 

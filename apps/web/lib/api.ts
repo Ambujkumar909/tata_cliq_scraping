@@ -1,7 +1,7 @@
 import type {
   ProductPage, Comparison, Stats, Insights, MatchReport, ResolveResult, SavedReportPage,
   RecentSearchPage, ExportFacets, ExportFilters, ExportPreview, ExportFormat,
-  ImportJob, ImportPreview,
+  ImportJob, ImportPreview, ReviewQueue,
 } from './types';
 
 const BASE =
@@ -96,6 +96,18 @@ export const api = {
    */
   prefetch: (id: string) => {
     fetch(`${BASE}/products/${id}/prefetch`, { method: 'POST' }).catch(() => {});
+  },
+
+  /** The audit queue: only the highly doubtful pairs, closest calls first. */
+  review: () => get<ReviewQueue>('/review'),
+
+  /** A reviewer's decision on one pair. Binding for that pair, and it trains the thresholds. */
+  verdict: async (body: { cliqId: string; platform: string; verdict: 'same' | 'different' }) => {
+    const res = await fetch(`${BASE}/review/verdict`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    if (!res.ok) await fail(res, '/review/verdict');
+    return res.json() as Promise<{ remaining: number; thresholds: ReviewQueue['thresholds'] }>;
   },
 
   /** Every comparison already generated and saved, newest first. */

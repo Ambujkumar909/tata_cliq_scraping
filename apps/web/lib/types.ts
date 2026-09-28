@@ -450,3 +450,26 @@ export interface ExportPreview {
     position: string;
   }[];
 }
+
+export interface ReviewSide {
+  id?: string; brand?: string; title?: string; image?: string | null; images?: string[];
+  url?: string | null; mrp?: number | null; price?: number | null; color?: string | null;
+}
+
+export interface ReviewItem {
+  cliqId: string;
+  platform: 'myntra' | 'ajio';
+  platformLabel: string;
+  garmentScore: number | null;
+  threshold: number | null;
+  labelConflict: boolean;
+  anchor: ReviewSide;
+  candidate: ReviewSide;
+  matchedAt: string;
+}
+
+export interface ReviewQueue {
+  total: number;
+  items: ReviewItem[];
+  thresholds: { agree: number; conflict: number; labels: number };
+}

@@ -32,6 +32,8 @@ import {
 import { hardGates, cheapEvidence, fullEvidence, classify, explain } from './evidence.mjs';
 import { fetchImageSignature, regionForGarment } from '../lib/imagesim.mjs';
 import { canonicalAttributes, contentQuality } from '../lib/attributes.mjs';
+import { anchorGallery, garmentScore } from '../lib/garmentsim.mjs';
+import { getVerdict, learnedThresholds } from './verdicts.mjs';
 
 const SOURCES = {
   myntra: { search: searchMyntra, detail: fetchMyntraDetail },
@@ -64,6 +66,66 @@ const AMBIGUITY_DELTA = 0.04;
 const AMBIGUITY_PRICE_TIE = 0.02;
 // ...and is broken when the winner's image evidence clearly dominates.
 const IMAGE_DOMINANCE = 0.12;
+// Garment identity is checked on at most this many viable candidates, best
+// first, stopping at the first verified ditto. Each check costs one garment
+// parse (~0.8s CPU) unless the image is already cached.
+// ponytail: fixed cap; raise it (or pre-warm galleries on import) if audits show dittos ranked lower.
+const GARMENT_TOP = 4;
+// Below the ditto threshold but at or above this, a pair is too close to call
+// and goes to a human; below it, it is a clear "no ditto". Measured on the 80
+// hand-labelled products: [0.85, 0.90) held 2 of the 3 dittos the automatic
+// gate missed, at ~17% of compared pairs — 35/36 dittos found with the audit.
+const AUDIT_MIN = Number(process.env.AUDIT_MIN || 0.85);
+// Flat-lay shoe photos defeat the garment parser, so true footwear dittos score
+// lower on shape (an audited U.S. Polo sneaker ditto sat at 0.835). Footwear
+// only ever goes to REVIEW on this wider band — it never auto-verifies on it.
+const AUDIT_MIN_FOOTWEAR = Number(process.env.AUDIT_MIN_FOOTWEAR || 0.80);
+// Garment-COLOUR agreement: Δe between the two parsed garments. Shape alone
+// cannot tell one polo from the same polo in another colourway (Lacoste
+// L.12.12 royal blue vs navy passed shape at 0.93). On the 80 hand-labelled
+// products true dittos sit at median Δe 0.4, 90% under 4.4; the colourway
+// siblings at 14.1, 19.9 and 61.2.
+const GARMENT_DE_MAX = Number(process.env.GARMENT_DE_MAX || 12);
+const GARMENT_DE_REJECT = Number(process.env.GARMENT_DE_REJECT || 20);
+
+/**
+ * Layer 4 — the ditto decision.
+ *
+ *   human     a reviewer's verdict — binding
+ *   verified  garment identity at or above the (self-learned) threshold
+ *   review    highly doubtful: just under it — queued for a human
+ *   none      clearly not the same garment — reported as no ditto
+ *   unchecked nothing could be parsed (models missing, images unreachable) — legacy behaviour, flagged
+ */
+async function pickDitto(anchorCtx, sourceName, viable) {
+  const pinned = viable.find((v) => getVerdict(anchorCtx.product.id, sourceName, v.c.id)?.verdict === 'same');
+  if (pinned) return { best: pinned, verification: { level: 'human' } };
+  const gallery = anchorCtx.garment;
+  const th = learnedThresholds();
+  let top = null;
+  for (const v of viable.slice(0, GARMENT_TOP)) {
+    const labelConflict = Boolean(v.g.colorConflict);
+    const threshold = labelConflict ? th.conflict : th.agree;
+    const g = await garmentScore(gallery, v.c.image, threshold);
+    const score = g?.score ?? null, dE = g?.dE ?? null;
+    v.garment = { score, dE, labelConflict, threshold };
+    // Same shape in a different colour is a colourway sibling: keep looking —
+    // the right colourway is often the next candidate. No colour evidence at
+    // all (flat-lay shoes the parser cannot cut out) never auto-verifies: all
+    // 10 such audited pairs were different products, one of them a Nike at
+    // 0.93 on shape with the swoosh in another colour.
+    const colourOk = dE != null && dE <= GARMENT_DE_MAX;
+    if (score != null && score >= threshold && colourOk) return { best: v, verification: { level: 'verified', ...v.garment } };
+    if (score != null && (!top || score > top.garment.score)) top = v;
+  }
+  // No candidate could be parsed at all (models missing, images unreachable):
+  // that is "not checked", never evidence of "no ditto".
+  if (!top) return { best: viable[0], verification: { level: 'unchecked' } };
+  const { score, dE } = top.garment;
+  const auditMin = anchorCtx.imageRegion === 'footwear' ? AUDIT_MIN_FOOTWEAR : AUDIT_MIN;
+  const level = score >= auditMin && !(dE != null && dE > GARMENT_DE_REJECT) ? 'review' : 'none';
+  return { best: top, verification: { level, ...top.garment } };
+}
 
 /**
  * Cheap colour-name affinity, used ONLY to order finalists.
@@ -291,7 +353,10 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
   // answerable from the response itself, not by re-instrumenting the server.
   const timing = { searchMs, enrichMs: Date.now() - tEnrich, enriched: scored.length };
 
-  const viable = scored.filter((s) => !s.rejected).sort((a, b) => (b.ev.score ?? 0) - (a.ev.score ?? 0));
+  // A pair a reviewer called DIFFERENT is never proposed again, however well it scores.
+  const viable = scored
+    .filter((s) => !s.rejected && getVerdict(anchor.id, sourceName, s.c.id)?.verdict !== 'different')
+    .sort((a, b) => (b.ev.score ?? 0) - (a.ev.score ?? 0));
 
   if (!viable.length) {
     const c = scored[0];
@@ -303,14 +368,40 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
     };
   }
 
-  const best = viable[0];
-  let cls = classify(best.ev.score, minScore);
+  const tGarment = Date.now();
+  const { best, verification } = await pickDitto(anchorCtx, sourceName, viable);
+  timing.garmentMs = Date.now() - tGarment;
+  const dittoProven = verification.level === 'verified' || verification.level === 'human';
+
+  // A look-alike is not a match. Report "no ditto" and keep the nearest
+  // candidate for reference — never present it as the same product.
+  if (verification.level === 'none') {
+    return {
+      status: 'no_match',
+      query,
+      scanned: candidates.length,
+      rejectedBy: 'not_ditto',
+      verification,
+      nearest: {
+        brand: best.c.brand, title: best.c.title, price: best.c.price, mrp: best.c.mrp,
+        url: best.c.url, image: best.c.image, score: best.ev.score, garmentScore: verification.score ?? null,
+      },
+    };
+  }
+
+  // Garment identity outranks the text-evidence tiers: a verified ditto is an
+  // exact match even when titles are terse or the MRP differs (that is a price
+  // finding, not a disqualifier); a doubtful pair must reach the audit queue.
+  let cls = dittoProven ? { type: 'DITTO SKU', surfaced: true }
+    : verification.level === 'review' ? { type: 'NEEDS REVIEW', surfaced: true }
+    : classify(best.ev.score, minScore);
   const reason = explain(best.ev, best.g);
+  if (dittoProven) reason.why.unshift(verification.level === 'human' ? 'Confirmed same product by a reviewer' : `Same garment verified from photos (${Math.round(verification.score * 100)}%)`);
 
   // A surviving colour-label conflict can never be an EXACT/CLOSE match. The
   // pixels agree but the retailers disagree about the colourway, so the SKU is
   // unproven — report it as PARTIAL and say why, rather than claiming 86%.
-  if (best.g.colorConflict && cls.surfaced) {
+  if (best.g.colorConflict && cls.surfaced && !dittoProven && verification.level !== 'review') {
     cls = { type: 'PARTIAL MATCH', surfaced: true };
     reason.differences.unshift(
       `Colour label differs (${best.g.reasons.color.anchor} vs ${best.g.reasons.color.cand}) — verify manually`,
@@ -320,7 +411,7 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
   // ── Strict-SKU surfacing gates (audit-derived, see constants above) ──
   let rejectedBy = null;
   if (!cls.surfaced) rejectedBy = 'low_confidence';
-  else if (strictSku) {
+  else if (strictSku && !dittoProven && verification.level !== 'review') {
     const aM = anchor.mrp, cM = best.c.mrp;
     const mrpDelta = aM != null && cM != null ? Math.abs(aM - cM) / Math.max(aM, cM) : null;
     // Identity override: a shared brand-issued model code plus an agreeing
@@ -339,7 +430,8 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
       // DISAGREE on price — if they all cost the same, the price-intelligence
       // answer is identical whichever sibling is the true SKU.
       const bestImg = best.ev.detail?.image?.score ?? null;
-      const rivals = viable.slice(1).filter((v) => {
+      // A proven garment identity is not a tie, whatever the text scores say.
+      const rivals = dittoProven ? [] : viable.filter((v) => v !== best).filter((v) => {
         if ((best.ev.score ?? 0) - (v.ev.score ?? 0) > AMBIGUITY_DELTA) return false;
         if (v.c.id === best.c.id) return false;
         if (v.c.price == null || best.c.price == null) return false;
@@ -384,6 +476,7 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
   const d = best.candCtx.detail;
   return {
     status: 'matched',
+    verification,
     timing,
     query,
     scanned: candidates.length,
@@ -465,7 +558,11 @@ export async function matchAnchor(anchorRaw, { minScore = 0.58, strictSku = true
     garment: anchor.garment || garmentFromCategoryPath(detail?.categoryPath),
     gender: anchor.gender || genderFromDetail(detail),
   };
-  const anchorCtx = { product: resolved, detail, imageSig, imageRegion };
+  // Started now, awaited per source after its search: CLIQ's gallery is parsed
+  // while Myntra and Ajio are still answering.
+  const garment = anchorGallery([anchor.image, ...(detail?.images ?? [])], imageRegion);
+  garment.at(0); // warm the hero while the searches run
+  const anchorCtx = { product: resolved, detail, imageSig, imageRegion, garment };
   const anchorMs = Date.now() - tStart;
 
   const names = Object.keys(SOURCES);

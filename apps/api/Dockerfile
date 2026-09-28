@@ -1,17 +1,30 @@
 # ── PriceLens API ─────────────────────────────────────────────
-FROM node:22-alpine AS deps
+# Debian slim, not Alpine: the garment-identity models run on onnxruntime,
+# which ships glibc builds only — on musl the ditto check cannot load.
+FROM node:22-bookworm-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json* ./
 RUN npm ci --omit=dev || npm install --omit=dev
 
-FROM node:22-alpine AS runner
+# The two garment-identity models (~52 MB: SegFormer clothes parser + DINOv2
+# small, both 8-bit) are fetched HERE, at build time, so the running server
+# never downloads anything. --build-arg WITH_MODELS=false skips them; the ditto
+# check then reports 'unchecked' and matching falls back to text + image.
+ARG WITH_MODELS=true
+ENV MODEL_DIR=/app/models
+COPY src ./src
+COPY scripts ./scripts
+RUN mkdir -p /app/models && if [ "$WITH_MODELS" = "true" ]; then node scripts/fetch-models.mjs; fi
+
+FROM node:22-bookworm-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 # The PDF export needs a font carrying the rupee sign. PDF's built-in Helvetica
 # has no glyph for U+20B9 and prints a blank box, which on a pricing document
 # is worse than no export at all. Noto Sans carries it; the exporter falls back
 # to "Rs." if this package is ever absent.
-RUN apk add --no-cache font-noto
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-noto-core \
+ && rm -rf /var/lib/apt/lists/*
 
 # ── Optional: browser for Ajio's PDP tier ─────────────────────
 # Ajio's product-detail API only answers requests originating inside a real
@@ -23,11 +36,14 @@ RUN apk add --no-cache font-noto
 #   docker compose build --build-arg WITH_BROWSER=true api
 ARG WITH_BROWSER=false
 RUN if [ "$WITH_BROWSER" = "true" ]; then \
-      apk add --no-cache chromium xvfb xvfb-run dbus ttf-freefont; \
+      apt-get update && apt-get install -y --no-install-recommends chromium xvfb xauth dbus fonts-freefont-ttf \
+      && rm -rf /var/lib/apt/lists/*; \
     fi
-ENV CHROME_PATH=/usr/bin/chromium-browser
+ENV CHROME_PATH=/usr/bin/chromium
 
 COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/models ./models
+ENV MODEL_DIR=/app/models
 COPY package.json ./
 COPY src ./src
 COPY scripts ./scripts

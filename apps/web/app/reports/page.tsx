@@ -13,7 +13,9 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 const PAGE_SIZE = 24;
 
 const matchTone = (t: string) =>
-  t === 'EXACT MATCH' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+  t === 'DITTO SKU' ? 'bg-emerald-600/20 text-emerald-700 dark:text-emerald-300'
+  : t === 'NEEDS REVIEW' ? 'bg-amber-400/20 text-amber-700 dark:text-amber-300'
+  : t === 'EXACT MATCH' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
   : t === 'CLOSE MATCH' ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300'
   : t === 'PARTIAL MATCH' ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
   : 'bg-slate-100 dark:bg-white/[0.06] text-slate-500 dark:text-white/50';

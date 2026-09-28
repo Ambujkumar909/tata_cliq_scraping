@@ -57,7 +57,11 @@ const JOB_KEY = (id) => `${PREFIX}:job:${id}`;
 // measurements from every platform, with mismatches flagged). Same reasoning as
 // v6 — verdicts are unchanged, but a v6 record has no `sizeChart`, so replaying
 // one renders the new section permanently empty. Orphan them.
-export const MATCHER_VERSION = 'v7';
+//
+// v8: every matched competitor now carries a garment-identity `verification`
+// (verified / review / human), and look-alikes that fail it are no longer
+// reported as matches at all. v7 records were decided without it — orphan them.
+export const MATCHER_VERSION = 'v8';
 export const fingerprint = () =>
   `${MATCHER_VERSION}-s${config.strictSku ? 1 : 0}-m${String(config.matchMinScore).replace('.', '')}`;
 
