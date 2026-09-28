@@ -43,6 +43,7 @@ export const DITTO_MIN = Number(process.env.GARMENT_DITTO || 0.90);
 export const DITTO_MIN_LABEL_CONFLICT = Number(process.env.GARMENT_DITTO_CONFLICT || 0.95);
 // 8, not fewer: an audited ditto (7 Alt trousers) matched only on CLIQ's 6th frame.
 const GALLERY_MAX = 8;
+const HERO_HOPELESS = 0.5;
 const TTL = 60 * 24 * 3600;
 
 // SegFormer (ATR label set) classes that ARE the product, per sampling region.
@@ -72,6 +73,9 @@ const serial = (fn) => { const p = queue.then(fn, fn); queue = p.catch(() => {})
 
 // ponytail: unbounded-ish Map capped by clear-at-limit; an LRU if memory ever matters.
 const memo = new Map();
+const stats = { parsed: 0, parseMs: 0, cacheHits: 0 };
+/** Garment-parse cost so far: how many images were parsed, and CPU time per parse. */
+export const garmentStats = () => ({ ...stats, msPerParse: stats.parsed ? Math.round(stats.parseMs / stats.parsed) : null });
 const MEMO_MAX = 4000;
 
 const norm = (u) => (u.startsWith('//') ? `https:${u}` : u).replace(/^http:/, 'https:');
@@ -147,17 +151,20 @@ export async function garmentVector(url, region = 'top') {
   let vec = null;
   try {
     const hit = await cacheGet(key);
+    if (hit?.v) stats.cacheHits++;
     if (hit?.v) vec = { v: new Float32Array(Buffer.from(hit.v, 'base64').buffer.slice(0)), lab: hit.lab ?? null };
     else {
       const buf = await fetchImage(u);
       if (!buf) return null; // a failed download is not evidence — never cached
       vec = await serial(async () => {
+        const t = Date.now();
         const [seg, dino] = await loadModels();
         const { img, lab } = await garmentImage(buf, region, seg);
         const out = await dino(img);
         const v = Float32Array.from(out.data.subarray(0, out.dims[2]));
         let n = 0; for (const x of v) n += x * x; n = Math.sqrt(n) || 1;
         for (let i = 0; i < v.length; i++) v[i] /= n;
+        stats.parsed++; stats.parseMs += Date.now() - t;
         return { v, lab };
       });
       cacheSet(key, { v: Buffer.from(vec.v.buffer).toString('base64'), lab: vec.lab }, TTL).catch(() => {});
@@ -201,6 +208,10 @@ export async function garmentScore(gallery, candUrl, enough = 1) {
     let d = 0; for (let i = 0; i < a.v.length; i++) d += a.v[i] * c.v[i];
     if (!best || d > best.score) best = { score: d, dE: a.lab && c.lab ? deltaE(a.lab, c.lab) : null };
     if (best.score >= enough) break;
+    // A garment this far from CLIQ's hero is not one the gallery rescues: the
+    // lowest audited rescue started at 0.598. Skipping the other frames here
+    // is where most of the time goes on products that have no ditto.
+    if (f === 0 && best.score < HERO_HOPELESS) break;
   }
   return best && { score: Number(best.score.toFixed(4)), dE: best.dE == null ? null : Number(best.dE.toFixed(1)) };
 }
