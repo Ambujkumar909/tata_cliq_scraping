@@ -4,6 +4,7 @@ import { cacheStats } from '../cache/fetch-cache.mjs';
 import { pacerStats } from '../lib/pacer.mjs';
 import { garmentStats } from '../lib/garmentsim.mjs';
 import { netStats } from '../lib/netstats.mjs';
+import { ajioPdpBreaker } from '../sources/ajio.mjs';
 import { persistence } from '../cache/persistence.mjs';
 
 export default async function metaRoutes(fastify) {
@@ -27,6 +28,7 @@ export default async function metaRoutes(fastify) {
     pacer: pacerStats(),
     garment: garmentStats(),
     network: netStats(),
+    ajioPdpBreaker: ajioPdpBreaker(),
     charts: harvesterStats(),
   }));
 
