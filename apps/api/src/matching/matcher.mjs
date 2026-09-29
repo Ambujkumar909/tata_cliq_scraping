@@ -84,6 +84,13 @@ const failedGates = (g) => Object.entries(g.reasons || {}).filter(([, r]) => r?.
 // Text-gate rescue: how many garment/fit-gate rejects get a pixel check when
 // nothing else proved a ditto.
 const GATE_RESCUE_N = Number(process.env.GATE_RESCUE_N || 6);
+// Photo prefilter: a candidate whose cheap photo similarity (colour +
+// structure, already computed) is below this is never parsed by the garment
+// model. Measured on 132 eye-confirmed dittos: the lowest scored 0.327, while
+// 35% of the non-dittos the pipeline examined scored under 0.30. 0.28 keeps a
+// margin below every known ditto. 0 disables it.
+const PHOTO_PREFILTER = Number(process.env.PHOTO_PREFILTER ?? 0.28);
+const photoPasses = (score) => score == null || score >= PHOTO_PREFILTER;
 // Lazy detail: the ditto decision (garment shape + colour + photo) never reads
 // the competitor PDP, and a Myntra PDP is a full HTML page (~450 KB) behind the
 // rate limiter. Candidates are judged on listing + photos; only the final match
@@ -187,7 +194,11 @@ async function pickDitto(anchorCtx, sourceName, viable) {
   // Best text scores, plus the candidates whose PHOTOS look most alike — a
   // ditto with a terse or differently-worded title can rank low on text.
   const byPhoto = [...viable].sort((a, b) => (b.ev.detail?.image?.score ?? 0) - (a.ev.detail?.image?.score ?? 0));
-  const shortlist = [...new Set([...viable.slice(0, GARMENT_TOP), ...byPhoto.slice(0, 2)])];
+  const candidates = [...new Set([...viable.slice(0, GARMENT_TOP), ...byPhoto.slice(0, 2)])];
+  const shortlist = candidates.filter((v) => photoPasses(v.ev.detail?.image?.score));
+  // Every candidate is visibly a different photo: that is a checked "no ditto",
+  // not an unchecked one (which would be surfaced as a match).
+  if (!shortlist.length) return { best: viable[0], verification: { level: 'none', via: 'photo_prefilter' } };
   // Start every download now; the loop below then mostly waits on the model,
   // not the network. Candidates the loop never reaches are simply cached.
   for (const v of shortlist) garmentVector(v.c.image, gallery.region);
@@ -580,7 +591,9 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
     if (soft.length) {
       const t0 = Date.now();
       const th = learnedThresholds();
-      const shortlist = (await rank(soft)).slice(0, GATE_RESCUE_N);
+      const ranked = (await rank(soft)).slice(0, GATE_RESCUE_N);
+      const sigs = await Promise.all(ranked.map((x) => fetchImageSignature(x.c.image, { region: anchorCtx.imageRegion })));
+      const shortlist = ranked.filter((x, i) => photoPasses(imageSimilarity(anchorCtx.imageSig, sigs[i]).score));
       for (const x of shortlist) garmentVector(x.c.image, anchorCtx.garment.region);
       let win = null;
       for (const x of shortlist) {
