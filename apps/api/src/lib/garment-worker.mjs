@@ -38,9 +38,19 @@ const CLASSES = {
 };
 const ANY_CLOTHING = ['Upper-clothes', 'Dress', 'Pants', 'Skirt', 'Scarf'];
 
+// onnxruntime's idle threads busy-wait by default. This worker holds TWO
+// sessions (garment parse + DINOv2), and during back-to-back parses each one's
+// threads spin while the other runs: measured 9.2 s per parse spinning vs
+// 2.2 s with spinning off, on a quiet 24-core machine. GARMENT_SPIN=1 restores
+// the default. (A second worker is not an option: onnxruntime-node crashes
+// when loaded in two threads.)
+const SESSION = process.env.GARMENT_SPIN === '1' ? {} : {
+  session_options: { extra: { session: { intra_op: { allow_spinning: '0' }, inter_op: { allow_spinning: '0' } } } },
+};
+
 let models = null;
 const loadModels = () =>
-  (models ??= Promise.all(MODELS.map(([task, id]) => pipeline(task, id, { dtype: 'q8' }))).then((ms) => {
+  (models ??= Promise.all(MODELS.map(([task, id]) => pipeline(task, id, { dtype: 'q8', ...SESSION }))).then((ms) => {
     ms[0].processor.image_processor.size = { height: SEG_SIZE, width: SEG_SIZE };
     return ms;
   }).catch((err) => { models = null; throw err; }));
