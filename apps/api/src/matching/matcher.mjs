@@ -92,6 +92,12 @@ const REVIEW_MRP_GAP = Number(process.env.REVIEW_MRP_GAP || 0.20);
 // siblings at 14.1, 19.9 and 61.2.
 const GARMENT_DE_MAX = Number(process.env.GARMENT_DE_MAX || 12);
 const GARMENT_DE_REJECT = Number(process.env.GARMENT_DE_REJECT || 20);
+// A visible colour shift demands stronger shape proof. The one wrong ditto in
+// a fresh 80-product check (flared vs straight jeans) and an unprovable one
+// both sat at shape 0.91 with Δe 7–8; no hand-labelled ditto was ever
+// verified above Δe 6, so this costs no audited recall.
+const GARMENT_DE_SHIFT = Number(process.env.GARMENT_DE_SHIFT || 6);
+const GARMENT_DITTO_SHIFTED = Number(process.env.GARMENT_DITTO_SHIFTED || 0.93);
 
 /**
  * Layer 4 — the ditto decision.
@@ -124,7 +130,8 @@ async function pickDitto(anchorCtx, sourceName, viable) {
     // 10 such audited pairs were different products, one of them a Nike at
     // 0.93 on shape with the swoosh in another colour.
     const colourOk = dE != null && dE <= GARMENT_DE_MAX;
-    if (score != null && score >= threshold && colourOk) return { best: v, verification: { level: 'verified', ...v.garment } };
+    const need = dE != null && dE > GARMENT_DE_SHIFT ? Math.max(threshold, GARMENT_DITTO_SHIFTED) : threshold;
+    if (score != null && score >= need && colourOk) return { best: v, verification: { level: 'verified', ...v.garment, threshold: need } };
     if (score != null && (!top || score > top.garment.score)) top = v;
   }
   // No candidate could be parsed at all (models missing, images unreachable):
