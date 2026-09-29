@@ -470,6 +470,12 @@
    "url": "www.myntra.com/trousers/tommy+hilfiger/tommy-hilfiger-europe-men-solid-mid-rise-formal-trousers/36663864/buy",
    "brand": "Tommy Hilfiger",
    "src": "sweep"
+  },
+  {
+   "id": "MP000000031975925",
+   "k": "ajio",
+   "url": "www.ajio.com/cantabil-slim-fit-flat-front-trousers/p/703492841_black",
+   "brand": "Cantabil"
   }
  ],
  "extra": [
@@ -568,6 +574,34 @@
    "k": "myntra",
    "image": "http://assets.myntassets.com/assets/images/2026/JANUARY/24/IHxwkDOx_5c3340227d15457f814662f86035b317.jpg",
    "brand": "BOSSINI"
+  },
+  {
+   "id": "MP000000032174389",
+   "k": "myntra",
+   "image": "http://assets.myntassets.com/assets/images/2026/AUGUST/10/E0yWgJgC_79d7aa083fbc48fd8a17b241fcf3266a.jpg",
+   "brand": "Fabindia",
+   "src": "ab-eyechecked"
+  },
+  {
+   "id": "MP000000030529743",
+   "k": "myntra",
+   "image": "http://assets.myntassets.com/assets/images/2025/SEPTEMBER/15/hZQ7VXhg_94ea595fb14b45369744367dd0783b01.jpg",
+   "brand": "CAHOOT",
+   "src": "ab-eyechecked"
+  },
+  {
+   "id": "MP000000024473339",
+   "k": "myntra",
+   "image": "http://assets.myntassets.com/assets/images/2024/OCTOBER/29/QhmgARey_ebe6890db8b741699b0187c50ea8ff59.jpg",
+   "brand": "Perch",
+   "src": "ab-eyechecked"
+  },
+  {
+   "id": "MP000000031115246",
+   "k": "myntra",
+   "image": "http://assets.myntassets.com/assets/images/2026/AUGUST/1/qRTLcnHG_4e9215bccd5e4d84ba8c84d199417994.jpg",
+   "brand": "FABLE STREET",
+   "src": "ab-eyechecked"
   }
  ],
  "wrong": [
@@ -580,6 +614,13 @@
    "brand": "Tommy Hilfiger",
    "k": "myntra",
    "image": "http://assets.myntassets.com/assets/images/2025/SEPTEMBER/12/sS3vlng7_70f835e46dc240e4a6822edab7bada93.jpg"
+  },
+  {
+   "brand": "Tommy Hilfiger",
+   "k": "ajio",
+   "url": "https://www.ajio.com/tommy-hilfiger-sonny-cotton-dobby-chinos/p/469770056_darknightnavy",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20251101/lGzo/69051d7aa470c5082f60c5ce/tommy_hilfiger_navy_blue_sonny_cotton_dobby_chinos.jpg",
+   "note": "plain navy chino look-alike, different model (photo sweep)"
   }
  ],
  "products": [

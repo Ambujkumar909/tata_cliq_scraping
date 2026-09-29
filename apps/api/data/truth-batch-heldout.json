@@ -525,7 +525,57 @@
    "brand": "Allen Solly"
   }
  ],
- "extra": [],
+ "extra": [
+  {
+   "id": "MP000000031798116",
+   "k": "ajio",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260619/Qoe3/6a35237cade02f052a3a14c3/readiprint_beige_women_silk_2-piece_sets.jpg",
+   "brand": "READIPRINT",
+   "src": "ab-eyechecked"
+  },
+  {
+   "id": "MP000000030151185",
+   "k": "ajio",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260105/0HvW/695ba17ecbfa0d56084c0094/puma_puma_black_pumatech_men%27s_water-resistant_hooded_jacket.jpg",
+   "brand": "Puma",
+   "src": "ab-eyechecked"
+  },
+  {
+   "id": "MP000000031941911",
+   "k": "ajio",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260707/RAT8/6a4d38564ce68911e30a3318/fame_forever_by_lifestyle_rust_a-line_dress_with_lace_trim.jpg",
+   "brand": "Fame Forever by Lifestyle",
+   "src": "ab-eyechecked"
+  },
+  {
+   "id": "MP000000030013370",
+   "k": "myntra",
+   "image": "http://assets.myntassets.com/assets/images/2026/FEBRUARY/5/BQ0MzoZN_d144f5e08f6842a19fb4095cd38a66f5.jpg",
+   "brand": "People by Pantaloons",
+   "src": "ab-eyechecked"
+  },
+  {
+   "id": "MP000000029202790",
+   "k": "ajio",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260330/dqdB/69caad639e784a25d5a2a585/arrow_sports_beige_men_slim_fit_trouser.jpg",
+   "brand": "Arrow Sport",
+   "src": "ab-eyechecked"
+  },
+  {
+   "id": "MP000000032029239",
+   "k": "myntra",
+   "image": "http://assets.myntassets.com/assets/images/2026/AUGUST/19/6d9662956c1048a8ac52e27557008bbb.jpg",
+   "brand": "Ajile by Pantaloons",
+   "src": "ab-eyechecked"
+  },
+  {
+   "id": "MP000000024280238",
+   "k": "myntra",
+   "image": "http://assets.myntassets.com/assets/images/30963202/2024/12/31/bce81e84-4adf-490a-97ef-02110928dd3d1735655540813-PERCH-Men-India-Slim-Grid-Tattersall-Checked-Linen-Blend-Cas-1.jpg",
+   "brand": "Perch",
+   "src": "ab-eyechecked"
+  }
+ ],
  "wrong": [],
  "products": [
   {
