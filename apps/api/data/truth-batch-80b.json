@@ -1,0 +1,585 @@
+{
+ "dittos": [
+  {
+   "id": "MP000000027654301",
+   "k": "myntra",
+   "url": "www.myntra.com/jeans/rigo/rigo-men-mid-rise-straight-fit-clean-look-stretchable-jeans/30548483/buy",
+   "brand": "Rigo",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000027654301",
+   "k": "ajio",
+   "url": "www.ajio.com/rigo-men-mid-rise-straight-jeans/p/701690809_black",
+   "brand": "Rigo",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000030215860",
+   "k": "myntra",
+   "url": "www.myntra.com/shirts/jockey/super-combed-cotton-rich-full-sleeve-collar-neck-solid-knit-shirt---im33/39835326/buy",
+   "brand": "Jockey",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000030215860",
+   "k": "ajio",
+   "url": "www.ajio.com/jockey-men-super-combed-cotton-full-sleeve-knit-shirt-im33/p/703148922_white",
+   "brand": "Jockey",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000029935759",
+   "k": "myntra",
+   "url": "www.myntra.com/jeans/people/people-women-bootcut-mid-rise-light-fade-jeans/39850808/buy",
+   "brand": "People by Pantaloons",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000032174389",
+   "k": "ajio",
+   "url": "www.ajio.com/fabindia-men-patterned-relaxed-fit-pants/p/703845625_indigo",
+   "brand": "Fabindia",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000029146795",
+   "k": "myntra",
+   "url": "www.myntra.com/jeans/kazo/kazo-women-rubix-fit-and-flare-stretchable-jeans/37641153/buy",
+   "brand": "Kazo",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000030163958",
+   "k": "myntra",
+   "url": "www.myntra.com/jackets/decathlon/decathlon-quechua---men-green-nh500-waterproof-hiking-winter-jackets/39711874/buy",
+   "brand": "Decathlon",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000030163958",
+   "k": "ajio",
+   "url": "www.ajio.com/decathlon-quechua--men-nh500-waterproof-hiking-winter-jackets/p/703011585_green",
+   "brand": "Decathlon",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000031863461",
+   "k": "myntra",
+   "url": "www.myntra.com/shirts/akkriti+by+pantaloons/akkriti-by-pantaloons-women-printed-casual-shirt/44539514/buy",
+   "brand": "Akkriti by Pantaloons",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000031863461",
+   "k": "ajio",
+   "url": "www.ajio.com/akkriti-by-pantaloons-women-graphic-print-spread-collar-shirt/p/703772442_multi",
+   "brand": "Akkriti by Pantaloons",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000029744720",
+   "k": "myntra",
+   "url": "www.myntra.com/trousers/columbia/columbia-slim-fit-mid-rise-trousers/39357383/buy",
+   "brand": "Columbia",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000031936182",
+   "k": "myntra",
+   "url": "www.myntra.com/trousers/ad+by+arvind/ad-by-arvind-men-printed-slim-fit-trousers/44608806/buy",
+   "brand": "AD by Arvind",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000023043845",
+   "k": "myntra",
+   "url": "www.myntra.com/skirts/marie+claire/marie-claire-pocket-detailed-a-line-mini-skirt/29566406/buy",
+   "brand": "Marie Claire",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000023043845",
+   "k": "ajio",
+   "url": "www.ajio.com/marie-claire-women-a-line-skirt-with-elasticated-waistband/p/700045731_blue",
+   "brand": "Marie Claire",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000030421002",
+   "k": "myntra",
+   "url": "www.myntra.com/kurtas/pink+fort/fort-cotton-geometric-straight-calf-length-kurta/39788753/buy",
+   "brand": "Pink Fort",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000030421002",
+   "k": "ajio",
+   "url": "www.ajio.com/pink-fort-women-printed-straight-kurta/p/702938157_navy",
+   "brand": "Pink Fort",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000030753255",
+   "k": "myntra",
+   "url": "www.myntra.com/jeans/united+colors+of+benetton/united-colors-of-benetton-women-regular-fit-high-rise-heavy-fade-jeans/40592758/buy",
+   "brand": "United Colors of Benetton",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000030753255",
+   "k": "ajio",
+   "url": "www.ajio.com/united-colors-of-benetton-women-lightly-washed-high-rise-regular-fit-jeans/p/443801911_blue",
+   "brand": "United Colors of Benetton",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000030891162",
+   "k": "ajio",
+   "url": "www.ajio.com/lacoste-slim-fit-original-polo-t-shirt/p/703446115_blue",
+   "brand": "Lacoste",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000022933400",
+   "k": "ajio",
+   "url": "www.ajio.com/vredevogel-floral-woven-straight-kurta-with-pants--dupatta/p/466653943_pink",
+   "brand": "VredeVogel",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000029317247",
+   "k": "ajio",
+   "url": "www.ajio.com/gap-women-a-line-mid-rise-skirt/p/442778683_black",
+   "brand": "GAP",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000024473339",
+   "k": "ajio",
+   "url": "www.ajio.com/perch-men-slim-fit-shirt/p/701170024_white",
+   "brand": "Perch",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000025582202",
+   "k": "myntra",
+   "url": "www.myntra.com/palazzos/rangriti/rangriti-women-printed-knitted-ethnic-palazzos/32830773/buy",
+   "brand": "Rangriti",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000030039659",
+   "k": "myntra",
+   "url": "www.myntra.com/trousers/wyre/wyre-men-slim-fit-trousers/39706430/buy",
+   "brand": "Wyre",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000031173527",
+   "k": "ajio",
+   "url": "www.ajio.com/brinns-women-single-breasted-blazer-with-insert-pockets/p/701587010_black",
+   "brand": "BRINNS",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000029579751",
+   "k": "myntra",
+   "url": "www.myntra.com/trousers/jb+studio/jb-studio-men-slim-fit-trousers/38721790/buy",
+   "brand": "JB Studio",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000030790439",
+   "k": "myntra",
+   "url": "www.myntra.com/trousers/fame+forever+by+lifestyle/fame-forever-by-lifestyle-men-trousers/40317875/buy",
+   "brand": "Fame Forever by Lifestyle",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000031504557",
+   "k": "myntra",
+   "url": "www.myntra.com/jackets/virgio/virgio-solid-cotton-mandarin-collar-long-sleeves-bomber-jackets-for-women/42004461/buy",
+   "brand": "VIRGIO",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000027268982",
+   "k": "ajio",
+   "url": "www.ajio.com/feier-women-fitted-crew-neck-t-shirt/p/701857538_black",
+   "brand": "Feier",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000028971748",
+   "k": "ajio",
+   "url": "www.ajio.com/r-b-dyed-washed-jeans/p/700500455_blue",
+   "brand": "R&B",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000030790501",
+   "k": "ajio",
+   "url": "www.ajio.com/bossini-men-cotton-slim-fit-straight-pant/p/702763920_olive",
+   "brand": "BOSSINI",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000031684723",
+   "k": "myntra",
+   "url": "www.myntra.com/jackets/wrogn/wrogn-men-mandarin-collar-solid-bomber-jacket/36474942/buy",
+   "brand": "WROGN",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000030548323",
+   "k": "myntra",
+   "url": "www.myntra.com/trousers/club+york/club-york-men-straight-fit-chinos-trousers/41053310/buy",
+   "brand": "Club York",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000030548323",
+   "k": "ajio",
+   "url": "www.ajio.com/club-york-men-straight-fit-cargo-pants/p/703291306_green",
+   "brand": "Club York",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000030448336",
+   "k": "myntra",
+   "url": "www.myntra.com/jackets/under+armour/under-armour-men-tailored-jacket/41219804/buy",
+   "brand": "UNDER ARMOUR",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000019763427",
+   "k": "ajio",
+   "url": "www.ajio.com/lyra-women-striped-regular-fit-t-shirt/p/466680611_fuchsia",
+   "brand": "Lyra",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000032094403",
+   "k": "myntra",
+   "url": "www.myntra.com/shirts/levis/levis-men-classic-slim-fit-casual-shirt/45182360/buy",
+   "brand": "Levi's",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000031570722",
+   "k": "myntra",
+   "url": "www.myntra.com/shirts/allen+solly+woman/allen-solly-woman-women-floral-casual-shirt/42667531/buy",
+   "brand": "Allen Solly",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000031570722",
+   "k": "ajio",
+   "url": "www.ajio.com/allen-solly-women-embroidered-regular-fit-cotton-shirt/p/703534501_orange",
+   "brand": "Allen Solly",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000031396852",
+   "k": "myntra",
+   "url": "www.myntra.com/kurtas/rajnandini/rajnandini-women-printed-kurta/42477610/buy",
+   "brand": "Rajnandini",
+   "src": "review-same"
+  },
+  {
+   "id": "MP000000029744720",
+   "k": "ajio",
+   "url": "www.ajio.com/columbia-men-whistler-peak-slim-fit-pant/p/702715160_black",
+   "brand": "Columbia",
+   "src": "review-same"
+  },
+  {
+   "id": "MP000000026342529",
+   "k": "myntra",
+   "url": "www.myntra.com/skirts/rareism/rareism-women-beige-plain-relaxed-fit-skirt/31754925/buy",
+   "brand": "RAREISM",
+   "src": "review-same"
+  },
+  {
+   "id": "MP000000029317247",
+   "k": "myntra",
+   "url": "www.myntra.com/skirts/gap/gap-textured-mid-rise-flared-skirt/37943570/buy",
+   "brand": "GAP",
+   "src": "review-same"
+  },
+  {
+   "id": "MP000000015602819",
+   "k": "ajio",
+   "url": "www.ajio.com/alcis-high-neck-jacket-with-insert-pockets-gym-athleisure/p/465171564_maroon",
+   "brand": "ALCIS",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000029935759",
+   "k": "ajio",
+   "url": "www.ajio.com/people-by-pantaloons-women-washed-mid-rise-flared-jeans/p/703032864_blue",
+   "brand": "People by Pantaloons",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000031798506",
+   "k": "myntra",
+   "url": "www.myntra.com/kurta-sets/span/span-women-ethnic-motifs-printed-regular-kurta-with-palazzos/43298790/buy",
+   "brand": "Span",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000031829750",
+   "k": "myntra",
+   "url": "www.myntra.com/kurta-sets/marigold+lane/marigold-lane-women-ethnic-motifs-printed-regular-kurta-with-palazzos/44252831/buy",
+   "brand": "Marigold Lane",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000029324820",
+   "k": "ajio",
+   "url": "www.ajio.com/suta-embroidered-straight-kurta-with-pants/p/703578422_black",
+   "brand": "Suta",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000031475820",
+   "k": "ajio",
+   "url": "www.ajio.com/nayam-by-lakshita-women-straight-kurta-set/p/703593488_pink",
+   "brand": "Nayam by Lakshita",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000030204631",
+   "k": "ajio",
+   "url": "www.ajio.com/forever-new-women-bootcut-jeans/p/702992626_blue",
+   "brand": "Forever New",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000026342529",
+   "k": "ajio",
+   "url": "www.ajio.com/rareism--women-straight-viscose-midi-skirt/p/701514486_beige",
+   "brand": "RAREISM",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000016664405",
+   "k": "myntra",
+   "url": "www.myntra.com/palazzos/rangita/rangita-women-flared-ethnic-palazzos/24509514/buy",
+   "brand": "Rangita",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000016664405",
+   "k": "ajio",
+   "url": "www.ajio.com/rangita-women-embroidered-ankle-length-regular-palazzo/p/465581366_white",
+   "brand": "Rangita",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000031615384",
+   "k": "myntra",
+   "url": "www.myntra.com/Dresses/Cottinfab/Cottinfab-Denim-A-Line-Midi-Dress/42733140/buy",
+   "brand": "Cottinfab",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000031615384",
+   "k": "ajio",
+   "url": "www.ajio.com/cottinfab-women-denim-midi-shirt-dress/p/703524723_blue",
+   "brand": "Cottinfab",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000022691114",
+   "k": "ajio",
+   "url": "www.ajio.com/bushirt-men-printed-shirt--shorts-set-with-insert-pockets/p/700202286_green",
+   "brand": "Bushirt",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000028793461",
+   "k": "ajio",
+   "url": "www.ajio.com/the-souled-store-disney-princess-bejeweled-disney---women-embroidered-regular-fit-t-shirt/p/702775196_white",
+   "brand": "The Souled Store",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000030790439",
+   "k": "ajio",
+   "url": "www.ajio.com/fame-forever-by-lifestyle-men-straight-fit-flat-front-pants/p/703121860_khaki",
+   "brand": "Fame Forever by Lifestyle",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000027268982",
+   "k": "myntra",
+   "url": "www.myntra.com/tshirts/feier/feier-airwave-women-round-neck-long-sleeves-t-shirt/35274060/buy",
+   "brand": "Feier",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000030790501",
+   "k": "myntra",
+   "url": "www.myntra.com/trousers/bossini/bossini-men-straight-fit-easy-wash-trousers/39599297/buy",
+   "brand": "BOSSINI",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000031684723",
+   "k": "ajio",
+   "url": "www.ajio.com/wrogn-men-regular-fit-bomber-jacket/p/703659247_green",
+   "brand": "WROGN",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000023693562",
+   "k": "myntra",
+   "url": "www.myntra.com/palazzos/moomaya/moomaya-women-floral-printed-loose-fit-high-rise-palazzos/30816901/buy",
+   "brand": "Moomaya",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000019763427",
+   "k": "myntra",
+   "url": "www.myntra.com/tshirts/lyra/lyra-striped-anti-odour-cotton-t-shirt/23808130/buy",
+   "brand": "Lyra",
+   "src": "sweep"
+  }
+ ],
+ "unsure": [
+  {
+   "id": "MP000000031759931",
+   "k": "ajio",
+   "url": "www.ajio.com/tommy-hilfiger-relaxed-fit-mid-rise-chino/p/702792959_blue",
+   "brand": "Tommy Hilfiger",
+   "src": "old-verified"
+  },
+  {
+   "id": "MP000000030902428",
+   "k": "ajio",
+   "url": "www.ajio.com/nike-men-korea-dri-fit-soccer-replica-shorts/p/469821266_black",
+   "brand": "Nike",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000031759931",
+   "k": "myntra",
+   "url": "www.myntra.com/trousers/tommy+hilfiger/tommy-hilfiger-europe-men-solid-mid-rise-formal-trousers/36663864/buy",
+   "brand": "Tommy Hilfiger",
+   "src": "sweep"
+  }
+ ],
+ "extra": [
+  {
+   "id": "MP000000031936182",
+   "k": "ajio",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260504/sDrk/69f899f614d0c21719b40a01/ad_by_arvind_grey_men_slim_fit_mid-rise_trousers.jpg",
+   "brand": "AD by Arvind"
+  },
+  {
+   "id": "MP000000031114475",
+   "k": "ajio",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260601/zTmM/6a1dbe6cfcb5bb61d2f888d1/libas_art_blue_women_anarkali_kurta_set.jpg",
+   "brand": "Libas Art"
+  },
+  {
+   "id": "MP000000027654301",
+   "k": "myntra",
+   "image": "http://assets.myntassets.com/assets/images/30548483/2024/8/10/4e13e589-cee1-40ce-bc17-18135b8f3c891723274692909-Rigo-Men-Straight-Fit-Slash-Knee-Stretchable-Jeans-533172327-1.jpg",
+   "brand": "Rigo"
+  },
+  {
+   "id": "MP000000030215860",
+   "k": "myntra",
+   "image": "http://assets.myntassets.com/assets/images/2026/FEBRUARY/4/UPN4zrjP_fd6687a986224b849a6dd59d4ca22cdb.jpg",
+   "brand": "Jockey"
+  },
+  {
+   "id": "MP000000031396852",
+   "k": "myntra",
+   "image": "http://assets.myntassets.com/assets/images/2026/MAY/23/QUryuwu8_1afa806094d24d678c618f2676d1257b.jpg",
+   "brand": "Rajnandini"
+  },
+  {
+   "id": "MP000000029935759",
+   "k": "myntra",
+   "image": "http://assets.myntassets.com/assets/images/2026/FEBRUARY/5/5VsZMb5X_187f8f87a377407f8fa612b684c78a46.jpg",
+   "brand": "People by Pantaloons"
+  },
+  {
+   "id": "MP000000031615384",
+   "k": "myntra",
+   "image": "http://assets.myntassets.com/assets/images/2026/JUNE/1/DjDknwR0_c9a2124908a9424997794eabe7675bb4.jpg",
+   "brand": "Cottinfab"
+  },
+  {
+   "id": "MP000000030448336",
+   "k": "myntra",
+   "image": "http://assets.myntassets.com/assets/images/2026/APRIL/8/XVSiXrMp_ef8615b3a6fd4e96b9078305268b9dac.jpg",
+   "brand": "UNDER ARMOUR"
+  },
+  {
+   "id": "MP000000019763427",
+   "k": "myntra",
+   "image": "http://assets.myntassets.com/assets/images/23808120/2023/6/29/3e4efaa3-aa11-4ed3-81b6-e696e8059fda1688028292521LYRAWomenMulticolouredStripedV-NeckAntiOdourPocketsT-shirt1.jpg",
+   "brand": "Lyra"
+  },
+  {
+   "id": "MP000000029744720",
+   "k": "myntra",
+   "image": "http://assets.myntassets.com/assets/images/2026/JANUARY/13/PUhf02MI_73274035421248a39bc265061b0dc426.jpg",
+   "brand": "Columbia"
+  },
+  {
+   "id": "MP000000031936182",
+   "k": "myntra",
+   "image": "http://assets.myntassets.com/assets/images/2026/JULY/24/jHDZ99Nl_6a1bc866921e45d3bf43ad34dd89ce29.jpg",
+   "brand": "AD by Arvind"
+  },
+  {
+   "id": "MP000000030754058",
+   "k": "myntra",
+   "image": "http://assets.myntassets.com/assets/images/2025/DECEMBER/26/kcFrQbXn_da939768e5ec4e538709ec19bc4408df.jpg",
+   "brand": "CAVALLO by Linen Club"
+  },
+  {
+   "id": "MP000000030754058",
+   "k": "ajio",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260119/Dfmb/696e4c13cbfa0d56088276c8/cavallo_by_linen_club_mint_green_men_regular_fit_shirt.jpg",
+   "brand": "CAVALLO by Linen Club"
+  },
+  {
+   "id": "MP000000026342529",
+   "k": "myntra",
+   "image": "http://assets.myntassets.com/assets/images/2024/NOVEMBER/27/iCgQoAJM_67af0526b85b428883018fcd1f73b2b0.jpg",
+   "brand": "RAREISM"
+  },
+  {
+   "id": "MP000000030790439",
+   "k": "myntra",
+   "image": "http://assets.myntassets.com/assets/images/2026/FEBRUARY/25/AJUyk9Wn_4fb3cacf932745ed9a751b21de71969a.jpg",
+   "brand": "Fame Forever by Lifestyle"
+  },
+  {
+   "id": "MP000000030790501",
+   "k": "myntra",
+   "image": "http://assets.myntassets.com/assets/images/2026/JANUARY/24/IHxwkDOx_5c3340227d15457f814662f86035b317.jpg",
+   "brand": "BOSSINI"
+  }
+ ],
+ "wrong": [
+  {
+   "brand": "CAVALLO by Linen Club",
+   "k": "myntra",
+   "url": "www.myntra.com/Shirts/CAVALLO+by+Linen+Club/CAVALLO-by-Linen-Club-Men-Contemporary-Slim-Fit-Striped-Casual-Shirt/41124317/buy"
+  },
+  {
+   "brand": "Tommy Hilfiger",
+   "k": "myntra",
+   "image": "http://assets.myntassets.com/assets/images/2025/SEPTEMBER/12/sS3vlng7_70f835e46dc240e4a6822edab7bada93.jpg"
+  }
+ ]
+}

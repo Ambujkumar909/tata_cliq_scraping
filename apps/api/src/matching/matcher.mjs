@@ -30,7 +30,7 @@ import {
   buildQueries, detectGender, detectGarment, stripBrand, normalizeText,
 } from '../lib/normalize.mjs';
 import { hardGates, cheapEvidence, fullEvidence, classify, explain } from './evidence.mjs';
-import { fetchImageSignature, regionForGarment } from '../lib/imagesim.mjs';
+import { fetchImageSignature, regionForGarment, hamming } from '../lib/imagesim.mjs';
 import { canonicalAttributes, contentQuality } from '../lib/attributes.mjs';
 import { anchorGallery, garmentScore, garmentVector } from '../lib/garmentsim.mjs';
 import { getVerdict, learnedThresholds } from './verdicts.mjs';
@@ -74,6 +74,13 @@ const GARMENT_TOP = 4;
 // Text-gate rescue: how many garment/fit-gate rejects get a pixel check when
 // nothing else proved a ditto.
 const GATE_RESCUE_N = Number(process.env.GATE_RESCUE_N || 6);
+// Overruling the text needs near-certain pixels. Every true rescue measured
+// sat at 0.943–0.98; the one wrong one (slim vs relaxed plain chinos) at 0.907.
+const GATE_RESCUE_MIN = Number(process.env.GATE_RESCUE_MIN || 0.93);
+// A list-price gap this large raises the shape bar like a colour shift does:
+// no audited ditto (labelled 80, fresh batch) had one, and a wrong pair did
+// (23% gap, shape 0.900).
+const MRP_GAP_STRICT = Number(process.env.MRP_GAP_STRICT || 0.20);
 // Below the ditto threshold but at or above this, a pair is too close to call
 // and goes to a human; below it, it is a clear "no ditto". Measured on the 80
 // hand-labelled products: [0.85, 0.90) held 2 of the 3 dittos the automatic
@@ -124,13 +131,23 @@ const SAME_PHOTO_HAMMING = Number(process.env.SAME_PHOTO_HAMMING || 8);
  */
 /**
  * The automatic ditto rule on garment evidence alone: shape at or above the
- * gate (stricter when the colour visibly shifts) AND garment colour within
- * tolerance. No colour evidence never verifies.
+ * gate (stricter when the colour visibly shifts or the list prices are far
+ * apart) AND garment colour within tolerance. No colour evidence never verifies.
  */
-function garmentProves(g, threshold) {
+const mrpGapOf = (a, c) => (a?.mrp && c?.mrp ? Math.abs(a.mrp - c.mrp) / Math.max(a.mrp, c.mrp) : 0);
+function garmentProves(g, threshold, { mrpGap = 0, floor = 0 } = {}) {
   const { score, dE } = g || {};
-  const need = dE != null && dE > GARMENT_DE_SHIFT ? Math.max(threshold, GARMENT_DITTO_SHIFTED) : threshold;
+  let need = Math.max(threshold, floor);
+  if (dE != null && dE > GARMENT_DE_SHIFT) need = Math.max(need, GARMENT_DITTO_SHIFTED);
+  if (mrpGap >= MRP_GAP_STRICT) need = Math.max(need, GARMENT_DITTO_SHIFTED);
   return { ok: score != null && dE != null && dE <= GARMENT_DE_MAX && score >= need, need };
+}
+
+/** Same studio shot on both sites: garment shape + colour + whole-photo fingerprint all agree. */
+function samePhotoProves(g, aSig, cSig) {
+  const h = hamming(aSig?.dhash, cSig?.dhash);
+  return g?.score != null && g.score >= SAME_PHOTO_SHAPE && g.dE != null && g.dE <= SAME_PHOTO_DE
+    && h != null && h <= SAME_PHOTO_HAMMING;
 }
 
 async function pickDitto(anchorCtx, sourceName, viable) {
@@ -138,7 +155,10 @@ async function pickDitto(anchorCtx, sourceName, viable) {
   if (pinned) return { best: pinned, verification: { level: 'human' } };
   const gallery = anchorCtx.garment;
   const th = learnedThresholds();
-  const shortlist = viable.slice(0, GARMENT_TOP);
+  // Best text scores, plus the candidates whose PHOTOS look most alike — a
+  // ditto with a terse or differently-worded title can rank low on text.
+  const byPhoto = [...viable].sort((a, b) => (b.ev.detail?.image?.score ?? 0) - (a.ev.detail?.image?.score ?? 0));
+  const shortlist = [...new Set([...viable.slice(0, GARMENT_TOP), ...byPhoto.slice(0, 2)])];
   // Start every download now; the loop below then mostly waits on the model,
   // not the network. Candidates the loop never reaches are simply cached.
   for (const v of shortlist) garmentVector(v.c.image, gallery.region);
@@ -154,12 +174,11 @@ async function pickDitto(anchorCtx, sourceName, viable) {
     // all (flat-lay shoes the parser cannot cut out) never auto-verifies: all
     // 10 such audited pairs were different products, one of them a Nike at
     // 0.93 on shape with the swoosh in another colour.
-    const { ok, need } = garmentProves(v.garment, threshold);
+    const { ok, need } = garmentProves(v.garment, threshold, { mrpGap: mrpGapOf(anchorCtx.product, v.c) });
     if (ok) return { best: v, verification: { level: 'verified', ...v.garment, threshold: need } };
-    const photoHamming = v.ev.detail?.image?.hamming ?? null;
-    const samePhoto = score != null && score >= SAME_PHOTO_SHAPE && dE != null && dE <= SAME_PHOTO_DE
-      && photoHamming != null && photoHamming <= SAME_PHOTO_HAMMING;
-    if (samePhoto) return { best: v, verification: { level: 'verified', ...v.garment, via: 'same_photo', photoHamming } };
+    if (samePhotoProves(v.garment, anchorCtx.imageSig, v.candCtx?.imageSig)) {
+      return { best: v, verification: { level: 'verified', ...v.garment, via: 'same_photo', photoHamming: v.ev.detail?.image?.hamming ?? null } };
+    }
     if (score != null && (!top || score > top.garment.score)) top = v;
   }
   // No candidate could be parsed at all (models missing, images unreachable):
@@ -384,6 +403,16 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
       // positive, category-universal evidence of a DIFFERENT SKU.
       rejected = 'model_mismatch';
     }
+    // The region-box colour above samples a fixed crop — backdrop and skin
+    // included — and measurably rejected true dittos (22 label-agreeing pairs
+    // in one audit; Lyra and Cottinfab in the fresh-80 recall sweep). When the
+    // garment check runs, its colour is read from the garment's own pixels, so
+    // it decides instead: the old verdict becomes a note, not a veto.
+    // Exact-SKU mode keeps its colour-FAMILY rule.
+    if (rejected && anchorCtx.garment?.size && rejected !== 'model_mismatch'
+      && !(strictSku && rejected === 'color_family')) {
+      return { ...f, candCtx, ev, rejected: null, colourNote: rejected };
+    }
 
     return { ...f, candCtx, ev, rejected };
   };
@@ -466,14 +495,21 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
         const labelConflict = Boolean(x.g.colorConflict);
         const threshold = labelConflict ? th.conflict : th.agree;
         const g = await garmentScore(anchorCtx.garment, x.c.image, threshold);
-        const { ok, need } = garmentProves(g, threshold);
+        const { ok, need } = garmentProves(g, threshold, { mrpGap: mrpGapOf(anchor, x.c), floor: GATE_RESCUE_MIN });
         if (ok) { win = { x, g, labelConflict, need }; break; }
+        // Same studio pose + a plain garment can fake a photo match (navy chinos
+        // vs navy checked trousers: fingerprint 3, shape 0.915), so overruling
+        // the text through the same-photo proof still needs the rescue floor.
+        if (g?.score >= GATE_RESCUE_MIN
+          && samePhotoProves(g, anchorCtx.imageSig, await fetchImageSignature(x.c.image, { region: anchorCtx.imageRegion }))) {
+          win = { x, g, labelConflict, need, via: 'gate_rescue_same_photo' }; break;
+        }
       }
       timing.garmentMs += Date.now() - t0;
       timing.rescued = soft.length;
       if (win) {
         const full = await evaluateOne(win.x); // PDP + attributes for the report; its old colour veto is superseded by pixels
-        const verification = { level: 'verified', via: 'gate_rescue', score: win.g.score, dE: win.g.dE,
+        const verification = { level: 'verified', via: win.via || 'gate_rescue', score: win.g.score, dE: win.g.dE,
           labelConflict: win.labelConflict, threshold: win.need,
           overruled: Object.entries(win.x.g.reasons).filter(([, r]) => r?.ok === false).map(([k]) => k) };
         full.garment = { score: win.g.score, dE: win.g.dE, labelConflict: win.labelConflict, threshold: win.need };

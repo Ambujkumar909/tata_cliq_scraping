@@ -23,7 +23,11 @@ import { deltaE } from './imagecolor.mjs';
 export { MODELS } from './garment-worker.mjs';
 
 export const GARMENT_ENABLED = process.env.GARMENT_VERIFY !== 'false';
-export const DITTO_MIN = Number(process.env.GARMENT_DITTO || 0.90);
+// 0.92, not 0.90: across both audits (labelled 80 + fresh batch) every wrong
+// auto-verification — plain same-brand shirts, trousers, jeans — scored 0.900–
+// 0.913, and all 84 verified pairs at 0.92+ were correct. Identical photos under
+// 0.92 still verify through the same-photo proof; the rest go to review.
+export const DITTO_MIN = Number(process.env.GARMENT_DITTO || 0.92);
 // Retailers disagreeing on the colour NAME is common for true dittos ("white"
 // vs "pink" on a pink-striped white shirt), but it is also exactly what a
 // same-cut, different-colourway sibling looks like — so demand stronger proof.

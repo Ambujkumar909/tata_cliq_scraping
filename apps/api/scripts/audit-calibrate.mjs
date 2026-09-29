@@ -28,7 +28,7 @@ for (const [i, r] of rows.entries()) {
 }
 const decide = (p) => {
   if (p.s == null) return 'unchecked';
-  if (p.s >= Math.max(p.conflict ? 0.95 : 0.9, p.dE > 6 ? 0.93 : 0) && p.dE != null && p.dE <= 12) return 'verified';
+  if (p.s >= Math.max(p.conflict ? 0.95 : 0.92, p.dE > 6 ? 0.93 : 0) && p.dE != null && p.dE <= 12) return 'verified';
   if (p.s >= (p.footwear ? 0.8 : 0.85) && !(p.dE != null && p.dE > 20)) return 'review';
   return 'none';
 };
