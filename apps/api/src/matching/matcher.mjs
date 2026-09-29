@@ -194,7 +194,12 @@ async function pickDitto(anchorCtx, sourceName, viable) {
   const auditMin = anchorCtx.imageRegion === 'footwear' ? AUDIT_MIN_FOOTWEAR : AUDIT_MIN;
   const aM = anchorCtx.product.mrp, cM = top.c.mrp;
   const mrpGap = aM && cM ? Math.abs(aM - cM) / Math.max(aM, cM) : 0;
-  const doubtful = score >= auditMin && !(dE != null && dE > GARMENT_DE_REJECT) && mrpGap < REVIEW_MRP_GAP;
+  // Weak shape AND a colour shift are two independent disagreements: a
+  // look-alike, not a doubtful ditto. Eye-checked on 160 products, 19 of 35
+  // look-alikes in the queue sat here and 0 of 6 dittos; of 36 audited dittos
+  // only one ever shifted colour past Δe 6, and its shape passed (0.92).
+  const shiftedLookalike = score < th.agree && dE != null && dE > GARMENT_DE_SHIFT;
+  const doubtful = score >= auditMin && !(dE != null && dE > GARMENT_DE_REJECT) && mrpGap < REVIEW_MRP_GAP && !shiftedLookalike;
   const level = doubtful ? 'review' : 'none';
   return { best: top, verification: { level, ...top.garment } };
 }
