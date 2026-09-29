@@ -57,11 +57,14 @@ const _cache = new Map();
  * the original, so this can only make things faster, never blinder.
  */
 function smallVariant(u) {
-  // Tata CLIQ: .../437Wx649H/... and _437Wx649H_ filename segments. CLIQ serves
-  // only certain renditions — 97Wx144H, 252Wx374H and 437Wx649H were measured;
-  // the 158Wx198H this used to request 404s on every image, so each fetch paid a
-  // failed round trip and then downloaded the full image anyway.
-  let s = u.replace(/\/(\d{3,4})Wx(\d{3,4})H\//g, '/252Wx374H/').replace(/_(\d{3,4})Wx(\d{3,4})H_/g, '_252Wx374H_');
+  // Tata CLIQ: request the listing's own rendition. The 158Wx198H this used to
+  // ask for 404s on every image (40/40 measured), so each fetch paid a failed
+  // round trip and then downloaded this same image anyway. A smaller served
+  // size (252Wx374H) was measured and rejected: resampling shifts the photo
+  // fingerprint enough to flip 5 audited same-photo decisions, 3 of them
+  // costing true dittos. Asking for the image directly keeps fingerprints
+  // bit-identical and drops the wasted request.
+  let s = u;
   // Ajio: .../-473Wx593H-... rendition markers
   s = s.replace(/-(\d{3,4})Wx(\d{3,4})H-/g, '-286Wx359H-');
   // Myntra assets: transformation params h_NNN / w_NNN / q_NN / dpr_N
