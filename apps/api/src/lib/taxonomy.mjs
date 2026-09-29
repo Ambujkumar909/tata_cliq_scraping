@@ -48,12 +48,14 @@ export const GARMENT_RULES = [
   ['jacket', /\bjackets?\b|\bblazers?\b|\bcoats?\b/],
   ['shirt', /\bshirts?\b/],
   ['jeans', /\bjeans?\b/],
-  ['trousers', /\btrousers?\b|\bpants?\b|\bchinos?\b|\bjoggers?\b|\btrackpants?\b/],
+  ['trousers', /\btrousers?\b|\bpants?\b|\bchinos?\b|\bjoggers?\b|\btrackpants?\b|\bpalazzos?\b|\bleggings?\b|\bculottes?\b/],
   ['shorts', /\bshorts?\b/],
   ['kurta', /\bkurtas?\b|\bkurtis?\b/],
   ['saree', /\bsarees?\b|\bsaris?\b/],
   ['dress', /\bdress(es)?\b|\bgowns?\b|\bfrocks?\b/],
-  ['top', /\btops?\b|\btunic|\bblouse/],
+  // "High-Top Sneakers" is footwear, not a top (titles are normalised, so the
+  // hyphen is already a space here).
+  ['top', /(?<!\b(?:high|low|mid) )\btops?\b|\btunic|\bblouse/],
   ['skirt', /\bskirts?\b/],
   // Footwear SUBTYPES, most specific first — a sandal is not a flat is not a
   // loafer. One "shoes" bucket audit-measurably matched "Casual Sandals" to

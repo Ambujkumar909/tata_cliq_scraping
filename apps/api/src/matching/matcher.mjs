@@ -32,7 +32,7 @@ import {
 import { hardGates, cheapEvidence, fullEvidence, classify, explain } from './evidence.mjs';
 import { fetchImageSignature, regionForGarment } from '../lib/imagesim.mjs';
 import { canonicalAttributes, contentQuality } from '../lib/attributes.mjs';
-import { anchorGallery, garmentScore } from '../lib/garmentsim.mjs';
+import { anchorGallery, garmentScore, garmentVector } from '../lib/garmentsim.mjs';
 import { getVerdict, learnedThresholds } from './verdicts.mjs';
 
 const SOURCES = {
@@ -80,6 +80,11 @@ const AUDIT_MIN = Number(process.env.AUDIT_MIN || 0.85);
 // lower on shape (an audited U.S. Polo sneaker ditto sat at 0.835). Footwear
 // only ever goes to REVIEW on this wider band — it never auto-verifies on it.
 const AUDIT_MIN_FOOTWEAR = Number(process.env.AUDIT_MIN_FOOTWEAR || 0.80);
+// Inside the doubtful band only, a list-price gap this large decides it: the
+// audited review items at 20% and 43% were both different products, while
+// every audited ditto with a price difference sat at 15% or under. It never
+// touches a verified ditto — there a different MRP is a price finding.
+const REVIEW_MRP_GAP = Number(process.env.REVIEW_MRP_GAP || 0.20);
 // Garment-COLOUR agreement: Δe between the two parsed garments. Shape alone
 // cannot tell one polo from the same polo in another colourway (Lacoste
 // L.12.12 royal blue vs navy passed shape at 0.93). On the 80 hand-labelled
@@ -102,8 +107,12 @@ async function pickDitto(anchorCtx, sourceName, viable) {
   if (pinned) return { best: pinned, verification: { level: 'human' } };
   const gallery = anchorCtx.garment;
   const th = learnedThresholds();
+  const shortlist = viable.slice(0, GARMENT_TOP);
+  // Start every download now; the loop below then mostly waits on the model,
+  // not the network. Candidates the loop never reaches are simply cached.
+  for (const v of shortlist) garmentVector(v.c.image, gallery.region);
   let top = null;
-  for (const v of viable.slice(0, GARMENT_TOP)) {
+  for (const v of shortlist) {
     const labelConflict = Boolean(v.g.colorConflict);
     const threshold = labelConflict ? th.conflict : th.agree;
     const g = await garmentScore(gallery, v.c.image, threshold);
@@ -123,7 +132,10 @@ async function pickDitto(anchorCtx, sourceName, viable) {
   if (!top) return { best: viable[0], verification: { level: 'unchecked' } };
   const { score, dE } = top.garment;
   const auditMin = anchorCtx.imageRegion === 'footwear' ? AUDIT_MIN_FOOTWEAR : AUDIT_MIN;
-  const level = score >= auditMin && !(dE != null && dE > GARMENT_DE_REJECT) ? 'review' : 'none';
+  const aM = anchorCtx.product.mrp, cM = top.c.mrp;
+  const mrpGap = aM && cM ? Math.abs(aM - cM) / Math.max(aM, cM) : 0;
+  const doubtful = score >= auditMin && !(dE != null && dE > GARMENT_DE_REJECT) && mrpGap < REVIEW_MRP_GAP;
+  const level = doubtful ? 'review' : 'none';
   return { best: top, verification: { level, ...top.garment } };
 }
 

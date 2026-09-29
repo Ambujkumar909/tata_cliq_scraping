@@ -53,11 +53,19 @@ const CLASSES = {
   bottom: ['Pants', 'Skirt'],
   footwear: ['Left-shoe', 'Right-shoe'],
 };
+const ANY_CLOTHING = ['Upper-clothes', 'Dress', 'Pants', 'Skirt', 'Scarf'];
 
 let models = null;
 let warned = false;
+// Working resolution of the garment parse. Its mask only crops the garment
+// and samples its colour; the identity embedding is taken at 224 px anyway.
+// ponytail: set from a clean benchmark (512 px 698 ms, 256 px 194 ms per image); re-validate on the audit sets before lowering.
+const SEG_SIZE = Number(process.env.GARMENT_SEG_SIZE || 512);
 const loadModels = () =>
-  (models ??= Promise.all(MODELS.map(([task, id]) => pipeline(task, id, { dtype: 'q8' }))).catch((err) => {
+  (models ??= Promise.all(MODELS.map(([task, id]) => pipeline(task, id, { dtype: 'q8' }))).then((ms) => {
+    ms[0].processor.image_processor.size = { height: SEG_SIZE, width: SEG_SIZE };
+    return ms;
+  }).catch((err) => {
     if (!warned) {
       warned = true;
       console.warn(`[garment] models unavailable (${err.message}) — run "npm run models" once; ditto check reports 'unchecked' until then`);
@@ -92,23 +100,30 @@ async function fetchImage(u) {
 }
 
 async function garmentImage(buf, region, seg) {
-  const { data, info } = await sharp(buf).resize({ height: 512, withoutEnlargement: true })
+  const { data, info } = await sharp(buf).resize({ height: SEG_SIZE, withoutEnlargement: true })
     .removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const { width: W, height: H } = info;
-  const want = CLASSES[region];
-  let mask = null;
-  if (want) {
-    mask = new Uint8Array(W * H);
-    for (const s of await seg(new RawImage(new Uint8ClampedArray(data), W, H, 3))) {
-      if (!want.includes(s.label)) continue;
+  const parts = await seg(new RawImage(new Uint8ClampedArray(data), W, H, 3));
+  const maskOf = (labels) => {
+    const mask = new Uint8Array(W * H);
+    let area = 0;
+    for (const s of parts) {
+      if (!labels.includes(s.label)) continue;
       const m = s.mask.data;
-      for (let i = 0; i < mask.length; i++) if (m[i] > 127) mask[i] = 1;
+      for (let i = 0; i < mask.length; i++) if (m[i] > 127 && !mask[i]) { mask[i] = 1; area++; }
     }
-  }
-  let x0 = W, y0 = H, x1 = -1, y1 = -1, area = 0;
-  if (mask) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    return { mask, area };
+  };
+  // The expected class first; when the garment type is unknown (a category the
+  // taxonomy has never seen) or the expected class is absent, whatever
+  // clothing the photo shows — on a fashion listing, the clothing IS the
+  // product. Garment-less photos (flat-lay shoes, objects) still fall through.
+  let { mask, area } = maskOf(CLASSES[region] || ANY_CLOTHING);
+  if (area < W * H * 0.02 && region !== 'footwear') ({ mask, area } = maskOf(ANY_CLOTHING));
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  if (area) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (!mask[y * W + x]) continue;
-    area++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
   }
   let out, lab = null;
   if (area < W * H * 0.02) {
@@ -143,11 +158,20 @@ async function garmentImage(buf, region, seg) {
  * The garment in `url`: { v: L2-normalised DINOv2 CLS vector, lab: its colour
  * or null when no garment could be parsed }. null on failure. Never throws.
  */
-export async function garmentVector(url, region = 'top') {
-  if (!GARMENT_ENABLED || !url) return null;
+export function garmentVector(url, region = 'top') {
+  if (!GARMENT_ENABLED || !url) return Promise.resolve(null);
   const u = norm(url);
-  const key = `garm:v2:${region}:${u}`;
+  const key = `garm:v3:s${SEG_SIZE}:${region}:${u}`;
+  // The in-flight promise is memoised, so concurrent callers (both platforms,
+  // prefetch + score) share one download and one parse.
   if (memo.has(key)) return memo.get(key);
+  if (memo.size >= MEMO_MAX) memo.clear();
+  const p = computeVector(u, region, key).then((v) => { if (!v) memo.delete(key); return v; });
+  memo.set(key, p);
+  return p;
+}
+
+async function computeVector(u, region, key) {
   let vec = null;
   try {
     const hit = await cacheGet(key);
@@ -172,8 +196,6 @@ export async function garmentVector(url, region = 'top') {
   } catch {
     return null;
   }
-  if (memo.size >= MEMO_MAX) memo.clear();
-  memo.set(key, vec);
   return vec;
 }
 

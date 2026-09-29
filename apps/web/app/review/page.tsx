@@ -12,7 +12,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 function Photo({ src, label }: { src?: string | null; label: string }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="aspect-[4/5] w-full overflow-hidden rounded-xl bg-slate-100 dark:bg-white/[0.06]">
+      <div className="h-64 w-full overflow-hidden rounded-xl bg-slate-100 dark:bg-white/[0.06] sm:h-72">
         {src ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={src} alt={label} className="h-full w-full object-contain" />
@@ -76,7 +76,7 @@ function Card({ item, onDecide }: { item: ReviewItem; onDecide: (v: 'same' | 'di
           <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-white/40">More CLIQ photos</div>
           <div className="grid grid-cols-4 gap-2">
             {gallery.map((u) => (
-              <div key={u} className="aspect-[4/5] overflow-hidden rounded-lg bg-slate-100 dark:bg-white/[0.06]">
+              <div key={u} className="h-24 overflow-hidden rounded-lg bg-slate-100 dark:bg-white/[0.06]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={u} alt="" className="h-full w-full object-contain" />
               </div>

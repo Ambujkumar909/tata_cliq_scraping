@@ -57,6 +57,7 @@ services:
       GARMENT_DE_REJECT: ${GARMENT_DE_REJECT:-20}
       AUDIT_MIN: ${AUDIT_MIN:-0.85}
       AUDIT_MIN_FOOTWEAR: ${AUDIT_MIN_FOOTWEAR:-0.80}
+      REVIEW_MRP_GAP: ${REVIEW_MRP_GAP:-0.20}
       INGEST_TARGET_COUNT: ${INGEST_TARGET_COUNT:-2000}
       # Saved comparisons are replayed for this long before re-scraping.
       REPORT_TTL_HOURS: ${REPORT_TTL_HOURS:-168}
