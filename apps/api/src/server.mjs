@@ -2,6 +2,7 @@
  * PriceLens API — Fastify modular monolith.
  * Serves the Tata CLIQ catalog and live 3-way price comparisons.
  */
+import './lib/netstats.mjs'; // first: counts every outbound request from here on
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
