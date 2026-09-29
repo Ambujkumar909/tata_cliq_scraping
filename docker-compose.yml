@@ -67,6 +67,8 @@ services:
       GATE_RESCUE_MIN: ${GATE_RESCUE_MIN:-0.93}
       PHOTO_SWEEP_N: ${PHOTO_SWEEP_N:-40}
       PHOTO_SWEEP_TOP: ${PHOTO_SWEEP_TOP:-5}
+      LAZY_DETAIL: ${LAZY_DETAIL:-true}
+      AJIO_PDP_PROBE_MS: ${AJIO_PDP_PROBE_MS:-600000}
       MRP_GAP_STRICT: ${MRP_GAP_STRICT:-0.20}
       INGEST_TARGET_COUNT: ${INGEST_TARGET_COUNT:-2000}
       # Saved comparisons are replayed for this long before re-scraping.
