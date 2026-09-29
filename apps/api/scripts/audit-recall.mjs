@@ -9,7 +9,7 @@ import { searchMyntra } from '../src/sources/myntra.mjs';
 import { searchAjio } from '../src/sources/ajio.mjs';
 import { buildQueries } from '../src/lib/normalize.mjs';
 import { hardGates, cheapEvidence } from '../src/matching/evidence.mjs';
-import { anchorGallery, garmentScore } from '../src/lib/garmentsim.mjs';
+import { anchorGallery, garmentScore, garmentVector } from '../src/lib/garmentsim.mjs';
 import { regionForGarment } from '../src/lib/imagecolor.mjs';
 
 const TOP_N = 25, GALLERY_N = 5;
@@ -20,7 +20,8 @@ const out = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : [];
 const done = new Set(out.map((o) => `${o.id}|${o.platform}`));
 const t0 = Date.now();
 for (const r of R) {
-  const todo = ['myntra', 'ajio'].filter((k) => r[k]?.level !== 'verified' && !done.has(`${r.id}|${k}`));
+  // Verified and review pairs are already surfaced; recall is about the rest.
+  const todo = ['myntra', 'ajio'].filter((k) => !['verified', 'review', 'human'].includes(r[k]?.level) && !done.has(`${r.id}|${k}`));
   if (!todo.length) continue;
   const a = (await (await fetch('http://localhost:4010/api/products/' + r.id)).json()).anchor;
   if (!a) continue;
@@ -36,18 +37,20 @@ for (const r of R) {
     // (gender/garment/fit) are part of what this audit checks.
     const branded = [...byId.values()].map((c) => ({ c, g: hardGates(a, c) })).filter((x) => x.g.reasons.brand.ok);
     const ranked = (await Promise.all(branded.map(async (x) => ({ ...x, s: (await cheapEvidence(a, x.c, x.g)).score ?? 0 }))))
-      .sort((p, q) => q.s - p.s).slice(0, TOP_N);
+      .sort((p, q) => q.s - p.s).slice(0, TOP_N).map((x, rank) => ({ ...x, rank }));
+    for (const x of ranked) garmentVector(x.c.image, region); // downloads in parallel; parses queue in the worker
     const hero = [];
     for (const x of ranked) { const s = await garmentScore({ ...gallery, size: 1 }, x.c.image, 1); if (s) hero.push({ ...x, h: s }); }
     hero.sort((p, q) => q.h.score - p.h.score);
     let best = null;
     for (const x of hero.slice(0, GALLERY_N)) {
       const s = await garmentScore(gallery, x.c.image, 0.9);
-      if (s && (!best || s.score > best.s.score)) best = { ...x, s, rank: ranked.indexOf(x) };
+      if (s && (!best || s.score > best.s.score)) best = { ...x, s };
     }
     out.push({
       id: r.id, brand: r.brand, platform: k, outcome: r[k]?.level || r[k]?.rejectedBy || r[k]?.status,
       searched: byId.size, branded: branded.length, anchorImage: a.image,
+      runnersUp: hero.slice(0, 3).map((x) => ({ hero: x.h.score, title: x.c.title, image: x.c.image, url: x.c.url, mrp: x.c.mrp })),
       best: best && {
         score: best.s.score, dE: best.s.dE, textRank: best.rank, title: best.c.title, image: best.c.image,
         url: best.c.url, mrp: best.c.mrp, anchorMrp: a.mrp, gatePass: best.g.pass,

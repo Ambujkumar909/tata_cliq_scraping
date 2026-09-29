@@ -121,6 +121,11 @@ export function genderCompatible(a, b) {
 // ── Garment type ─────────────────────────────────────────────
 export function detectGarment(text, articleType) {
   const t = ` ${normalizeText(text)} `;
+  // "Kurta with Palazzos", "Shirt with Pocket Square": the product is what
+  // comes before "with"; the rest is what it ships with. Read that part first,
+  // so rule order never lets the accessory name the product.
+  const head = t.split(' with ')[0];
+  if (head !== t) for (const [type, re] of GARMENT_RULES) if (re.test(`${head} `)) return type;
   for (const [type, re] of GARMENT_RULES) if (re.test(t)) return type;
   if (articleType) {
     const a = ` ${normalizeText(articleType)} `;

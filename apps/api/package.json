@@ -10,7 +10,8 @@
     "dev": "node --watch src/server.mjs",
     "ingest": "node scripts/ingest-cliq.mjs",
     "match": "node scripts/match-competitors.mjs",
-    "models": "node scripts/fetch-models.mjs"
+    "models": "node scripts/fetch-models.mjs",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^9.0.1",

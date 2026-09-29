@@ -71,6 +71,9 @@ const IMAGE_DOMINANCE = 0.12;
 // parse (~0.8s CPU) unless the image is already cached.
 // ponytail: fixed cap; raise it (or pre-warm galleries on import) if audits show dittos ranked lower.
 const GARMENT_TOP = 4;
+// Text-gate rescue: how many garment/fit-gate rejects get a pixel check when
+// nothing else proved a ditto.
+const GATE_RESCUE_N = Number(process.env.GATE_RESCUE_N || 6);
 // Below the ditto threshold but at or above this, a pair is too close to call
 // and goes to a human; below it, it is a clear "no ditto". Measured on the 80
 // hand-labelled products: [0.85, 0.90) held 2 of the 3 dittos the automatic
@@ -98,6 +101,17 @@ const GARMENT_DE_REJECT = Number(process.env.GARMENT_DE_REJECT || 20);
 // verified above Δe 6, so this costs no audited recall.
 const GARMENT_DE_SHIFT = Number(process.env.GARMENT_DE_SHIFT || 6);
 const GARMENT_DITTO_SHIFTED = Number(process.env.GARMENT_DITTO_SHIFTED || 0.93);
+// SAME PHOTO: both sites using the identical studio shot is itself proof.
+// Two platforms crop and pad the same shot differently, which can hold the
+// garment-shape score at 0.87–0.90 on a true ditto. When the whole photo's
+// fingerprint (dHash) and the garment's colour BOTH agree near-exactly, it is
+// the same shot of the same garment. Limits sit clear of the closest risky
+// pairs in the hand-labelled audit: a colourway sibling shot identically
+// (fingerprint 4 but Δe 3.0) and plain look-alike trousers (Δe 1.1 but
+// fingerprint 9).
+const SAME_PHOTO_SHAPE = Number(process.env.SAME_PHOTO_SHAPE || 0.85);
+const SAME_PHOTO_DE = Number(process.env.SAME_PHOTO_DE || 1.5);
+const SAME_PHOTO_HAMMING = Number(process.env.SAME_PHOTO_HAMMING || 8);
 
 /**
  * Layer 4 — the ditto decision.
@@ -108,6 +122,17 @@ const GARMENT_DITTO_SHIFTED = Number(process.env.GARMENT_DITTO_SHIFTED || 0.93);
  *   none      clearly not the same garment — reported as no ditto
  *   unchecked nothing could be parsed (models missing, images unreachable) — legacy behaviour, flagged
  */
+/**
+ * The automatic ditto rule on garment evidence alone: shape at or above the
+ * gate (stricter when the colour visibly shifts) AND garment colour within
+ * tolerance. No colour evidence never verifies.
+ */
+function garmentProves(g, threshold) {
+  const { score, dE } = g || {};
+  const need = dE != null && dE > GARMENT_DE_SHIFT ? Math.max(threshold, GARMENT_DITTO_SHIFTED) : threshold;
+  return { ok: score != null && dE != null && dE <= GARMENT_DE_MAX && score >= need, need };
+}
+
 async function pickDitto(anchorCtx, sourceName, viable) {
   const pinned = viable.find((v) => getVerdict(anchorCtx.product.id, sourceName, v.c.id)?.verdict === 'same');
   if (pinned) return { best: pinned, verification: { level: 'human' } };
@@ -129,9 +154,12 @@ async function pickDitto(anchorCtx, sourceName, viable) {
     // all (flat-lay shoes the parser cannot cut out) never auto-verifies: all
     // 10 such audited pairs were different products, one of them a Nike at
     // 0.93 on shape with the swoosh in another colour.
-    const colourOk = dE != null && dE <= GARMENT_DE_MAX;
-    const need = dE != null && dE > GARMENT_DE_SHIFT ? Math.max(threshold, GARMENT_DITTO_SHIFTED) : threshold;
-    if (score != null && score >= need && colourOk) return { best: v, verification: { level: 'verified', ...v.garment, threshold: need } };
+    const { ok, need } = garmentProves(v.garment, threshold);
+    if (ok) return { best: v, verification: { level: 'verified', ...v.garment, threshold: need } };
+    const photoHamming = v.ev.detail?.image?.hamming ?? null;
+    const samePhoto = score != null && score >= SAME_PHOTO_SHAPE && dE != null && dE <= SAME_PHOTO_DE
+      && photoHamming != null && photoHamming <= SAME_PHOTO_HAMMING;
+    if (samePhoto) return { best: v, verification: { level: 'verified', ...v.garment, via: 'same_photo', photoHamming } };
     if (score != null && (!top || score > top.garment.score)) top = v;
   }
   // No candidate could be parsed at all (models missing, images unreachable):
@@ -264,7 +292,9 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
   let survivors = gated.filter((x) => x.g.pass);
 
   // Escalate only when the cheap pass found nothing usable.
+  let ranSpecific = false;
   if (!survivors.length && specificQs.length) {
+    ranSpecific = true;
     const more = await runQueries(specificQs);
     pages = pages.concat(more);
     collect(more);
@@ -277,14 +307,14 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
   }
 
   const candidates = [...byId.values()];
-  const query = pages.map((p) => p.q).join(' | ');
-  if (!candidates.length) return { status: 'no_results', query, total: 0 };
+  const earlyQuery = pages.map((p) => p.q).join(' | ');
+  if (!candidates.length) return { status: 'no_results', query: earlyQuery, total: 0 };
 
   if (!survivors.length) {
     const near = gated[0];
     return {
       status: 'no_match',
-      query,
+      query: earlyQuery,
       scanned: candidates.length,
       rejectedBy: 'hard_gate',
       nearest: near
@@ -294,9 +324,9 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
   }
 
   // ── Layer 3a: cheap ranking (no network) ────────────────────
-  const ranked = (
+  const rank = async (list) => (
     await Promise.all(
-      survivors.map(async (x) => ({
+      list.map(async (x) => ({
         ...x,
         ev: await cheapEvidence(anchor, x.c, x.g),
         colorAff: colorAffinity(anchor, x.c),
@@ -360,37 +390,111 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
 
   const tEnrich = Date.now();
   const searchMs = tEnrich - tSearch;
-  const pool = ranked.slice(0, MAX_SCAN);
-  for (let i = 0; i < pool.length; i += MAX_ENRICH) {
-    const batch = await Promise.all(pool.slice(i, i + MAX_ENRICH).map(evaluateOne));
-    scored.push(...batch);
-    // Stop as soon as any batch produced a viable candidate — the next batch
-    // is ranked lower and could only matter if everything here was rejected.
-    if (batch.some((s) => !s.rejected)) break;
+  const timing = { searchMs, enrichMs: 0, garmentMs: 0, enriched: 0 };
+  const proven = (v) => v?.level === 'verified' || v?.level === 'human';
+  const RANK = { human: 4, verified: 3, review: 2, none: 1, unchecked: 0 };
+
+  // Rank → enrich the finalists → the ditto decision, for one candidate set.
+  const decide = async (list) => {
+    const t0 = Date.now();
+    const pool = (await rank(list)).slice(0, MAX_SCAN);
+    const out = [];
+    for (let i = 0; i < pool.length; i += MAX_ENRICH) {
+      const batch = await Promise.all(pool.slice(i, i + MAX_ENRICH).map(evaluateOne));
+      out.push(...batch);
+      // Stop as soon as any batch produced a viable candidate — the next batch
+      // is ranked lower and could only matter if everything here was rejected.
+      if (batch.some((x) => !x.rejected)) break;
+    }
+    scored.push(...out);
+    timing.enrichMs += Date.now() - t0; timing.enriched += out.length;
+    // A pair a reviewer called DIFFERENT is never proposed again, however well it scores.
+    const viable = out
+      .filter((x) => !x.rejected && getVerdict(anchor.id, sourceName, x.c.id)?.verdict !== 'different')
+      .sort((a, b) => (b.ev.score ?? 0) - (a.ev.score ?? 0));
+    if (!viable.length) return null;
+    const t1 = Date.now();
+    const pick = await pickDitto(anchorCtx, sourceName, viable);
+    timing.garmentMs += Date.now() - t1;
+    return { ...pick, viable };
+  };
+
+  let result = await decide(survivors);
+
+  // ── Identity escalation ─────────────────────────────────────
+  // The cheap queries can return look-alikes that clear every gate while the
+  // real listing only surfaces for the SPECIFIC query ("... self pattern",
+  // "... flared jeans") — two audited misses were exactly this. So escalate
+  // whenever the ditto is not PROVEN, not only when nothing cleared the gates.
+  // Products with a verified ditto never pay for it.
+  if (!proven(result?.verification) && !ranSpecific && specificQs.length) {
+    ranSpecific = true;
+    const seen = new Set(byId.keys());
+    const more = await runQueries(specificQs);
+    pages = pages.concat(more);
+    collect(more);
+    const fresh = [...byId.values()].filter((c) => !seen.has(c.id))
+      .map((c) => ({ c, g: hardGates(anchor, c) })).filter((x) => x.g.pass);
+    timing.escalated = fresh.length;
+    if (fresh.length) {
+      const second = await decide(fresh);
+      if (second && (!result || RANK[second.verification.level] > RANK[result.verification.level]
+        || (RANK[second.verification.level] === RANK[result.verification.level]
+          && (second.verification.score ?? 0) > (result.verification.score ?? 0)))) {
+        result = { ...second, viable: [...second.viable, ...(result?.viable || [])] };
+      }
+    }
   }
-  // Phase timings ride on every result — "it feels slow" should always be
-  // answerable from the response itself, not by re-instrumenting the server.
-  const timing = { searchMs, enrichMs: Date.now() - tEnrich, enriched: scored.length };
+  // ── Text-gate rescue ────────────────────────────────────────
+  // Garment type and fit come from how each site WORDS its title: "Shirt
+  // Dress" vs "Midi Dress", "Slim Flare" vs "Bootcut" — five audited dittos
+  // were discarded here before any photo was seen. When nothing is proven
+  // yet, the pixels get the final word on candidates that failed ONLY those
+  // text gates (brand and gender must still agree). Because the text
+  // disagrees, only full automatic proof counts — never the review band.
+  if (!proven(result?.verification) && anchorCtx.garment?.size) {
+    const soft = [...byId.values()].map((c) => ({ c, g: hardGates(anchor, c) }))
+      .filter((x) => !x.g.pass && x.g.reasons.brand.ok && x.g.reasons.gender.ok
+        && getVerdict(anchor.id, sourceName, x.c.id)?.verdict !== 'different');
+    if (soft.length) {
+      const t0 = Date.now();
+      const th = learnedThresholds();
+      const shortlist = (await rank(soft)).slice(0, GATE_RESCUE_N);
+      for (const x of shortlist) garmentVector(x.c.image, anchorCtx.garment.region);
+      let win = null;
+      for (const x of shortlist) {
+        const labelConflict = Boolean(x.g.colorConflict);
+        const threshold = labelConflict ? th.conflict : th.agree;
+        const g = await garmentScore(anchorCtx.garment, x.c.image, threshold);
+        const { ok, need } = garmentProves(g, threshold);
+        if (ok) { win = { x, g, labelConflict, need }; break; }
+      }
+      timing.garmentMs += Date.now() - t0;
+      timing.rescued = soft.length;
+      if (win) {
+        const full = await evaluateOne(win.x); // PDP + attributes for the report; its old colour veto is superseded by pixels
+        const verification = { level: 'verified', via: 'gate_rescue', score: win.g.score, dE: win.g.dE,
+          labelConflict: win.labelConflict, threshold: win.need,
+          overruled: Object.entries(win.x.g.reasons).filter(([, r]) => r?.ok === false).map(([k]) => k) };
+        full.garment = { score: win.g.score, dE: win.g.dE, labelConflict: win.labelConflict, threshold: win.need };
+        result = { best: { ...full, rejected: null }, verification, viable: [{ ...full, rejected: null }] };
+      }
+    }
+  }
+  const query = pages.map((p) => p.q).join(' | ');
 
-  // A pair a reviewer called DIFFERENT is never proposed again, however well it scores.
-  const viable = scored
-    .filter((s) => !s.rejected && getVerdict(anchor.id, sourceName, s.c.id)?.verdict !== 'different')
-    .sort((a, b) => (b.ev.score ?? 0) - (a.ev.score ?? 0));
-
-  if (!viable.length) {
+  if (!result) {
     const c = scored[0];
     return {
       status: 'color_mismatch',
       query,
-      scanned: candidates.length,
+      scanned: byId.size,
       nearest: { brand: c.c.brand, title: c.c.title, deltaE: c.ev.detail?.image?.deltaE ?? null },
     };
   }
 
-  const tGarment = Date.now();
-  const { best, verification } = await pickDitto(anchorCtx, sourceName, viable);
-  timing.garmentMs = Date.now() - tGarment;
-  const dittoProven = verification.level === 'verified' || verification.level === 'human';
+  const { best, verification, viable } = result;
+  const dittoProven = proven(verification);
 
   // A look-alike is not a match. Report "no ditto" and keep the nearest
   // candidate for reference — never present it as the same product.
@@ -398,7 +502,7 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
     return {
       status: 'no_match',
       query,
-      scanned: candidates.length,
+      scanned: byId.size,
       rejectedBy: 'not_ditto',
       verification,
       nearest: {
@@ -416,6 +520,9 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
     : classify(best.ev.score, minScore);
   const reason = explain(best.ev, best.g);
   if (dittoProven) reason.why.unshift(verification.level === 'human' ? 'Confirmed same product by a reviewer' : `Same garment verified from photos (${Math.round(verification.score * 100)}%)`);
+  if (verification.via === 'gate_rescue') {
+    reason.differences.unshift(`The sites describe it differently (${verification.overruled.join(', ')}); the photos show the same garment`);
+  }
 
   // A surviving colour-label conflict can never be an EXACT/CLOSE match. The
   // pixels agree but the retailers disagree about the colourway, so the SKU is
@@ -466,7 +573,7 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
         return {
           status: 'ambiguous',
           query,
-          scanned: candidates.length,
+          scanned: byId.size,
           reason: `${rivals.length + 1} near-identical candidates with different prices — the exact SKU is not provable from public data`,
           candidates: [best, ...rivals].slice(0, 3).map((v) => ({
             title: v.c.title, brand: v.c.brand, price: v.c.price, mrp: v.c.mrp,
@@ -482,7 +589,7 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
     return {
       status: 'no_match',
       query,
-      scanned: candidates.length,
+      scanned: byId.size,
       rejectedBy,
       nearest: {
         brand: best.c.brand, title: best.c.title, price: best.c.price, mrp: best.c.mrp,
@@ -498,7 +605,7 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
     verification,
     timing,
     query,
-    scanned: candidates.length,
+    scanned: byId.size,
     score: best.ev.score,
     matchType: cls.type,
     signals: best.ev.signals,
