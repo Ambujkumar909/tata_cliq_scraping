@@ -447,6 +447,13 @@
    "url": "www.myntra.com/tshirts/lyra/lyra-striped-anti-odour-cotton-t-shirt/23808130/buy",
    "brand": "Lyra",
    "src": "sweep"
+  },
+  {
+   "id": "MP000000029505027",
+   "k": "myntra",
+   "brand": "U.S. Polo Assn.",
+   "url": "https://www.myntra.com/Shirts/U.S.+Polo+Assn.+Denim+Co./US-Polo-Assn-Denim-Co-Corduroy-Regular-Fit-Shacket/38243462/buy",
+   "note": "eye-check 2026-09-30: same shoot, found only by attribution re-run"
   }
  ],
  "unsure": [
@@ -621,6 +628,134 @@
    "url": "https://www.ajio.com/tommy-hilfiger-sonny-cotton-dobby-chinos/p/469770056_darknightnavy",
    "image": "https://assets.ajio.com/medias/sys_master/root1/20251101/lGzo/69051d7aa470c5082f60c5ce/tommy_hilfiger_navy_blue_sonny_cotton_dobby_chinos.jpg",
    "note": "plain navy chino look-alike, different model (photo sweep)"
+  },
+  {
+   "id": "MP000000029505027",
+   "k": "myntra",
+   "brand": "U.S. Polo Assn.",
+   "url": "https://www.myntra.com/shirts/u.s.+polo+assn./us-polo-assn-men-classic-tailored-fit-opaque-casual-shirt/32784394/buy",
+   "image": "http://assets.myntassets.com/assets/images/2025/FEBRUARY/14/YKQQYVU2_f11095b171fc4494b2f0be0adc3a026a.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000029505027",
+   "k": "myntra",
+   "brand": "U.S. Polo Assn.",
+   "url": "https://www.myntra.com/shirts/u.s.+polo+assn./us-polo-assn-men-tailored-fit-opaque-checked-casual-shirt/32784524/buy",
+   "image": "http://assets.myntassets.com/assets/images/2025/FEBRUARY/14/cc8zlNYr_848caad741d5401d878c04f1ecc78621.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000029505027",
+   "k": "ajio",
+   "brand": "U.S. Polo Assn.",
+   "url": "https://www.ajio.com/u-s-polo-assn-men-regular-fit-shirt-with-patch-pocket/p/469724273_green",
+   "image": "https://assets.ajio.com/medias/sys_master/root/20250307/iBKg/67caecb959f835398025658f/u.s._polo_assn._green_men_regular_fit_shirt_with_patch_pocket.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000030529743",
+   "k": "ajio",
+   "brand": "CAHOOT",
+   "url": "https://www.ajio.com/cahoot-men-relaxed-fit-pleated-trousers/p/702047184_green",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260630/UDam/6a43ba450891cb3920dcce91/cahoot_green_men_relaxed_fit_pleated_trousers.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000030529743",
+   "k": "myntra",
+   "brand": "CAHOOT",
+   "url": "https://www.myntra.com/trousers/cahoot/cahoot-men-comfort-relaxed-fit-mid-rise-trousers/36172469/buy",
+   "image": "http://assets.myntassets.com/assets/images/2025/AUGUST/2/kRP73wxd_4818b82f5354489884fea857607a6c52.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000031936182",
+   "k": "ajio",
+   "brand": "AD by Arvind",
+   "url": "https://www.ajio.com/ad-by-arvind-men-slim-fit-mid-rise-trousers/p/703405935_beige",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260504/qX1a/69f899a414d0c21719b4002d/ad_by_arvind_beige_men_slim_fit_mid-rise_trousers.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000031936182",
+   "k": "ajio",
+   "brand": "AD by Arvind",
+   "url": "https://www.ajio.com/ad-by-arvind-men-slim-fit-trousers/p/703700700_grey",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260716/FWXx/6a581617a2fc3a50f6dc7ab2/ad_by_arvind_grey_men_slim_fit_trousers.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000024473339",
+   "k": "myntra",
+   "brand": "Perch",
+   "url": "https://www.myntra.com/shirts/perch/perch-men-slim-fit-casual-shirt/41540173/buy",
+   "image": "http://assets.myntassets.com/assets/images/2026/APRIL/22/GWGZyrUw_c73d294cea874d3eaf5082939ff83212.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000023043772",
+   "k": "myntra",
+   "brand": "Rare",
+   "url": "https://www.myntra.com/skirts/rare/-rare-women-navy-blue-solid-ruched-layered-mini-skirt/16595234/buy",
+   "image": "http://assets.myntassets.com/assets/images/16595234/2022/2/22/2f13624c-d599-4693-8114-83811c117b971645514248035-RARE-Women-Navy-Blue-Solid-Ruched-Layered-Mini-Skirt-1031645-1.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000031115246",
+   "k": "myntra",
+   "brand": "FABLE STREET",
+   "url": "https://www.myntra.com/Jeans/FABLE+STREET/FABLE-STREET-Comfort-Slim-Straight-Fit-Mid-Rise-Stretchable-Jeans/35421651/buy",
+   "image": "http://assets.myntassets.com/assets/images/35421651/2025/7/23/56f80baf-2b49-4b96-bcfb-4548b06adcd01753269686580-FableStreet-Women-Comfort-Slim-Straight-Fit-Mid-Rise-Stretch-1.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000031975925",
+   "k": "myntra",
+   "brand": "Cantabil",
+   "url": "https://www.myntra.com/Trousers/Cantabil/Cantabil-Men-Original-Trousers/34173186/buy",
+   "image": "http://assets.myntassets.com/assets/images/2025/MAY/14/l9TmAfe1_84bdcae45b23401eb8cf123592cd2513.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000031975925",
+   "k": "myntra",
+   "brand": "Cantabil",
+   "url": "https://www.myntra.com/trousers/cantabil/cantabil-men-original-trousers/34173186/buy",
+   "image": "http://assets.myntassets.com/assets/images/2025/MAY/14/l9TmAfe1_84bdcae45b23401eb8cf123592cd2513.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000028971748",
+   "k": "myntra",
+   "brand": "R&B",
+   "url": "https://www.myntra.com/jeans/r%26b/rb-women-wide-leg-mid-rise-light-fade-jeans/46603361/buy",
+   "image": "http://assets.myntassets.com/assets/images/2026/SEPTEMBER/24/6aa4644387e54d7eae9711855eb1398f.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000031759931",
+   "k": "ajio",
+   "brand": "Tommy Hilfiger",
+   "url": "https://www.ajio.com/tommy-hilfiger-mid-rise-track-pants/p/702282341_black",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20250919/hMeW/68cd434f8bfb9009ac1ae190/tommy_hilfiger_black_mid_rise_track_pants.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000032094403",
+   "k": "ajio",
+   "brand": "Levi's",
+   "url": "https://www.ajio.com/levi-s-men-slim-fit-cotton-shirt-with-patch-pocket/p/469824754_green",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260701/q83A/6a44d17c4ce68911e3f33708/levi%27s_green_men_slim_fit_cotton_shirt_with_patch_pocket.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000031661505",
+   "k": "ajio",
+   "brand": "Van Heusen",
+   "url": "https://www.ajio.com/van-heusen-women-single-breasted-blazer/p/703443450_blue",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260513/br1L/6a04b15414d0c21719da712f/van_heusen_blue_women_single_breasted_blazer.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
   }
  ],
  "products": [

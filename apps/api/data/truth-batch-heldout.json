@@ -497,6 +497,13 @@
    "url": "www.ajio.com/soch-women-printed-2-piece-co-ord-set/p/703703133_cream",
    "brand": "Soch",
    "src": "sweep"
+  },
+  {
+   "id": "MP000000030570819",
+   "k": "myntra",
+   "brand": "VASTRAMAY",
+   "url": "https://www.myntra.com/kurta-sets/vastramay/vastramay-embellished-regular-sequinned-kurta-with-trousers/25089556/buy",
+   "note": "eye-check 2026-09-30: second Myntra listing of the same kurta (same shoot)"
   }
  ],
  "unsure": [
@@ -523,6 +530,14 @@
    "k": "ajio",
    "url": "www.ajio.com/allen-solly-men-mid-rise-straight-fit-trouser/p/703525851_navy",
    "brand": "Allen Solly"
+  },
+  {
+   "id": "MP000000027495105",
+   "k": "myntra",
+   "brand": "Louis Philippe",
+   "url": "https://www.myntra.com/shirts/louis+philippe/louis-philippe-men-solid-spread-collar-pure-cotton-formal-shirt/35951506/buy",
+   "image": "http://assets.myntassets.com/assets/images/2025/JULY/24/6udyWq6X_f6737ae7406e428e92b844bb6e53b70c.jpg",
+   "note": "eye-check 2026-09-30: same grey textured pocket shirt, cannot confirm identical"
   }
  ],
  "extra": [
@@ -576,7 +591,160 @@
    "src": "ab-eyechecked"
   }
  ],
- "wrong": [],
+ "wrong": [
+  {
+   "id": "MP000000031406460",
+   "k": "ajio",
+   "brand": "Skechers",
+   "url": "https://www.ajio.com/skechers-men-edgeride-running-shoes/p/469830241_black",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260613/GSXp/6a2d86c514d0c21719474f78/skechers_black_men_edgeride_running_shoes.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000018375960",
+   "k": "myntra",
+   "brand": "adidas",
+   "url": "https://www.myntra.com/jackets/adidas/adidas-unisex-solid-stand-collar-sporty-jacket/34332358/buy",
+   "image": "http://assets.myntassets.com/assets/images/2025/MAY/22/sdRsP6kD_0da65914a12648989d4d8303ef013e39.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000018375960",
+   "k": "myntra",
+   "brand": "adidas",
+   "url": "https://www.myntra.com/jackets/adidas/adidas-men-mock-collar-solid-puffer-jacket/34298429/buy",
+   "image": "http://assets.myntassets.com/assets/images/2025/MAY/21/fFtVfJBq_2b97e2d0025f48cfa699396abe1c4fde.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000026439072",
+   "k": "ajio",
+   "brand": "Rare Rabbit",
+   "url": "https://www.ajio.com/rare-rabbit-men-regular-fit-polo-t-shirt/p/702016056_grey",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20250724/cfBD/68813ebb8bfb9009ac3463f4/rare_rabbit_grey_men_regular_fit_polo_t-shirt.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000029202790",
+   "k": "ajio",
+   "brand": "Arrow Sport",
+   "url": "https://www.ajio.com/arrow-sports-men-heathered-slim-fit-trousers/p/703213159_beige",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260326/7MMF/69c44d675bc52e77e002632c/arrow_sports_beige_men_heathered_slim_fit_trousers.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000029202790",
+   "k": "myntra",
+   "brand": "Arrow Sport",
+   "url": "https://www.myntra.com/trousers/arrow+sport/arrow-sport-men-bronson-slim-fit-low-rise-trousers/40163551/buy",
+   "image": "http://assets.myntassets.com/assets/images/2026/APRIL/24/pkEL0xpW_273de3799d1e4836a891fbe00e98e515.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000029326947",
+   "k": "myntra",
+   "brand": "Rock.it",
+   "url": "https://www.myntra.com/sweatshirts/rock.it/rockit-men-mock-neck-front-open-sweatshirt/36711259/buy",
+   "image": "http://assets.myntassets.com/assets/images/2025/SEPTEMBER/1/hUN332TO_555c625b68cb42998eb4c3d271a5ca0f.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000029326947",
+   "k": "ajio",
+   "brand": "Rock.it",
+   "url": "https://www.ajio.com/rock-it-men-regular-fit-sweatshirt/p/702586540_grey",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260326/lcpC/69c544229e784a25d58e83cc/rock_it_dark_grey_men_regular_fit_sweatshirt.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000030461288",
+   "k": "myntra",
+   "brand": "U.S. Polo Assn.",
+   "url": "https://www.myntra.com/tshirts/u.s.+polo+assn./us-polo-assn-men-typography-printed-round-neck-slim-fit-t-shirt/30099473/buy",
+   "image": "http://assets.myntassets.com/assets/images/30099473/2024/7/5/0c89e1e5-de1f-4022-b6c8-2830c417e1641720179170612-US-Polo-Assn-Men-Typography-Printed-Slim-Fit-T-shirt-2341720-6.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000030461288",
+   "k": "ajio",
+   "brand": "U.S. Polo Assn.",
+   "url": "https://www.ajio.com/u-s-polo-assn-men-slim-fit-polo-t-shirt/p/469679301_white",
+   "image": "https://assets.ajio.com/medias/sys_master/root/20240930/xzot/66fa7018260f9c41e8434680/u.s._polo_assn._white_men_slim_fit_polo_t-shirt.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000030461288",
+   "k": "ajio",
+   "brand": "U.S. Polo Assn.",
+   "url": "https://www.ajio.com/u-s-polo-assn-men-slim-fit-crew-neck-t-shirt/p/703368635_white",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260424/kgQd/69eb5d7c14d0c21719978de6/u.s._polo_assn._ivory_men_slim_fit_crew-neck_t-shirt.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000030309065",
+   "k": "myntra",
+   "brand": "Flying Machine",
+   "url": "https://www.myntra.com/jeans/flying+machine/flying-machine-men-relaxed-fit-mid-rise-light-fade-stretchable-jeans/41033367/buy",
+   "image": "http://assets.myntassets.com/assets/images/2026/MARCH/31/GrkqeLZh_dfa2148a18ac48e98a82132d2e3c1642.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000030309065",
+   "k": "ajio",
+   "brand": "Flying Machine",
+   "url": "https://www.ajio.com/flying-machine-men-relaxed-fit-mid-rise-jeans/p/703553850_blue",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260610/tYhS/6a295ad514d0c21719376b41/flying_machine_light_blue_men_relaxed_fit_mid-rise_jeans.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000024280238",
+   "k": "myntra",
+   "brand": "Perch",
+   "url": "https://www.myntra.com/shirts/perch/perch-cotton-checked-tartan-checks-long-sleeves-slim-fit-shirt/33458350/buy",
+   "image": "http://assets.myntassets.com/assets/images/2025/APRIL/3/lia3ju7R_29dfaa6a5b9e4827a7f7d6c176f823c5.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000024280238",
+   "k": "myntra",
+   "brand": "Perch",
+   "url": "https://www.myntra.com/shirts/perch/perch-men-slim-fit-striped-casual-shirt/41540175/buy",
+   "image": "http://assets.myntassets.com/assets/images/2026/APRIL/22/DzOgsTYD_2b3d72ff49394cbc82ad3659263eb826.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000031706140",
+   "k": "ajio",
+   "brand": "UNDER ARMOUR",
+   "url": "https://www.ajio.com/under-armour-men-tech-vent-t-shirt/p/469825846_blue",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260710/w1fU/6a50e9aa0891cb39200a6e7e/under_armour_blue_men_tech_vent_t-shirt.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000030749782",
+   "k": "myntra",
+   "brand": "United Colors of Benetton",
+   "url": "https://www.myntra.com/jeans/united+colors+of+benetton/united-colors-of-benetton-men-regular-fit-mid-rise-light-fade-jeans/34379034/buy",
+   "image": "http://assets.myntassets.com/assets/images/2025/MAY/21/BYCCLJxE_f02a5d77b1924a52914ea8a17973c36f.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000030749782",
+   "k": "ajio",
+   "brand": "United Colors of Benetton",
+   "url": "https://www.ajio.com/united-colors-of-benetton-men-mid-rise-jeans/p/701634023_blue",
+   "image": "https://assets.ajio.com/medias/sys_master/root/20250527/OR7V/6835bc0755340d4b4f5d7609/united_colors_of_benetton_blue_men_mid_rise__jeans.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000030749782",
+   "k": "myntra",
+   "brand": "United Colors of Benetton",
+   "url": "https://www.myntra.com/jeans/united+colors+of+benetton/united-colors-of-benetton-men-baggy-fit-mid-rise-low-distress-light-fade-jeans/33752403/buy",
+   "image": "http://assets.myntassets.com/assets/images/2025/APRIL/23/caLHqTUz_90cebeb47bdf48c0944c254856b39d01.jpg",
+   "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  }
+ ],
  "products": [
   {
    "id": "MP000000031692114",
