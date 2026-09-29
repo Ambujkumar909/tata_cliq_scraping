@@ -84,6 +84,13 @@ const failedGates = (g) => Object.entries(g.reasons || {}).filter(([, r]) => r?.
 // Text-gate rescue: how many garment/fit-gate rejects get a pixel check when
 // nothing else proved a ditto.
 const GATE_RESCUE_N = Number(process.env.GATE_RESCUE_N || 6);
+// Lazy detail: the ditto decision (garment shape + colour + photo) never reads
+// the competitor PDP, and a Myntra PDP is a full HTML page (~450 KB) behind the
+// rate limiter. Candidates are judged on listing + photos; only the final match
+// fetches its PDP (specs, size chart for the report). LAZY_DETAIL=false restores
+// fetching every candidate's PDP.
+const LAZY_DETAIL = process.env.LAZY_DETAIL !== 'false';
+const DEFERRED = { available: false, reason: 'deferred' };
 // Photo sweep: when nothing is proven, how many further gate survivors (by
 // text rank) get a cheap photo fingerprint, and how many of the most
 // photo-alike then get the full check. Same-brand line-ups of 100+ black
@@ -411,7 +418,7 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
     // Sample the candidate's image in the SAME garment region as the anchor —
     // comparing a chest crop against a leg crop is meaningless.
     const [detail, imageSig] = await Promise.all([
-      fetchDetail(f.c).catch(() => ({ available: false, reason: 'detail_error' })),
+      LAZY_DETAIL ? DEFERRED : fetchDetail(f.c).catch(() => ({ available: false, reason: 'detail_error' })),
       fetchImageSignature(f.c.image, { region: anchorCtx.imageRegion }),
     ]);
     const candCtx = { product: f.c, detail, imageSig };
@@ -615,7 +622,17 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
     };
   }
 
-  const { best, verification, viable } = result;
+  const { verification, viable } = result;
+  let { best } = result;
+  // Now — and only now — the chosen candidate's PDP: its specs, description and
+  // size chart for the report, and its full-evidence score.
+  if (best.candCtx?.detail === DEFERRED && verification.level !== 'none') {
+    const t0 = Date.now();
+    const detail = await fetchDetail(best.c).catch(() => ({ available: false, reason: 'detail_error' }));
+    const candCtx = { ...best.candCtx, detail };
+    best = { ...best, candCtx, ev: await fullEvidence(anchorCtx, candCtx, best.g) };
+    timing.detailMs = Date.now() - t0;
+  }
   const dittoProven = proven(verification);
 
   // A look-alike is not a match. Report "no ditto" and keep the nearest
