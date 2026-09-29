@@ -215,9 +215,25 @@ export async function fetchAjioDetail(product) {
   );
 }
 
+// ── PDP refusal breaker ────────────────────────────────────
+// From a network Ajio's bot wall refuses, EVERY PDP call is a 403 (a 160-
+// product A/B measured ~500 PDP calls, all refused, ~0.4 s each — repeated for
+// every candidate in every matching round). Refusals do not recover by
+// retrying, so after BREAKER_TRIP straight refusals stop asking, and let a
+// single probe through every BREAKER_PROBE_MS: if Ajio starts answering again
+// (a residential proxy, another network), details come back on their own.
+const BREAKER_TRIP = 3;
+const BREAKER_PROBE_MS = Number(process.env.AJIO_PDP_PROBE_MS || 10 * 60 * 1000);
+const breaker = { refusals: 0, openUntil: 0, skipped: 0 };
+export const ajioPdpBreaker = () => ({ ...breaker, open: breaker.refusals >= BREAKER_TRIP && Date.now() < breaker.openUntil });
+
 async function fetchAjioDetailLive(product) {
   const code = product?.id;
   if (!code) return { available: false, reason: 'no_product_code' };
+  if (!ajioBrowserEnabled() && breaker.refusals >= BREAKER_TRIP) {
+    if (Date.now() < breaker.openUntil) { breaker.skipped++; return { available: false, reason: 'akamai-ip-block' }; }
+    breaker.openUntil = Date.now() + BREAKER_PROBE_MS; // this call is the probe; the rest wait for it
+  }
   try {
     let data;
     if (ajioBrowserEnabled()) {
@@ -232,6 +248,7 @@ async function fetchAjioDetailLive(product) {
         retries: 1,
       });
     }
+    breaker.refusals = 0; breaker.openUntil = 0;
     // Ajio ships a FLAT feature list — [{ name, featureValues: [{ value }] }] —
     // while `classifications` (older shape) nests them under groups. Handle
     // both: reading only the grouped shape silently produced empty specs.
@@ -270,7 +287,10 @@ async function fetchAjioDetailLive(product) {
       seller: data.sellerName || null,
     };
   } catch (err) {
-    if (err.status === 403) return { available: false, reason: 'akamai-ip-block' };
+    if (err.status === 403) {
+      if (++breaker.refusals === BREAKER_TRIP) breaker.openUntil = Date.now() + BREAKER_PROBE_MS;
+      return { available: false, reason: 'akamai-ip-block' };
+    }
     return { available: false, reason: err.message };
   }
 }
