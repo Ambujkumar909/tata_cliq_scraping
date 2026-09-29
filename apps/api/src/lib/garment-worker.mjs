@@ -124,16 +124,19 @@ async function parse({ buf, region }) {
   return { v, lab, ms: Date.now() - t };
 }
 
-// One parse at a time: onnxruntime already spreads a single run across all
-// cores, so overlapping runs only thrash the CPU.
+// One parse at a time per worker; parallelism comes from running several
+// worker PROCESSES (garmentsim.mjs), each with its share of the cores.
+// Runs as a worker thread (parentPort) or as a forked child process (IPC).
+const port = parentPort ?? (process.send ? process : null);
+const reply = (msg) => (parentPort ? parentPort.postMessage(msg, msg.v ? [msg.v] : []) : process.send(msg));
 let queue = Promise.resolve();
-parentPort?.on('message', (msg) => {
+port?.on('message', (msg) => {
   queue = queue.then(async () => {
     try {
       const { v, lab, ms } = await parse(msg);
-      parentPort.postMessage({ id: msg.id, v: v.buffer, lab, ms }, [v.buffer]);
+      reply({ id: msg.id, v: v.buffer, lab, ms });
     } catch (err) {
-      parentPort.postMessage({ id: msg.id, error: err.message });
+      reply({ id: msg.id, error: err.message });
     }
   });
 });

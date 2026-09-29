@@ -18,6 +18,9 @@
  * starts from these defaults and moves only on human verdicts.
  */
 import { Worker } from 'node:worker_threads';
+import { fork } from 'node:child_process';
+import { availableParallelism } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { cacheGet, cacheSet } from '../cache/fetch-cache.mjs';
 import { deltaE } from './imagecolor.mjs';
 export { MODELS } from './garment-worker.mjs';
@@ -41,48 +44,83 @@ const TTL = 60 * 24 * 3600;
 // sizes are not comparable.
 const SEG_SIZE = Number(process.env.GARMENT_SEG_SIZE || 512);
 
-// ── The parse worker (see garment-worker.mjs for why it is a thread) ──
-let worker = null;
+// ── Parse workers ─────────────────────────────────────────────
+// The parse runs off the main thread (see garment-worker.mjs). One worker
+// parses serially, and the whole pipeline is bound by parse count × parse time,
+// while one onnxruntime session uses a fraction of a many-core machine. So
+// GARMENT_PROCS > 1 runs that many worker PROCESSES in parallel, each with its
+// share of the cores. (Not threads: onnxruntime-node crashes when loaded in two
+// threads of one process.) GARMENT_PROCS=1 is the single worker thread.
+const PROCS = Math.max(1, Number(process.env.GARMENT_PROCS || 1));
+const WORKER_URL = new URL('./garment-worker.mjs', import.meta.url);
+const pool = [];
 let warned = false;
 let seq = 0;
-const pending = new Map();
-function getWorker() {
-  if (worker) return worker;
-  worker = new Worker(new URL('./garment-worker.mjs', import.meta.url));
-  worker.on('message', ({ id, v, lab, ms, error }) => {
-    const p = pending.get(id);
-    pending.delete(id);
-    if (!pending.size) worker?.unref(); // idle: never hold the process open
-    if (!p) return;
-    if (error) {
-      if (!warned) {
-        warned = true;
-        console.warn(`[garment] parse failed (${error}) — if models are missing run "npm run models" once; ditto check reports 'unchecked' meanwhile`);
-      }
-      p.resolve(null);
-    } else {
-      stats.parsed++; stats.parseMs += ms;
-      p.resolve({ v: new Float32Array(v), lab });
+function onReply(entry, { id, v, lab, ms, error }) {
+  const p = entry.pending.get(id);
+  entry.pending.delete(id);
+  if (!entry.pending.size) entry.idle(); // never hold the process open while idle
+  if (!p) return;
+  if (error) {
+    if (!warned) {
+      warned = true;
+      console.warn(`[garment] parse failed (${error}) — if models are missing run "npm run models" once; ditto check reports 'unchecked' meanwhile`);
     }
-  });
+    p.resolve(null);
+  } else {
+    stats.parsed++; stats.parseMs += ms;
+    p.resolve({ v: new Float32Array(v), lab });
+  }
+}
+function spawn(slot) {
+  const entry = { pending: new Map() };
   const fail = (err) => {
+    if (pool[slot] !== entry) return;
     console.warn('[garment] worker stopped:', err?.message ?? err);
-    for (const p of pending.values()) p.resolve(null);
-    pending.clear();
-    worker = null;
+    for (const p of entry.pending.values()) p.resolve(null);
+    pool[slot] = null;
   };
-  worker.on('error', fail);
-  worker.on('exit', (code) => { if (worker) fail(`exit ${code}`); });
-  return worker;
+  if (PROCS === 1) {
+    const w = new Worker(WORKER_URL);
+    Object.assign(entry, {
+      send: (msg, ab) => w.postMessage(msg, [ab]),
+      busy: () => w.ref(),
+      idle: () => w.unref(),
+    });
+    w.on('message', (m) => onReply(entry, m));
+    w.on('error', fail);
+    w.on('exit', (code) => fail(`exit ${code}`));
+  } else {
+    const threads = process.env.GARMENT_THREADS || String(Math.max(1, Math.floor(availableParallelism() / PROCS)));
+    const c = fork(fileURLToPath(WORKER_URL), [], {
+      serialization: 'advanced',
+      env: { ...process.env, GARMENT_THREADS: threads },
+      stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
+    });
+    Object.assign(entry, {
+      send: (msg) => c.send(msg),
+      busy: () => { c.ref(); c.channel?.ref(); },
+      idle: () => { c.unref(); c.channel?.unref(); },
+    });
+    c.on('message', (m) => onReply(entry, m));
+    c.on('error', fail);
+    c.on('exit', (code) => fail(`exit ${code}`));
+    process.once('exit', () => c.kill());
+  }
+  return (pool[slot] = entry);
 }
 function parseInWorker(buf, region) {
   return new Promise((resolve) => {
+    let best = null;
+    for (let i = 0; i < PROCS; i++) {
+      const e = pool[i] || spawn(i);
+      if (!best || e.pending.size < best.pending.size) best = e;
+    }
     const id = ++seq;
-    pending.set(id, { resolve });
-    const w = getWorker();
-    w.ref();
+    best.pending.set(id, { resolve });
+    best.busy();
     const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
-    w.postMessage({ id, buf: ab, region }, [ab]);
+    best.send({ id, buf: ab, region }, ab);
   });
 }
 
