@@ -7,6 +7,7 @@
 //
 //   node scripts/ab-test.mjs run  <baseUrl> <label> <out.json> <truth.json> [<truth.json> ...]
 //   node scripts/ab-test.mjs diff <before.json> <after.json>
+//   node scripts/ab-test.mjs rescore <run.json> <truth.json> [...]   (re-score a saved run against current truth)
 //
 // Every run forces a fresh match (?refresh=true), so nothing is replayed.
 import fs from 'fs';
@@ -16,23 +17,25 @@ const norm = (u) => String(u || '').replace(/^https?:\/\//, '').replace(/^\/\//,
 const quantile = (v, q) => { const s = [...v].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * q))] : null; };
 
 function score(rows, truths) {
+  const bad = new Set(truths.flatMap((t) => (t.wrong || []).map((w) => `${w.brand}|${w.k}|${norm(w.url || w.image)}`)));
   const okUrl = new Set(), okImg = new Set(), unsure = new Set(), exists = new Set();
   for (const t of truths) {
     for (const d of t.dittos) { okUrl.add(`${d.id}|${d.k}|${norm(d.url)}`); exists.add(`${d.id}|${d.k}`); }
     for (const e of t.extra || []) { okImg.add(`${e.id}|${e.k}|${norm(e.image)}`); exists.add(`${e.id}|${e.k}`); }
     for (const u of t.unsure || []) unsure.add(`${u.id}|${u.k}|${norm(u.url)}`);
   }
-  let auto = 0, review = 0, reviewItems = 0; const wrongOrNew = [], unsureV = [];
+  let auto = 0, review = 0, reviewItems = 0; const wrongOrNew = [], unsureV = [], wrongV = [];
   for (const r of rows) for (const k of ['myntra', 'ajio']) {
     const m = r[k]; if (!m) continue; const p = `${r.id}|${k}`;
     const ok = okUrl.has(`${p}|${norm(m.url)}`) || okImg.has(`${p}|${norm(m.image)}`);
     if (m.level === 'verified' || m.level === 'human') {
       if (ok) auto++;
       else if (unsure.has(`${p}|${norm(m.url)}`)) unsureV.push(`${r.brand}/${k}`);
+      else if (bad.has(`${r.brand}|${k}|${norm(m.url)}`) || bad.has(`${r.brand}|${k}|${norm(m.image)}`)) (wrongV.push(`${r.brand}/${k}`));
       else wrongOrNew.push({ brand: r.brand, k, id: r.id, a: r.image, c: m.image, title: m.title, url: m.url, score: m.score, dE: m.dE });
     } else if (m.level === 'review') { reviewItems++; if (ok) review++; }
   }
-  return { exists: exists.size, auto, withReview: auto + review, reviewItems, unsureVerified: unsureV, unlabelledVerified: wrongOrNew };
+  return { exists: exists.size, auto, withReview: auto + review, reviewItems, wrongVerified: wrongV, unsureVerified: unsureV, unlabelledVerified: wrongOrNew };
 }
 
 async function run([BASE, LABEL, OUT, ...TRUTHS]) {
@@ -120,6 +123,14 @@ function diff([A, B]) {
   }
 }
 
+function rescore([RUN, ...TRUTHS]) {
+  const j = JSON.parse(fs.readFileSync(RUN, 'utf8'));
+  const a = score(j.rows, TRUTHS.map((t) => JSON.parse(fs.readFileSync(t, 'utf8'))));
+  const pct = (x) => `${((x / a.exists) * 100).toFixed(1)}%`;
+  console.log(`${j.summary.label.padEnd(10)} dittos ${a.exists} | auto ${a.auto} (${pct(a.auto)}) | incl review ${a.withReview} (${pct(a.withReview)}) | WRONG verified ${a.wrongVerified.length}${a.wrongVerified.length ? ' [' + a.wrongVerified.join(', ') + ']' : ''} | unsure ${a.unsureVerified.length} | not yet eye-checked ${a.unlabelledVerified.length} | review queue ${a.reviewItems}`);
+}
+
 if (MODE === 'run') await run(ARGS);
+else if (MODE === 'rescore') rescore(ARGS);
 else if (MODE === 'diff') diff(ARGS);
 else console.log('usage: ab-test.mjs run <base> <label> <out.json> <truth.json...> | diff <a.json> <b.json>');
