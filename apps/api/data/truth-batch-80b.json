@@ -581,5 +581,407 @@
    "k": "myntra",
    "image": "http://assets.myntassets.com/assets/images/2025/SEPTEMBER/12/sS3vlng7_70f835e46dc240e4a6822edab7bada93.jpg"
   }
+ ],
+ "products": [
+  {
+   "id": "MP000000027654301",
+   "url": "https://www.tatacliq.com/rigo-black-denim-straight-fit-solid-jeans/p-mp000000027654301",
+   "brand": "Rigo"
+  },
+  {
+   "id": "MP000000030215860",
+   "url": "https://www.tatacliq.com/jockey-im33-mens-super-combed-cotton-rich-full-sleeve-knit-shirt/p-mp000000030215860",
+   "brand": "Jockey"
+  },
+  {
+   "id": "MP000000031396852",
+   "url": "https://www.tatacliq.com/rajnandini-traditional-blue-and-beige-cotton-printed-threequarter-sleeves-kurti/p-mp000000031396852",
+   "brand": "Rajnandini"
+  },
+  {
+   "id": "MP000000015602819",
+   "url": "https://www.tatacliq.com/alcis-maroon-slim-fit-self-pattern-sports-jacket/p-mp000000015602819",
+   "brand": "ALCIS"
+  },
+  {
+   "id": "MP000000016468421",
+   "url": "https://www.tatacliq.com/appulse-red-blue-cotton-tshirt-pack-of-2/p-mp000000016468421",
+   "brand": "Appulse"
+  },
+  {
+   "id": "MP000000029935759",
+   "url": "https://www.tatacliq.com/people-by-pantaloons-blue-flared-fit-jeans/p-mp000000029935759",
+   "brand": "People by Pantaloons"
+  },
+  {
+   "id": "MP000000030784691",
+   "url": "https://www.tatacliq.com/thomas-scott-salmon-pink-cotton-regular-fit-shirt/p-mp000000030784691",
+   "brand": "Thomas Scott"
+  },
+  {
+   "id": "MP000000032174389",
+   "url": "https://www.tatacliq.com/fabindia-indigo-cotton-relaxed-fit-trousers/p-mp000000032174389",
+   "brand": "Fabindia"
+  },
+  {
+   "id": "MP000000032167679",
+   "url": "https://www.tatacliq.com/love-chic-stripes-printed-kurta-set/p-mp000000032167679",
+   "brand": "Love Chic"
+  },
+  {
+   "id": "MP000000031798506",
+   "url": "https://www.tatacliq.com/span-brown-cotton-regular-fit-printed-kurta-set/p-mp000000031798506",
+   "brand": "Span"
+  },
+  {
+   "id": "MP000000032302552",
+   "url": "https://www.tatacliq.com/house-of-chikankari-sonam-pink-chanderi-chikankari-kurta-set/p-mp000000032302552",
+   "brand": "House of Chikankari"
+  },
+  {
+   "id": "MP000000029505027",
+   "url": "https://www.tatacliq.com/us-polo-assn-denim-co-green-regular-fit-shirt/p-mp000000029505027",
+   "brand": "U.S. Polo Assn."
+  },
+  {
+   "id": "MP000000031829750",
+   "url": "https://www.tatacliq.com/marigold-lane-rust-cotton-regular-fit-printed-kurta-set/p-mp000000031829750",
+   "brand": "Marigold Lane"
+  },
+  {
+   "id": "MP000000029146795",
+   "url": "https://www.tatacliq.com/kazo-navy-blue-cotton-printed-jeans/p-mp000000029146795",
+   "brand": "Kazo"
+  },
+  {
+   "id": "MP000000030163958",
+   "url": "https://www.tatacliq.com/quechua-men-green-nh500-waterproof-hiking-winter-jackets/p-mp000000030163958",
+   "brand": "Decathlon"
+  },
+  {
+   "id": "MP000000030529743",
+   "url": "https://www.tatacliq.com/cahoot-aqua-green-relaxed-fit-solid-trousers/p-mp000000030529743",
+   "brand": "CAHOOT"
+  },
+  {
+   "id": "MP000000029324820",
+   "url": "https://www.tatacliq.com/suta-black-cotton-self-design-kurta-set/p-mp000000029324820",
+   "brand": "Suta"
+  },
+  {
+   "id": "MP000000031475820",
+   "url": "https://www.tatacliq.com/nayam-by-lakshita-pink-cotton-kurta-with-pants/p-mp000000031475820",
+   "brand": "Nayam by Lakshita"
+  },
+  {
+   "id": "MP000000031863461",
+   "url": "https://www.tatacliq.com/akkriti-by-pantaloons-multicolor-printed-shirt/p-mp000000031863461",
+   "brand": "Akkriti by Pantaloons"
+  },
+  {
+   "id": "MP000000030204631",
+   "url": "https://www.tatacliq.com/jessie-slim-flare/p-mp000000030204631",
+   "brand": "Forever New"
+  },
+  {
+   "id": "MP000000030379563",
+   "url": "https://www.tatacliq.com/w-grey-embroidered-threequarter-sleeves-anarkali-kurta-and-pants-with-dupatta/p-mp000000030379563",
+   "brand": "W"
+  },
+  {
+   "id": "MP000000029744720",
+   "url": "https://www.tatacliq.com/columbia-men-black-outdry-extreme-whistler-peak-rain-pant/p-mp000000029744720",
+   "brand": "Columbia"
+  },
+  {
+   "id": "MP000000031936182",
+   "url": "https://www.tatacliq.com/ad-by-arvind-grey-cotton-slim-fit-trousers/p-mp000000031936182",
+   "brand": "AD by Arvind"
+  },
+  {
+   "id": "MP000000028346833",
+   "url": "https://www.tatacliq.com/roem-indigo-distressed-tuck-wide-leg-fit-denim-pants/p-mp000000028346833",
+   "brand": "Roem"
+  },
+  {
+   "id": "MP000000030754058",
+   "url": "https://www.tatacliq.com/cavallo-by-linen-club-mint-green-slim-fit-shirt/p-mp000000030754058",
+   "brand": "CAVALLO by Linen Club"
+  },
+  {
+   "id": "MP000000026342529",
+   "url": "https://www.tatacliq.com/rareism-beige-viscose-solid-skirt/p-mp000000026342529",
+   "brand": "RAREISM"
+  },
+  {
+   "id": "MP000000027708428",
+   "url": "https://www.tatacliq.com/calvin-klein-jeans-black-beauty-slim-fit-shirt/p-mp000000027708428",
+   "brand": "CALVIN KLEIN JEANS"
+  },
+  {
+   "id": "MP000000023043845",
+   "url": "https://www.tatacliq.com/marie-claire-blue-mini-skirt/p-mp000000023043845",
+   "brand": "Marie Claire"
+  },
+  {
+   "id": "MP000000016664405",
+   "url": "https://www.tatacliq.com/rangita-white-embroidered-palazzos/p-mp000000016664405",
+   "brand": "Rangita"
+  },
+  {
+   "id": "MP000000031615384",
+   "url": "https://www.tatacliq.com/cottinfab-blue-solid-sleeveless-midi-dress/p-mp000000031615384",
+   "brand": "Cottinfab"
+  },
+  {
+   "id": "MP000000025521687",
+   "url": "https://www.tatacliq.com/zastraa-black-solid-skorts/p-mp000000025521687",
+   "brand": "Zastraa"
+  },
+  {
+   "id": "MP000000032067567",
+   "url": "https://www.tatacliq.com/wes-casuals-by-westside-dark-brown-relaxedfit-cottonblend-shirt/p-mp000000032067567",
+   "brand": "WES Casuals"
+  },
+  {
+   "id": "MP000000030421002",
+   "url": "https://www.tatacliq.com/pink-fort-navy-blue-cotton-printed-kurta/p-mp000000030421002",
+   "brand": "Pink Fort"
+  },
+  {
+   "id": "MP000000030753255",
+   "url": "https://www.tatacliq.com/united-colors-of-benetton-light-blue-cotton-regular-fit-jeans/p-mp000000030753255",
+   "brand": "United Colors of Benetton"
+  },
+  {
+   "id": "MP000000031233440",
+   "url": "https://www.tatacliq.com/berrylicious-multicolor-kurta-with-palazzo-dupatta/p-mp000000031233440",
+   "brand": "BERRYLICIOUS"
+  },
+  {
+   "id": "MP000000031042250",
+   "url": "https://www.tatacliq.com/nuon-by-westside-black-boxyfit-cotton-shirt/p-mp000000031042250",
+   "brand": "Nuon Men"
+  },
+  {
+   "id": "MP000000025937960",
+   "url": "https://www.tatacliq.com/okhai-florence-black-cotton-embroidery-kurta-and-pants/p-mp000000025937960",
+   "brand": "Okhai"
+  },
+  {
+   "id": "MP000000029696402",
+   "url": "https://www.tatacliq.com/cava-athleisure-wine-swirl-tennis-skorts/p-mp000000029696402",
+   "brand": "Cava Athleisure"
+  },
+  {
+   "id": "MP000000031486232",
+   "url": "https://www.tatacliq.com/utsa-by-westside-indigo-solid-cottonblend-palazzos/p-mp000000031486232",
+   "brand": "Utsa"
+  },
+  {
+   "id": "MP000000031712198",
+   "url": "https://www.tatacliq.com/zuba-by-westside-yellow-solid-silkblend-palazzos/p-mp000000031712198",
+   "brand": "Zuba"
+  },
+  {
+   "id": "MP000000030698549",
+   "url": "https://www.tatacliq.com/eta-by-westside-offwhite-relaxedfit-cotton-shirt/p-mp000000030698549",
+   "brand": "ETA"
+  },
+  {
+   "id": "MP000000030891162",
+   "url": "https://www.tatacliq.com/lacoste-blue-slim-fit-polo-tshirt/p-mp000000030891162",
+   "brand": "Lacoste"
+  },
+  {
+   "id": "MP000000022691114",
+   "url": "https://www.tatacliq.com/bushirt-mint-green-regular-fit-printed-shirt-shorts-set/p-mp000000022691114",
+   "brand": "Bushirt"
+  },
+  {
+   "id": "MP000000022933400",
+   "url": "https://www.tatacliq.com/vredevogel-pink-woven-pattern-kurta-pant-set-with-dupatta/p-mp000000022933400",
+   "brand": "VredeVogel"
+  },
+  {
+   "id": "MP000000032318518",
+   "url": "https://www.tatacliq.com/vark-by-westside-beige-floral-embroidered-aline-ethnic-set/p-mp000000032318518",
+   "brand": "Vark"
+  },
+  {
+   "id": "MP000000029317247",
+   "url": "https://www.tatacliq.com/gap-black-polyester-solid-skirt/p-mp000000029317247",
+   "brand": "GAP"
+  },
+  {
+   "id": "MP000000031876428",
+   "url": "https://www.tatacliq.com/adidas-blue-regular-fit-striped-sports-shorts/p-mp000000031876428",
+   "brand": "adidas"
+  },
+  {
+   "id": "MP000000028793461",
+   "url": "https://www.tatacliq.com/the-souled-store-disney-princesses-women-oversized-cropped-tshirt/p-mp000000028793461",
+   "brand": "The Souled Store"
+  },
+  {
+   "id": "MP000000024473339",
+   "url": "https://www.tatacliq.com/perch-white-linen-blend-slim-solid-casual-shirts/p-mp000000024473339",
+   "brand": "Perch"
+  },
+  {
+   "id": "MP000000025582202",
+   "url": "https://www.tatacliq.com/rangriti-white-solid-palazzos/p-mp000000025582202",
+   "brand": "Rangriti"
+  },
+  {
+   "id": "MP000000030902428",
+   "url": "https://www.tatacliq.com/nike-men-south-korea-home-mid-rise-regular-fit-shorts/p-mp000000030902428",
+   "brand": "Nike"
+  },
+  {
+   "id": "MP000000023043772",
+   "url": "https://www.tatacliq.com/rare-green-mini-skirt/p-mp000000023043772",
+   "brand": "Rare"
+  },
+  {
+   "id": "MP000000032254961",
+   "url": "https://www.tatacliq.com/monte-carlo-black-jacket/p-mp000000032254961",
+   "brand": "Monte Carlo"
+  },
+  {
+   "id": "MP000000030039659",
+   "url": "https://www.tatacliq.com/wyre-black-slim-fit-solid-trousers/p-mp000000030039659",
+   "brand": "Wyre"
+  },
+  {
+   "id": "MP000000031114475",
+   "url": "https://www.tatacliq.com/libas-art-blue-ethnic-motif-embroidered-aline-long-kurta-with-solid-palazzo-and-dupatta/p-mp000000031114475",
+   "brand": "Libas Art"
+  },
+  {
+   "id": "MP000000026797544",
+   "url": "https://www.tatacliq.com/label-shaurya-sanadhya-yellow-white-georgette-comfort-fit-palazzo-sets/p-mp000000026797544",
+   "brand": "Label Shaurya Sanadhya"
+  },
+  {
+   "id": "MP000000031173527",
+   "url": "https://www.tatacliq.com/brinns-black-regular-fit-blazer/p-mp000000031173527",
+   "brand": "BRINNS"
+  },
+  {
+   "id": "MP000000029579751",
+   "url": "https://www.tatacliq.com/jb-studio-charcoal-grey-viscose-slim-fit-trousers/p-mp000000029579751",
+   "brand": "JB Studio"
+  },
+  {
+   "id": "MP000000030725987",
+   "url": "https://www.tatacliq.com/ascot-by-westside-light-blue-relaxedfit-linen-shirt/p-mp000000030725987",
+   "brand": "Ascot"
+  },
+  {
+   "id": "MP000000031115246",
+   "url": "https://www.tatacliq.com/fable-street-blue-cotton-flared-fit-jeans/p-mp000000031115246",
+   "brand": "FABLE STREET"
+  },
+  {
+   "id": "MP000000031975925",
+   "url": "https://www.tatacliq.com/cantabil-black-solid-relaxed-fit-trousers/p-mp000000031975925",
+   "brand": "Cantabil"
+  },
+  {
+   "id": "MP000000030790439",
+   "url": "https://www.tatacliq.com/fame-forever-by-lifestyle-mens-khaki-regular-fit-solid-casual-trousers/p-mp000000030790439",
+   "brand": "Fame Forever by Lifestyle"
+  },
+  {
+   "id": "MP000000031504557",
+   "url": "https://www.tatacliq.com/virgio-womens-blue-straight-fit-solid-denim-bomber-jacket/p-mp000000031504557",
+   "brand": "VIRGIO"
+  },
+  {
+   "id": "MP000000030693510",
+   "url": "https://www.tatacliq.com/ajile-by-pantaloons-jet-black-relaxed-fit-sports-shorts/p-mp000000030693510",
+   "brand": "Ajile by Pantaloons"
+  },
+  {
+   "id": "MP000000027268982",
+   "url": "https://www.tatacliq.com/feier-black-nylon-solid-long-sleeves-tshirt/p-mp000000027268982",
+   "brand": "Feier"
+  },
+  {
+   "id": "MP000000028971748",
+   "url": "https://www.tatacliq.com/rb-light-blue-cotton-relaxed-fit-high-rise-jeans/p-mp000000028971748",
+   "brand": "R&B"
+  },
+  {
+   "id": "MP000000027816879",
+   "url": "https://www.tatacliq.com/american-eagle-navy-regular-fit-striped-polo-tshirt/p-mp000000027816879",
+   "brand": "American Eagle"
+  },
+  {
+   "id": "MP000000032055324",
+   "url": "https://www.tatacliq.com/puma-hot-heat-black-printed-athletic-shorts/p-mp000000032055324",
+   "brand": "Puma"
+  },
+  {
+   "id": "MP000000030790501",
+   "url": "https://www.tatacliq.com/bossini-mens-olive-slim-solid-casual-trousers/p-mp000000030790501",
+   "brand": "BOSSINI"
+  },
+  {
+   "id": "MP000000023303479",
+   "url": "https://www.tatacliq.com/kalt-blue-striped-bodycon-sweater-dress/p-mp000000023303479",
+   "brand": "Kalt"
+  },
+  {
+   "id": "MP000000031759931",
+   "url": "https://www.tatacliq.com/tommy-hilfiger-blue-europe-relaxed-fit-mid-rise-chinos/p-mp000000031759931",
+   "brand": "Tommy Hilfiger"
+  },
+  {
+   "id": "MP000000031684723",
+   "url": "https://www.tatacliq.com/wrogn-mens-dark-green-slim-solid-bomber-jacket/p-mp000000031684723",
+   "brand": "WROGN"
+  },
+  {
+   "id": "MP000000023693562",
+   "url": "https://www.tatacliq.com/moomaya-beige-rust-printed-high-rise-palazzos/p-mp000000023693562",
+   "brand": "Moomaya"
+  },
+  {
+   "id": "MP000000019567125",
+   "url": "https://www.tatacliq.com/the-mom-store-olive-tunic-dress/p-mp000000019567125",
+   "brand": "The Mom Store"
+  },
+  {
+   "id": "MP000000030548323",
+   "url": "https://www.tatacliq.com/club-york-olive-straight-fit-trousers/p-mp000000030548323",
+   "brand": "Club York"
+  },
+  {
+   "id": "MP000000030448336",
+   "url": "https://www.tatacliq.com/under-armour-beige-regular-fit-jacket/p-mp000000030448336",
+   "brand": "UNDER ARMOUR"
+  },
+  {
+   "id": "MP000000019763427",
+   "url": "https://www.tatacliq.com/lyra-fuchsia-cotton-striped-tshirt/p-mp000000019763427",
+   "brand": "Lyra"
+  },
+  {
+   "id": "MP000000032094403",
+   "url": "https://www.tatacliq.com/levis-mens-solid-slim-fit-oxford-shirt/p-mp000000032094403",
+   "brand": "Levi's"
+  },
+  {
+   "id": "MP000000031570722",
+   "url": "https://www.tatacliq.com/allen-solly-women-orange-embroidered-long-sleeves-shirt/p-mp000000031570722",
+   "brand": "Allen Solly"
+  },
+  {
+   "id": "MP000000031661505",
+   "url": "https://www.tatacliq.com/van-heusen-light-blue-striped-blazer/p-mp000000031661505",
+   "brand": "Van Heusen"
+  }
  ]
 }

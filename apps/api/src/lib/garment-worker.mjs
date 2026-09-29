@@ -44,8 +44,12 @@ const ANY_CLOTHING = ['Upper-clothes', 'Dress', 'Pants', 'Skirt', 'Scarf'];
 // 2.2 s with spinning off, on a quiet 24-core machine. GARMENT_SPIN=1 restores
 // the default. (A second worker is not an option: onnxruntime-node crashes
 // when loaded in two threads.)
-const SESSION = process.env.GARMENT_SPIN === '1' ? {} : {
-  session_options: { extra: { session: { intra_op: { allow_spinning: '0' }, inter_op: { allow_spinning: '0' } } } },
+const THREADS = Number(process.env.GARMENT_THREADS) || 0; // 0 = onnxruntime's default (all cores)
+const SESSION = {
+  session_options: {
+    ...(THREADS ? { intraOpNumThreads: THREADS, interOpNumThreads: 1 } : {}),
+    ...(process.env.GARMENT_SPIN === '1' ? {} : { extra: { session: { intra_op: { allow_spinning: '0' }, inter_op: { allow_spinning: '0' } } } }),
+  },
 };
 
 let models = null;

@@ -65,6 +65,8 @@ services:
       REVIEW_MRP_GAP: ${REVIEW_MRP_GAP:-0.20}
       GATE_RESCUE_N: ${GATE_RESCUE_N:-6}
       GATE_RESCUE_MIN: ${GATE_RESCUE_MIN:-0.93}
+      PHOTO_SWEEP_N: ${PHOTO_SWEEP_N:-40}
+      PHOTO_SWEEP_TOP: ${PHOTO_SWEEP_TOP:-5}
       MRP_GAP_STRICT: ${MRP_GAP_STRICT:-0.20}
       INGEST_TARGET_COUNT: ${INGEST_TARGET_COUNT:-2000}
       # Saved comparisons are replayed for this long before re-scraping.

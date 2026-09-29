@@ -27,10 +27,10 @@ import { searchAjio, fetchAjioDetail } from '../sources/ajio.mjs';
 import { fetchCliqDetail } from '../sources/tatacliq.mjs';
 import { compareSizeCharts } from './sizechart.mjs';
 import {
-  buildQueries, detectGender, detectGarment, stripBrand, normalizeText,
+  buildQueries, detectGender, detectGarment, stripBrand, normalizeText, genderCompatible, genderSpecificity,
 } from '../lib/normalize.mjs';
 import { hardGates, cheapEvidence, fullEvidence, classify, explain } from './evidence.mjs';
-import { fetchImageSignature, regionForGarment, hamming } from '../lib/imagesim.mjs';
+import { fetchImageSignature, regionForGarment, hamming, imageSimilarity } from '../lib/imagesim.mjs';
 import { canonicalAttributes, contentQuality } from '../lib/attributes.mjs';
 import { anchorGallery, garmentScore, garmentVector } from '../lib/garmentsim.mjs';
 import { getVerdict, learnedThresholds } from './verdicts.mjs';
@@ -74,6 +74,12 @@ const GARMENT_TOP = 4;
 // Text-gate rescue: how many garment/fit-gate rejects get a pixel check when
 // nothing else proved a ditto.
 const GATE_RESCUE_N = Number(process.env.GATE_RESCUE_N || 6);
+// Photo sweep: when nothing is proven, how many further gate survivors (by
+// text rank) get a cheap photo fingerprint, and how many of the most
+// photo-alike then get the full check. Same-brand line-ups of 100+ black
+// sweatshirts or navy Nehru jackets put true dittos at text rank 19–26.
+const PHOTO_SWEEP_N = Number(process.env.PHOTO_SWEEP_N || 40);
+const PHOTO_SWEEP_TOP = Number(process.env.PHOTO_SWEEP_TOP || 5);
 // Overruling the text needs near-certain pixels. Every true rescue measured
 // sat at 0.943–0.98; the one wrong one (slim vs relaxed plain chinos) at 0.907.
 const GATE_RESCUE_MIN = Number(process.env.GATE_RESCUE_MIN || 0.93);
@@ -247,14 +253,26 @@ function garmentFromCategoryPath(path) {
  * arming it backwards, and buildQueries() omits the word instead of searching
  * the wrong department.
  */
-function genderFromDetail(detail) {
-  const stated = detectGender(detail?.gender || '');
-  if (stated) return stated;
-  for (const crumb of Array.isArray(detail?.categoryPath) ? detail.categoryPath : []) {
-    const g = detectGender(crumb);
-    if (g) return g;
+export function genderFromDetail(detail) {
+  // The breadcrumb is where CLIQ actually files the product; its separate
+  // `gender` field is sometimes simply wrong — a sweatshirt under "Men's
+  // Clothing" tagged Women, a skirt under "Women's Clothing" tagged Men — and
+  // trusting it armed the gender gate against the true ditto. So:
+  //   · the MOST specific breadcrumb wins ("Kids > Boys Clothing" → boys);
+  //   · the field may only REFINE a breadcrumb it agrees with ("Kids" + Boys →
+  //     boys), never contradict it;
+  //   · no breadcrumb gender → the field.
+  // Never less precise than the field alone: "kids" is compatible with girls,
+  // so dropping a correct "Boys" field would loosen the gate.
+  const stated = detectGender(detail?.gender || '') || null;
+  let crumb = null;
+  for (const c of Array.isArray(detail?.categoryPath) ? detail.categoryPath : []) {
+    const g = detectGender(c);
+    if (g && genderSpecificity(g) > genderSpecificity(crumb)) crumb = g;
   }
-  return null;
+  if (!crumb) return stated;
+  if (stated && genderCompatible(crumb, stated) && genderSpecificity(stated) > genderSpecificity(crumb)) return stated;
+  return crumb;
 }
 
 /**
@@ -474,6 +492,32 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
       }
     }
   }
+  // ── Photo sweep ─────────────────────────────────────────────
+  // Text ranking cannot separate 100+ same-brand look-alikes, and only the top
+  // MAX_SCAN were examined. A photo fingerprint is cheap (small image, no
+  // model), so fingerprint the next survivors and fully check the ones whose
+  // photos look most like CLIQ's.
+  if (!proven(result?.verification) && anchorCtx.imageSig) {
+    const examined = new Set(scored.map((x) => x.c.id));
+    const rest = [...byId.values()].filter((c) => !examined.has(c.id))
+      .map((c) => ({ c, g: hardGates(anchor, c) }))
+      .filter((x) => x.g.pass && getVerdict(anchor.id, sourceName, x.c.id)?.verdict !== 'different');
+    if (rest.length) {
+      const t0 = Date.now();
+      const pre = (await rank(rest)).slice(0, PHOTO_SWEEP_N);
+      const sigs = await Promise.all(pre.map((x) => fetchImageSignature(x.c.image, { region: anchorCtx.imageRegion })));
+      const top = pre.map((x, i) => ({ x, s: imageSimilarity(anchorCtx.imageSig, sigs[i]).score ?? 0 }))
+        .sort((a, b) => b.s - a.s).slice(0, PHOTO_SWEEP_TOP).map((y) => y.x);
+      timing.photoSwept = pre.length; timing.photoSweepMs = Date.now() - t0;
+      const third = await decide(top);
+      if (third && (!result || RANK[third.verification.level] > RANK[result.verification.level]
+        || (RANK[third.verification.level] === RANK[result.verification.level]
+          && (third.verification.score ?? 0) > (result.verification.score ?? 0)))) {
+        result = { ...third, viable: [...third.viable, ...(result?.viable || [])] };
+      }
+    }
+  }
+
   // ── Text-gate rescue ────────────────────────────────────────
   // Garment type and fit come from how each site WORDS its title: "Shirt
   // Dress" vs "Midi Dress", "Slim Flare" vs "Bootcut" — five audited dittos
@@ -718,7 +762,7 @@ export async function matchAnchor(anchorRaw, { minScore = 0.58, strictSku = true
     ...anchor,
     categoryPath: detail?.categoryPath ?? [],
     garment: anchor.garment || garmentFromCategoryPath(detail?.categoryPath),
-    gender: anchor.gender || genderFromDetail(detail),
+    gender: genderFromDetail(detail) || anchor.gender,
   };
   // Started now, awaited per source after its search: CLIQ's gallery is parsed
   // while Myntra and Ajio are still answering.

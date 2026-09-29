@@ -109,6 +109,12 @@ const GENDER_SPEC = {
   kids: { sex: 'any', age: 'kids' },
   unisex: { sex: 'any', age: 'any' },
 };
+/** How much a gender label pins down: 2 = sex and age (boys), 1 = one of them (kids, men), 0 = neither/unknown. */
+export function genderSpecificity(g) {
+  const s = GENDER_SPEC[g];
+  return s ? (s.sex !== 'any') + (s.age !== 'any') : 0;
+}
+
 export function genderCompatible(a, b) {
   if (!a || !b) return true; // unknown on either side → don't reject on gender alone
   const A = GENDER_SPEC[a], B = GENDER_SPEC[b];

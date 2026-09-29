@@ -1,0 +1,932 @@
+{
+ "note": "Held-out batch: 67/84 unsurfaced pairs swept so far",
+ "dittos": [
+  {
+   "id": "MP000000031692114",
+   "k": "myntra",
+   "url": "www.myntra.com/tops/dolce+crudo/dolce-crudo-womens-v-neck-sleeveless-cotton-solid-denim-spaghetti-top/39795478/buy",
+   "brand": "DOLCE CRUDO",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000031692114",
+   "k": "ajio",
+   "url": "www.ajio.com/dolce-crudo-women-relaxed-fit-v-neck-top/p/702857483_blue",
+   "brand": "DOLCE CRUDO",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000030530136",
+   "k": "myntra",
+   "url": "www.myntra.com/sweatshirts/cahoot/cahoot-stand-collar-cotton-fleece-lightweight-rider-jacket/37557162/buy",
+   "brand": "CAHOOT",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000027733956",
+   "k": "ajio",
+   "url": "www.ajio.com/peter-england-men-typographic-print-regular-fit-crew-neck-sweatshirt/p/702115192_black",
+   "brand": "Peter England",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000031798116",
+   "k": "myntra",
+   "url": "www.myntra.com/co-ords/readiprint/readiprint-silk-embroidered-tunic-with-trousers/42389892/buy",
+   "brand": "READIPRINT",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000030165120",
+   "k": "myntra",
+   "url": "www.myntra.com/sweatshirts/american+eagle+outfitters/american-eagle-outfitters-men-hooded-sweatshirt/40737568/buy",
+   "brand": "American Eagle",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000030165120",
+   "k": "ajio",
+   "url": "www.ajio.com/american-eagle-men-regular-fit-hooded-sweatshirt/p/702936760_blue",
+   "brand": "American Eagle",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000028017463",
+   "k": "myntra",
+   "url": "www.myntra.com/jackets/bewakoof+air/bewakoof-air-typography-printed-oversized-windcheater-jacket/31553600/buy",
+   "brand": "Bewakoof",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000028017463",
+   "k": "ajio",
+   "url": "www.ajio.com/bewakoof-men-graphic-print-oversized-fit-windcheater-jacket/p/702125953_black",
+   "brand": "Bewakoof",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000028640021",
+   "k": "myntra",
+   "url": "www.myntra.com/kurtas/manq/manq-floral-embroidered-mandarin-collar-sequins-detail-straight-kurta/36897612/buy",
+   "brand": "ManQ",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000028640021",
+   "k": "ajio",
+   "url": "www.ajio.com/manq-men-embroidered-regular-fit-kurta/p/702307421_blue",
+   "brand": "ManQ",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000028311372",
+   "k": "myntra",
+   "url": "www.myntra.com/tshirts/underjeans+by+spykar/underjeans-by-spykar-men-typography-printed-round-neck-oversized-t-shirt/36629686/buy",
+   "brand": "UnderJeans by Spykar",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000028311372",
+   "k": "ajio",
+   "url": "www.ajio.com/underjeans-men-typographic-print-regular-fit-round-neck-t-shirt/p/702216957_black",
+   "brand": "UnderJeans by Spykar",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000030748183",
+   "k": "myntra",
+   "url": "www.myntra.com/jackets/reebok/reebok-mock-collar-puffer-jacket/40899447/buy",
+   "brand": "Reebok",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000030748183",
+   "k": "ajio",
+   "url": "www.ajio.com/reebok-regular-fit-zip-front-puffer-jacket/p/703212357_white",
+   "brand": "Reebok",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000015854852",
+   "k": "myntra",
+   "url": "www.myntra.com/kurta-sets/tabard/tabard-men-chikankari-embroidered-thread-work-pure-cotton-kurta-with-pyjama-set/21077778/buy",
+   "brand": "TABARD",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000015854852",
+   "k": "ajio",
+   "url": "www.ajio.com/t-tabard-printed-long-kurta/p/465510660_grey",
+   "brand": "TABARD",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000032162402",
+   "k": "myntra",
+   "url": "www.myntra.com/jackets/gant/gant-men-grey-regular-fit-quilted-puffer-jacket/45439203/buy",
+   "brand": "Gant",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000030013370",
+   "k": "myntra",
+   "url": "www.myntra.com/jeans/people/people-women-flared-mid-rise-light-fade-jeans/39850809/buy",
+   "brand": "People by Pantaloons",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000030013370",
+   "k": "ajio",
+   "url": "www.ajio.com/people-by-pantaloons-women-washed-mid-rise-flared-jeans/p/703032904_blue",
+   "brand": "People by Pantaloons",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000030151185",
+   "k": "myntra",
+   "url": "www.myntra.com/jackets/puma/puma-tech-mens-water-resistant-hooded-jacket/39022717/buy",
+   "brand": "Puma",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000027634522",
+   "k": "myntra",
+   "url": "www.myntra.com/jeans/the+mom+store/the-mom-store-women-blue-comfort-wide-leg-high-rise-heavy-fade-maternity-denim-jeans/34007603/buy",
+   "brand": "The Mom Store",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000026439072",
+   "k": "myntra",
+   "url": "www.myntra.com/tshirts/rare+rabbit/rare-rabbit-men-plain-spread-collar-half-sleeve-cotton-regular-fit-polo-t-shirt/29811086/buy",
+   "brand": "Rare Rabbit",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000026439072",
+   "k": "ajio",
+   "url": "www.ajio.com/rare-rabbit-men-regular-fit-polo-t-shirt/p/701514413_olive",
+   "brand": "Rare Rabbit",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000029925310",
+   "k": "myntra",
+   "url": "www.myntra.com/shorts/jockey/jockey-lightweight-breathable-microfiber-active-wear-shorts-with-stayfresh-treatment-mv55/38949035/buy",
+   "brand": "Jockey",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000029925310",
+   "k": "ajio",
+   "url": "www.ajio.com/jockey-men-lightweight-and-breathable-microfiber-shorts-with-stayfresh-treatment-mv55/p/700174057_grey",
+   "brand": "Jockey",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000029326947",
+   "k": "ajio",
+   "url": "www.ajio.com/rock-it-men-regular-fit-sweatshirt/p/702517200_grey",
+   "brand": "Rock.it",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000030570819",
+   "k": "myntra",
+   "url": "www.myntra.com/kurta-sets/vastramay/vastramay-men-embroidered-regular-sequinned-kurta-with-pyjamas/39944345/buy",
+   "brand": "VASTRAMAY",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000032108906",
+   "k": "myntra",
+   "url": "www.myntra.com/kurta-sets/koskii/koskii-women-floral-embroidered-regular-thread-work-kurti-with-trousers--with-dupatta/44237266/buy",
+   "brand": "Koskii",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000028388342",
+   "k": "myntra",
+   "url": "www.myntra.com/jackets/calvin+klein+jeans/calvin-klein-jeans-hooded-open-front-jacket/34740716/buy",
+   "brand": "CALVIN KLEIN JEANS",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000028388342",
+   "k": "ajio",
+   "url": "www.ajio.com/calvin-klein-jeans-men-regular-fit-hooded-jacket-with-logo-print/p/703602528_olive",
+   "brand": "CALVIN KLEIN JEANS",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000031119701",
+   "k": "myntra",
+   "url": "www.myntra.com/kurta-sets/yufta/yufta-women-ethnic-motifs-printed-regular-pure-cotton-kurta-with-trousers--with-dupatta/40923993/buy",
+   "brand": "Yufta",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000028762401",
+   "k": "myntra",
+   "url": "www.myntra.com/kurta-sets/gulabi+dori/gulabi-dori-women-bandhani-print-regular-pure-silk-a-line-kurta-with-trousers/37363774/buy",
+   "brand": "Gulabi Dori",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000032033060",
+   "k": "ajio",
+   "url": "www.ajio.com/fashor-printed-straight-kurta-with-pants/p/703843866_mustard",
+   "brand": "Fashor",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000031066692",
+   "k": "myntra",
+   "url": "www.myntra.com/trousers/fabindia/fabindia-women-striped-high-rise-trousers/41793609/buy",
+   "brand": "Fabindia",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000031066692",
+   "k": "ajio",
+   "url": "www.ajio.com/fabindia-women-striped-flat-front-relaxed-fit-pants/p/703413854_white",
+   "brand": "Fabindia",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000025263464",
+   "k": "ajio",
+   "url": "www.ajio.com/decathlon-kipsta--men-f100-moisture-control-football-shorts/p/702219821_black",
+   "brand": "Decathlon",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000030499519",
+   "k": "ajio",
+   "url": "www.ajio.com/honey-by-pantaloons-women-front-open-waistcoat/p/703161204_white",
+   "brand": "Honey by Pantaloons",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000031761368",
+   "k": "myntra",
+   "url": "www.myntra.com/skirts/tommy+hilfiger/tommy-hilfiger-women-mini-a-line-skirt/43854485/buy",
+   "brand": "Tommy Hilfiger",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000031654399",
+   "k": "myntra",
+   "url": "www.myntra.com/jackets/columbia/-columbia--men-timber-fleece-jacket-upto-15degc/43427348/buy",
+   "brand": "Columbia",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000031654399",
+   "k": "ajio",
+   "url": "www.ajio.com/columbia-men-mtr-timber-fleece-jacket-upto-15-c/p/703637148_black",
+   "brand": "Columbia",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000032249516",
+   "k": "myntra",
+   "url": "www.myntra.com/shorts/asics/asics-men-silver-5in-short/45171599/buy",
+   "brand": "Asics",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000032249516",
+   "k": "ajio",
+   "url": "www.ajio.com/asics-men-5-regular-fit-track-shorts/p/469838238_grey",
+   "brand": "Asics",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000027534289",
+   "k": "myntra",
+   "url": "www.myntra.com/trousers/style+quotient/style-quotient-women-smart-regular-fit-mid-rise-trousers/35608017/buy",
+   "brand": "Style Quotient",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000027534289",
+   "k": "ajio",
+   "url": "www.ajio.com/style-quotient-mid-rise-straight-fit-trousers/p/702002054_black",
+   "brand": "Style Quotient",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000029389005",
+   "k": "ajio",
+   "url": "www.ajio.com/bcbg-mid-rise-relaxed-fit-pants/p/702125158_purple",
+   "brand": "BCBG",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000029831644",
+   "k": "myntra",
+   "url": "www.myntra.com/jeans/forever+new/forever-new-yasmin-wide-leg-jean/39452777/buy",
+   "brand": "Forever New",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000029831644",
+   "k": "ajio",
+   "url": "www.ajio.com/forever-new-women-lightly-washed-slim-fit-jeans/p/702797138_blue",
+   "brand": "Forever New",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000021758173",
+   "k": "ajio",
+   "url": "www.ajio.com/divena-women-block-print-relaxed-fit-top/p/467167353_green",
+   "brand": "Divena",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000029947146",
+   "k": "myntra",
+   "url": "www.myntra.com/sweatshirts/feier/feier-men-hooded-sweatshirt/39172005/buy",
+   "brand": "Feier",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000029947146",
+   "k": "ajio",
+   "url": "www.ajio.com/feier-men-hooded-hoodie/p/702788943_green",
+   "brand": "Feier",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000031941911",
+   "k": "myntra",
+   "url": "www.myntra.com/dresses/fame+forever+by+lifestyle/fame-forever-by-lifestyle-a-line-midi-dress/43827295/buy",
+   "brand": "Fame Forever by Lifestyle",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000030797815",
+   "k": "myntra",
+   "url": "www.myntra.com/sweatshirts/kappa/kappa-men-hooded-sweatshirt/39855126/buy",
+   "brand": "KAPPA",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000030180420",
+   "k": "myntra",
+   "url": "www.myntra.com/jackets/adidas+originals/adidas-originals-men-jackets/39749509/buy",
+   "brand": "Adidas Originals",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000031173593",
+   "k": "myntra",
+   "url": "www.myntra.com/blazers/brinns/brinns-plus-size-open-front-blazer/33838365/buy",
+   "brand": "BRINNS",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000031173593",
+   "k": "ajio",
+   "url": "www.ajio.com/brinns-women-single-breasted-blazer-with-insert-pockets/p/701587010_burgundy",
+   "brand": "BRINNS",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000031960160",
+   "k": "myntra",
+   "url": "www.myntra.com/kurtas/melange+by+lifestyle/melange-by-lifestyle-women-embellished-sequinned-kurta/42855734/buy",
+   "brand": "Melange by Lifestyle",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000031960160",
+   "k": "ajio",
+   "url": "www.ajio.com/melange-by-lifestyle-women-embellished--embroidered-straight-kurta/p/703582828_pink",
+   "brand": "Melange by Lifestyle",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000024280238",
+   "k": "ajio",
+   "url": "www.ajio.com/perch-men-checks-regular-fit-shirt/p/701176119_green",
+   "brand": "Perch",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000031706140",
+   "k": "myntra",
+   "url": "www.myntra.com/tshirts/under+armour/under-armour-men-logo-embroidered-heavyweight-loose-fit-t-shirt/41737983/buy",
+   "brand": "UNDER ARMOUR",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000031589580",
+   "k": "myntra",
+   "url": "www.myntra.com/tshirts/wrogn/wrogn-men-graphic-printed-round-neck-cotton-relaxed-fit-t-shirt/32257289/buy",
+   "brand": "WROGN",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000031589580",
+   "k": "ajio",
+   "url": "www.ajio.com/wrogn-men-printed-oversized-fit-round-neck-t-shirt/p/703096752_offwhite",
+   "brand": "WROGN",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000027495105",
+   "k": "ajio",
+   "url": "www.ajio.com/louis-philippe-men-slim-fit-shirt-with-full-sleeves/p/701928100_grey",
+   "brand": "Louis Philippe",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000029606391",
+   "k": "ajio",
+   "url": "www.ajio.com/damensch-men-thermoregulating-regular-fit-half-shirt/p/465804153_white",
+   "brand": "Damensch",
+   "src": "verified-eyechecked"
+  },
+  {
+   "id": "MP000000031406460",
+   "k": "ajio",
+   "url": "www.ajio.com/skechers-men-edgeride-running-shoes/p/469830240_black",
+   "brand": "Skechers",
+   "src": "review-same"
+  },
+  {
+   "id": "MP000000006755096",
+   "k": "ajio",
+   "url": "www.ajio.com/varanga-women-floral-print-flared-skirt/p/700073124_blue",
+   "brand": "Varanga",
+   "src": "review-same"
+  },
+  {
+   "id": "MP000000027733956",
+   "k": "myntra",
+   "url": "www.myntra.com/sweatshirts/peter+england+casuals/peter-england-casuals-men-brand-logo-printed-crew-neck-sweatshirt/36310129/buy",
+   "brand": "Peter England",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000029606801",
+   "k": "myntra",
+   "url": "www.myntra.com/sweatshirts/arrow+new+york/arrow-new-york-men-sweatshirt/38607960/buy",
+   "brand": "Arrow New York",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000011687769",
+   "k": "myntra",
+   "url": "www.myntra.com/nehru-jackets/manyavar/manyavar-men-navy-blue--brown-floral-woven-design-nehru-jacket-with-brooch/13699856/buy",
+   "brand": "Manyavar",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000026527909",
+   "k": "myntra",
+   "url": "www.myntra.com/skirts/zink+london/zink-london-embroidered-knee-length-skirt/34256769/buy",
+   "brand": "Zink London",
+   "src": "sweep"
+  },
+  {
+   "id": "MP000000031871486",
+   "k": "ajio",
+   "url": "www.ajio.com/soch-women-printed-2-piece-co-ord-set/p/703703133_cream",
+   "brand": "Soch",
+   "src": "sweep"
+  }
+ ],
+ "unsure": [
+  {
+   "id": "MP000000031075960",
+   "k": "myntra",
+   "url": "www.myntra.com/jeans/rareism/rareism-women-wide-leg-high-rise-stretchable-jeans/41269075/buy",
+   "brand": "RAREISM"
+  },
+  {
+   "id": "MP000000031075960",
+   "k": "ajio",
+   "url": "www.ajio.com/rareism-women-mid-rise-wide-jeans/p/703734940_blue",
+   "brand": "RAREISM"
+  },
+  {
+   "id": "MP000000031299888",
+   "k": "myntra",
+   "url": "www.myntra.com/trousers/allen+solly/allen-solly-men-slim-fit-trousers/30365700/buy",
+   "brand": "Allen Solly"
+  },
+  {
+   "id": "MP000000031299888",
+   "k": "ajio",
+   "url": "www.ajio.com/allen-solly-men-mid-rise-straight-fit-trouser/p/703525851_navy",
+   "brand": "Allen Solly"
+  }
+ ],
+ "extra": [],
+ "wrong": [],
+ "products": [
+  {
+   "id": "MP000000031692114",
+   "url": "https://www.tatacliq.com/dolce-crudo-womens-light-blue-relaxed-fit-solid-denim-top/p-mp000000031692114",
+   "brand": "DOLCE CRUDO"
+  },
+  {
+   "id": "MP000000031406460",
+   "url": "https://www.tatacliq.com/skechers-mens-edgeride-grey-sneakers/p-mp000000031406460",
+   "brand": "Skechers"
+  },
+  {
+   "id": "MP000000028303684",
+   "url": "https://www.tatacliq.com/roem-ivory-flare-long-skirt/p-mp000000028303684",
+   "brand": "Roem"
+  },
+  {
+   "id": "MP000000023984578",
+   "url": "https://www.tatacliq.com/duke-mens-hypersoft-high-top-white-ankle-high-sneakers/p-mp000000023984578",
+   "brand": "Duke"
+  },
+  {
+   "id": "MP000000030530136",
+   "url": "https://www.tatacliq.com/campus-sutra-navy-blue-regular-fit-solid-sweatshirt/p-mp000000030530136",
+   "brand": "CAHOOT"
+  },
+  {
+   "id": "MP000000027733956",
+   "url": "https://www.tatacliq.com/peter-england-black-cotton-regular-fit-printed-sweatshirt/p-mp000000027733956",
+   "brand": "Peter England"
+  },
+  {
+   "id": "MP000000032130659",
+   "url": "https://www.tatacliq.com/wes-formals-by-westside-navy-solid-slimfit-blazer/p-mp000000032130659",
+   "brand": "WES Formals"
+  },
+  {
+   "id": "MP000000031798116",
+   "url": "https://www.tatacliq.com/readiprint-beige-embroidered-silk-co-ord-set/p-mp000000031798116",
+   "brand": "READIPRINT"
+  },
+  {
+   "id": "MP000000018375960",
+   "url": "https://www.tatacliq.com/adidas-blue-slim-fit-striped-sports-jackets/p-mp000000018375960",
+   "brand": "adidas"
+  },
+  {
+   "id": "MP000000022850747",
+   "url": "https://www.tatacliq.com/house-of-fett-duomo-three-piece-cotton-linen-co-ord-set-set/p-mp000000022850747",
+   "brand": "House of Fett"
+  },
+  {
+   "id": "MP000000029606801",
+   "url": "https://www.tatacliq.com/arrow-new-york-black-cotton-solid-regular-fit-sweatshirt/p-mp000000029606801",
+   "brand": "Arrow New York"
+  },
+  {
+   "id": "MP000000030165120",
+   "url": "https://www.tatacliq.com/american-eagle-blue-solid-regular-fit-long-sleeves-hoodie/p-mp000000030165120",
+   "brand": "American Eagle"
+  },
+  {
+   "id": "MP000000028017463",
+   "url": "https://www.tatacliq.com/bewakoof-air-10-mens-black-graphic-printed-oversized-windcheater-jacket/p-mp000000028017463",
+   "brand": "Bewakoof"
+  },
+  {
+   "id": "MP000000028640021",
+   "url": "https://www.tatacliq.com/manq-blue-ethnic-motif-sequinned-embroidered-kurta/p-mp000000028640021",
+   "brand": "ManQ"
+  },
+  {
+   "id": "MP000000028311372",
+   "url": "https://www.tatacliq.com/underjeans-by-spykar-black-comfort-fit-tshirt/p-mp000000028311372",
+   "brand": "UnderJeans by Spykar"
+  },
+  {
+   "id": "MP000000030748183",
+   "url": "https://www.tatacliq.com/reebok-white-cotton-blend-sports-jacket/p-mp000000030748183",
+   "brand": "Reebok"
+  },
+  {
+   "id": "MP000000015854852",
+   "url": "https://www.tatacliq.com/tabard-light-green-regular-fit-chikankari-embroidery-full-sleeves-kurta/p-mp000000015854852",
+   "brand": "TABARD"
+  },
+  {
+   "id": "MP000000032162402",
+   "url": "https://www.tatacliq.com/gant-men-grey-regular-fit-quilted-puffer-jacket/p-mp000000032162402",
+   "brand": "Gant"
+  },
+  {
+   "id": "MP000000030013370",
+   "url": "https://www.tatacliq.com/people-by-pantaloons-airy-blue-flared-fit-jeans/p-mp000000030013370",
+   "brand": "People by Pantaloons"
+  },
+  {
+   "id": "MP000000030151185",
+   "url": "https://www.tatacliq.com/puma-tech-waterresistant-hooded-jacket/p-mp000000030151185",
+   "brand": "Puma"
+  },
+  {
+   "id": "MP000000031299888",
+   "url": "https://www.tatacliq.com/allen-solly-navy-blue-regular-fit-trousers/p-mp000000031299888",
+   "brand": "Allen Solly"
+  },
+  {
+   "id": "MP000000027634522",
+   "url": "https://www.tatacliq.com/the-mom-store-light-blue-cotton-solid-jeans/p-mp000000027634522",
+   "brand": "The Mom Store"
+  },
+  {
+   "id": "MP000000031950009",
+   "url": "https://www.tatacliq.com/ascot-by-westside-offwhite-relaxedfit-midrise-cottonblend-trousers/p-mp000000031950009",
+   "brand": "Ascot"
+  },
+  {
+   "id": "MP000000026439072",
+   "url": "https://www.tatacliq.com/rare-rabbit-olive-regular-fit-solid-polo-tshirt/p-mp000000026439072",
+   "brand": "Rare Rabbit"
+  },
+  {
+   "id": "MP000000029925310",
+   "url": "https://www.tatacliq.com/jockey-mv55-mens-lightweight-and-breathable-microfiber-shorts-with-stayfresh-treatment/p-mp000000029925310",
+   "brand": "Jockey"
+  },
+  {
+   "id": "MP000000029202790",
+   "url": "https://www.tatacliq.com/arrow-sport-beige-cotton-slim-fit-trousers/p-mp000000029202790",
+   "brand": "Arrow Sport"
+  },
+  {
+   "id": "MP000000029326947",
+   "url": "https://www.tatacliq.com/rockit-by-monte-carlo-dark-grey-smart-fit-sweatshirt/p-mp000000029326947",
+   "brand": "Rock.it"
+  },
+  {
+   "id": "MP000000030570819",
+   "url": "https://www.tatacliq.com/vastramay-maroon-georgette-embellished-kurta-with-pyjamas/p-mp000000030570819",
+   "brand": "VASTRAMAY"
+  },
+  {
+   "id": "MP000000032108906",
+   "url": "https://www.tatacliq.com/mehandi-green-threadwork-organza-readymade-salwar-suit/p-mp000000032108906",
+   "brand": "Koskii"
+  },
+  {
+   "id": "MP000000029765483",
+   "url": "https://www.tatacliq.com/wes-casuals-by-westside-grey-solid-slimfit-cotton-tshirt/p-mp000000029765483",
+   "brand": "WES Casuals"
+  },
+  {
+   "id": "MP000000028388342",
+   "url": "https://www.tatacliq.com/calvin-klein-jeans-green-regular-fit-hooded-jacket/p-mp000000028388342",
+   "brand": "CALVIN KLEIN JEANS"
+  },
+  {
+   "id": "MP000000031119701",
+   "url": "https://www.tatacliq.com/yufta-multi-color-cotton-ethnic-motifs-kurta-pants-with-dupatta/p-mp000000031119701",
+   "brand": "Yufta"
+  },
+  {
+   "id": "MP000000028762401",
+   "url": "https://www.tatacliq.com/gulabi-dori-orange-mulberry-silk-regular-fit-co-ord-set/p-mp000000028762401",
+   "brand": "Gulabi Dori"
+  },
+  {
+   "id": "MP000000032033060",
+   "url": "https://www.tatacliq.com/fashor-mustard-abstract-printed-kurta-pant-set/p-mp000000032033060",
+   "brand": "Fashor"
+  },
+  {
+   "id": "MP000000011687769",
+   "url": "https://www.tatacliq.com/manyavar-navy-regular-fit-floral-print-nehru-jacket/p-mp000000011687769",
+   "brand": "Manyavar"
+  },
+  {
+   "id": "MP000000031006627",
+   "url": "https://www.tatacliq.com/hancock-dark-grey-cotton-regular-fit-trousers/p-mp000000031006627",
+   "brand": "Hancock"
+  },
+  {
+   "id": "MP000000030461288",
+   "url": "https://www.tatacliq.com/us-polo-assn-white-polyester-slim-fit-sports-tshirt/p-mp000000030461288",
+   "brand": "U.S. Polo Assn."
+  },
+  {
+   "id": "MP000000032029239",
+   "url": "https://www.tatacliq.com/ajile-by-pantaloons-sage-green-relaxed-fit-sports-shorts/p-mp000000032029239",
+   "brand": "Ajile by Pantaloons"
+  },
+  {
+   "id": "MP000000031066692",
+   "url": "https://www.tatacliq.com/fabindia-whiteblue-linen-striped-casual-pant/p-mp000000031066692",
+   "brand": "Fabindia"
+  },
+  {
+   "id": "MP000000025263464",
+   "url": "https://www.tatacliq.com/kipsta-black-slim-fit-sports-shorts/p-mp000000025263464",
+   "brand": "Decathlon"
+  },
+  {
+   "id": "MP000000030499519",
+   "url": "https://www.tatacliq.com/honey-by-pantaloons-star-white-regular-fit-jacket/p-mp000000030499519",
+   "brand": "Honey by Pantaloons"
+  },
+  {
+   "id": "MP000000015529211",
+   "url": "https://www.tatacliq.com/okhai-sitaare-black-pure-cotton-hand-embroidered-bomber-jacket/p-mp000000015529211",
+   "brand": "Okhai"
+  },
+  {
+   "id": "MP000000031761368",
+   "url": "https://www.tatacliq.com/tommy-hilfiger-navy-europe-slim-fit-mid-rise-skirts/p-mp000000031761368",
+   "brand": "Tommy Hilfiger"
+  },
+  {
+   "id": "MP000000026527909",
+   "url": "https://www.tatacliq.com/zink-london-black-loose-fit-embroidered-skirt/p-mp000000026527909",
+   "brand": "Zink London"
+  },
+  {
+   "id": "MP000000031654399",
+   "url": "https://www.tatacliq.com/columbia-black-mtr-timber-crest-regular-fit-jacket-upto-15c/p-mp000000031654399",
+   "brand": "Columbia"
+  },
+  {
+   "id": "MP000000032249516",
+   "url": "https://www.tatacliq.com/asics-carrier-grey-solid-running-shorts/p-mp000000032249516",
+   "brand": "Asics"
+  },
+  {
+   "id": "MP000000032034248",
+   "url": "https://www.tatacliq.com/cotton-culture-grey-floral-embroidered-art-silk-kurta-pant-set/p-mp000000032034248",
+   "brand": "Cotton Culture"
+  },
+  {
+   "id": "MP000000027534289",
+   "url": "https://www.tatacliq.com/style-quotient-black-solid-trousers/p-mp000000027534289",
+   "brand": "Style Quotient"
+  },
+  {
+   "id": "MP000000031493071",
+   "url": "https://www.tatacliq.com/vark-by-westside-ivory-butterfly-embroidered-maxi-skirt/p-mp000000031493071",
+   "brand": "Vark"
+  },
+  {
+   "id": "MP000000029389005",
+   "url": "https://www.tatacliq.com/bcbg-purple-relaxed-fit-trousers/p-mp000000029389005",
+   "brand": "BCBG"
+  },
+  {
+   "id": "MP000000031851208",
+   "url": "https://www.tatacliq.com/tahvo-black-floral-cotton-kurta-set/p-mp000000031851208",
+   "brand": "TAHVO"
+  },
+  {
+   "id": "MP000000031871486",
+   "url": "https://www.tatacliq.com/soch-beige-solid-co-ords-set/p-mp000000031871486",
+   "brand": "Soch"
+  },
+  {
+   "id": "MP000000029957572",
+   "url": "https://www.tatacliq.com/ekko-black-lyocell-fitted-high-waisted-pencil-midi-skirt/p-mp000000029957572",
+   "brand": "EKKO"
+  },
+  {
+   "id": "MP000000028463936",
+   "url": "https://www.tatacliq.com/shaye-peach-regular-fit-embellished-shirt/p-mp000000028463936",
+   "brand": "SHAYE"
+  },
+  {
+   "id": "MP000000030811763",
+   "url": "https://www.tatacliq.com/vaamsi-pink-floral-print-kurta-with-pants-dupatta/p-mp000000030811763",
+   "brand": "Vaamsi"
+  },
+  {
+   "id": "MP000000026610001",
+   "url": "https://www.tatacliq.com/see-designs-black-white-regular-fit-embellished-kurta-bottom-set/p-mp000000026610001",
+   "brand": "See Designs"
+  },
+  {
+   "id": "MP000000030918461",
+   "url": "https://www.tatacliq.com/nike-volt-ice-barely-volt-reflective-silv-df-miler-5bf-regular-fit-mid-rise-shorts/p-mp000000030918461",
+   "brand": "Nike"
+  },
+  {
+   "id": "MP000000030989370",
+   "url": "https://www.tatacliq.com/zari-jaipur-yellow-embellished-anarkali-kurta-with-pants-dupatta/p-mp000000030989370",
+   "brand": "Zari Jaipur"
+  },
+  {
+   "id": "MP000000029831644",
+   "url": "https://www.tatacliq.com/yasmin-slim-wide-leg-jean/p-mp000000029831644",
+   "brand": "Forever New"
+  },
+  {
+   "id": "MP000000013253484",
+   "url": "https://www.tatacliq.com/fablestreet-red-regular-fit-jacket/p-mp000000013253484",
+   "brand": "FABLE STREET"
+  },
+  {
+   "id": "MP000000021758173",
+   "url": "https://www.tatacliq.com/divena-green-cotton-floral-print-shirt/p-mp000000021758173",
+   "brand": "Divena"
+  },
+  {
+   "id": "MP000000015161045",
+   "url": "https://www.tatacliq.com/showoffff-pink-embroidered-kurta-pant-set-with-dupatta/p-mp000000015161045",
+   "brand": "SHOWOFFFF"
+  },
+  {
+   "id": "MP000000029947146",
+   "url": "https://www.tatacliq.com/feier-turquoise-solid-relaxed-fit-hoodie/p-mp000000029947146",
+   "brand": "Feier"
+  },
+  {
+   "id": "MP000000031941911",
+   "url": "https://www.tatacliq.com/fame-forever-by-lifestyle-rust-solid-viscose-rayon-regular-fit-midi-dress/p-mp000000031941911",
+   "brand": "Fame Forever by Lifestyle"
+  },
+  {
+   "id": "MP000000030797815",
+   "url": "https://www.tatacliq.com/kappa-mens-light-grey-regular-solid-hoodie/p-mp000000030797815",
+   "brand": "KAPPA"
+  },
+  {
+   "id": "MP000000030180420",
+   "url": "https://www.tatacliq.com/adidas-originals-black-santiago-printed-regular-fit-track-top/p-mp000000030180420",
+   "brand": "Adidas Originals"
+  },
+  {
+   "id": "MP000000031173593",
+   "url": "https://www.tatacliq.com/brinns-burgundy-regular-fit-blazer/p-mp000000031173593",
+   "brand": "BRINNS"
+  },
+  {
+   "id": "MP000000030309065",
+   "url": "https://www.tatacliq.com/flying-machine-blue-cotton-relaxed-fit-jeans/p-mp000000030309065",
+   "brand": "Flying Machine"
+  },
+  {
+   "id": "MP000000030803569",
+   "url": "https://www.tatacliq.com/spring-soul-yellow-cotton-printed-kurta-with-pants-set/p-mp000000030803569",
+   "brand": "Spring Soul"
+  },
+  {
+   "id": "MP000000031124351",
+   "url": "https://www.tatacliq.com/qurvii-black-solid-threequarter-sleeves-shirt-dress/p-mp000000031124351",
+   "brand": "Qurvii"
+  },
+  {
+   "id": "MP000000031960160",
+   "url": "https://www.tatacliq.com/melange-by-lifestyle-pink-embroidered-viscose-rayon-regular-fit-kurta/p-mp000000031960160",
+   "brand": "Melange by Lifestyle"
+  },
+  {
+   "id": "MP000000031075960",
+   "url": "https://www.tatacliq.com/rareism-womens-ribar-navy-blue-cotton-wide-leg-solid-jeans/p-mp000000031075960",
+   "brand": "RAREISM"
+  },
+  {
+   "id": "MP000000024280238",
+   "url": "https://www.tatacliq.com/perch-green-slim-fit-checks-shirt/p-mp000000024280238",
+   "brand": "Perch"
+  },
+  {
+   "id": "MP000000031706140",
+   "url": "https://www.tatacliq.com/under-armour-blue-relaxed-fit-tshirt/p-mp000000031706140",
+   "brand": "UNDER ARMOUR"
+  },
+  {
+   "id": "MP000000031589580",
+   "url": "https://www.tatacliq.com/wrogn-mens-off-white-oversized-printed-t-shirt/p-mp000000031589580",
+   "brand": "WROGN"
+  },
+  {
+   "id": "MP000000032028861",
+   "url": "https://www.tatacliq.com/rangmanch-by-pantaloons-offwhite-embroidered-celebration-kurta/p-mp000000032028861",
+   "brand": "Rangmanch by Pantaloons"
+  },
+  {
+   "id": "MP000000027495105",
+   "url": "https://www.tatacliq.com/louis-philippe-mens-grey-solid-easy-to-iron-wrinkle-free-cotton-slim-fit-formal-shirt/p-mp000000027495105",
+   "brand": "Louis Philippe"
+  },
+  {
+   "id": "MP000000006755096",
+   "url": "https://www.tatacliq.com/varanga-blue-floral-print-skirt/p-mp000000006755096",
+   "brand": "Varanga"
+  },
+  {
+   "id": "MP000000030749782",
+   "url": "https://www.tatacliq.com/united-colors-of-benetton-dark-blue-regular-fit-jeans/p-mp000000030749782",
+   "brand": "United Colors of Benetton"
+  },
+  {
+   "id": "MP000000029606391",
+   "url": "https://www.tatacliq.com/damensch-cotton-ivory-white-regular-fit-solid-shirt/p-mp000000029606391",
+   "brand": "Damensch"
+  }
+ ]
+}
