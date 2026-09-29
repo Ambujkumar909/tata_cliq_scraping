@@ -57,8 +57,11 @@ const _cache = new Map();
  * the original, so this can only make things faster, never blinder.
  */
 function smallVariant(u) {
-  // Tata CLIQ: .../437Wx649H/... and _437Wx649H_ filename segments
-  let s = u.replace(/\/(\d{3,4})Wx(\d{3,4})H\//g, '/158Wx198H/').replace(/_(\d{3,4})Wx(\d{3,4})H_/g, '_158Wx198H_');
+  // Tata CLIQ: .../437Wx649H/... and _437Wx649H_ filename segments. CLIQ serves
+  // only certain renditions — 97Wx144H, 252Wx374H and 437Wx649H were measured;
+  // the 158Wx198H this used to request 404s on every image, so each fetch paid a
+  // failed round trip and then downloaded the full image anyway.
+  let s = u.replace(/\/(\d{3,4})Wx(\d{3,4})H\//g, '/252Wx374H/').replace(/_(\d{3,4})Wx(\d{3,4})H_/g, '_252Wx374H_');
   // Ajio: .../-473Wx593H-... rendition markers
   s = s.replace(/-(\d{3,4})Wx(\d{3,4})H-/g, '-286Wx359H-');
   // Myntra assets: transformation params h_NNN / w_NNN / q_NN / dpr_N
