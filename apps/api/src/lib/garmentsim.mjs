@@ -76,7 +76,7 @@ function spawn(slot) {
   const entry = { pending: new Map() };
   const fail = (err) => {
     if (pool[slot] !== entry) return;
-    console.warn('[garment] worker stopped:', err?.message ?? err);
+    if (!entry.closing) console.warn('[garment] worker stopped:', err?.message ?? err);
     for (const p of entry.pending.values()) p.resolve(null);
     pool[slot] = null;
   };
@@ -105,7 +105,7 @@ function spawn(slot) {
     c.on('message', (m) => onReply(entry, m));
     c.on('error', fail);
     c.on('exit', (code) => fail(`exit ${code}`));
-    process.once('exit', () => c.kill());
+    process.once('exit', () => { entry.closing = true; c.kill(); });
   }
   return (pool[slot] = entry);
 }
