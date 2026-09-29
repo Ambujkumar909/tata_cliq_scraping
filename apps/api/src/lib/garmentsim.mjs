@@ -17,23 +17,10 @@
  * thresholds come from learnedThresholds() in matching/verdicts.mjs, which
  * starts from these defaults and moves only on human verdicts.
  */
-import { pipeline, RawImage, env } from '@huggingface/transformers';
-import sharp from 'sharp';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
 import { cacheGet, cacheSet } from '../cache/fetch-cache.mjs';
-import { rgb2lab, deltaE } from './imagecolor.mjs';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-env.cacheDir = process.env.MODEL_DIR || resolve(__dirname, '..', '..', '.cache', 'models');
-// The server never downloads models by itself: they are fetched once, on
-// purpose, with `npm run models` (~52 MB). Missing models degrade the ditto
-// check to 'unchecked' instead of silently pulling files at request time.
-env.allowRemoteModels = process.env.ALLOW_MODEL_DOWNLOAD === 'true';
-export const MODELS = [
-  ['image-segmentation', 'Xenova/segformer_b2_clothes', '28 MB'],
-  ['image-feature-extraction', 'onnx-community/dinov2-small', '24 MB'],
-];
+import { deltaE } from './imagecolor.mjs';
+export { MODELS } from './garment-worker.mjs';
 
 export const GARMENT_ENABLED = process.env.GARMENT_VERIFY !== 'false';
 export const DITTO_MIN = Number(process.env.GARMENT_DITTO || 0.90);
@@ -46,38 +33,54 @@ const GALLERY_MAX = 8;
 const HERO_HOPELESS = 0.5;
 const TTL = 60 * 24 * 3600;
 
-// SegFormer (ATR label set) classes that ARE the product, per sampling region.
-// 'object' (bags, watches) has no parse class — the trimmed photo is used.
-const CLASSES = {
-  top: ['Upper-clothes', 'Dress', 'Scarf'],
-  bottom: ['Pants', 'Skirt'],
-  footwear: ['Left-shoe', 'Right-shoe'],
-};
-const ANY_CLOTHING = ['Upper-clothes', 'Dress', 'Pants', 'Skirt', 'Scarf'];
-
-let models = null;
-let warned = false;
-// Working resolution of the garment parse. Its mask only crops the garment
-// and samples its colour; the identity embedding is taken at 224 px anyway.
-// ponytail: set from a clean benchmark (512 px 698 ms, 256 px 194 ms per image); re-validate on the audit sets before lowering.
+// Parse cache key includes the working resolution: vectors from different
+// sizes are not comparable.
 const SEG_SIZE = Number(process.env.GARMENT_SEG_SIZE || 512);
-const loadModels = () =>
-  (models ??= Promise.all(MODELS.map(([task, id]) => pipeline(task, id, { dtype: 'q8' }))).then((ms) => {
-    ms[0].processor.image_processor.size = { height: SEG_SIZE, width: SEG_SIZE };
-    return ms;
-  }).catch((err) => {
-    if (!warned) {
-      warned = true;
-      console.warn(`[garment] models unavailable (${err.message}) — run "npm run models" once; ditto check reports 'unchecked' until then`);
-    }
-    models = null;
-    throw err;
-  }));
 
-// One inference at a time: onnxruntime already spreads a single run across all
-// cores, so concurrent runs only thrash the CPU and slow every request.
-let queue = Promise.resolve();
-const serial = (fn) => { const p = queue.then(fn, fn); queue = p.catch(() => {}); return p; };
+// ── The parse worker (see garment-worker.mjs for why it is a thread) ──
+let worker = null;
+let warned = false;
+let seq = 0;
+const pending = new Map();
+function getWorker() {
+  if (worker) return worker;
+  worker = new Worker(new URL('./garment-worker.mjs', import.meta.url));
+  worker.on('message', ({ id, v, lab, ms, error }) => {
+    const p = pending.get(id);
+    pending.delete(id);
+    if (!pending.size) worker?.unref(); // idle: never hold the process open
+    if (!p) return;
+    if (error) {
+      if (!warned) {
+        warned = true;
+        console.warn(`[garment] parse failed (${error}) — if models are missing run "npm run models" once; ditto check reports 'unchecked' meanwhile`);
+      }
+      p.resolve(null);
+    } else {
+      stats.parsed++; stats.parseMs += ms;
+      p.resolve({ v: new Float32Array(v), lab });
+    }
+  });
+  const fail = (err) => {
+    console.warn('[garment] worker stopped:', err?.message ?? err);
+    for (const p of pending.values()) p.resolve(null);
+    pending.clear();
+    worker = null;
+  };
+  worker.on('error', fail);
+  worker.on('exit', (code) => { if (worker) fail(`exit ${code}`); });
+  return worker;
+}
+function parseInWorker(buf, region) {
+  return new Promise((resolve) => {
+    const id = ++seq;
+    pending.set(id, { resolve });
+    const w = getWorker();
+    w.ref();
+    const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+    w.postMessage({ id, buf: ab, region }, [ab]);
+  });
+}
 
 // ponytail: unbounded-ish Map capped by clear-at-limit; an LRU if memory ever matters.
 const memo = new Map();
@@ -97,61 +100,6 @@ async function fetchImage(u) {
     } catch { /* retry */ }
   }
   return null;
-}
-
-async function garmentImage(buf, region, seg) {
-  const { data, info } = await sharp(buf).resize({ height: SEG_SIZE, withoutEnlargement: true })
-    .removeAlpha().raw().toBuffer({ resolveWithObject: true });
-  const { width: W, height: H } = info;
-  const parts = await seg(new RawImage(new Uint8ClampedArray(data), W, H, 3));
-  const maskOf = (labels) => {
-    const mask = new Uint8Array(W * H);
-    let area = 0;
-    for (const s of parts) {
-      if (!labels.includes(s.label)) continue;
-      const m = s.mask.data;
-      for (let i = 0; i < mask.length; i++) if (m[i] > 127 && !mask[i]) { mask[i] = 1; area++; }
-    }
-    return { mask, area };
-  };
-  // The expected class first; when the garment type is unknown (a category the
-  // taxonomy has never seen) or the expected class is absent, whatever
-  // clothing the photo shows — on a fashion listing, the clothing IS the
-  // product. Garment-less photos (flat-lay shoes, objects) still fall through.
-  let { mask, area } = maskOf(CLASSES[region] || ANY_CLOTHING);
-  if (area < W * H * 0.02 && region !== 'footwear') ({ mask, area } = maskOf(ANY_CLOTHING));
-  let x0 = W, y0 = H, x1 = -1, y1 = -1;
-  if (area) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if (!mask[y * W + x]) continue;
-    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-  }
-  let out, lab = null;
-  if (area < W * H * 0.02) {
-    // Nothing parsed as garment (flat-lay shoes, close-ups, objects): use the
-    // photo with its studio border trimmed rather than guessing a region.
-    out = await sharp(buf).trim({ threshold: 20 }).removeAlpha()
-      .resize(224, 224, { fit: 'contain', background: '#808080' }).raw().toBuffer();
-  } else {
-    // The garment's own colour: per-channel median of its CIELAB pixels. Read
-    // from the parse mask, so backdrop and skin — what made the old region-box
-    // colour noisy — never enter it; the median keeps a logo or stripe from
-    // dragging it. Shape (DINOv2) is near colour-blind, so this is what tells a
-    // royal-blue polo from the same polo in navy.
-    const L = [], A = [], B = [];
-    for (let i = 0; i < mask.length; i += 3) {
-      if (!mask[i]) continue;
-      const [l, a, b] = rgb2lab(data[i * 3], data[i * 3 + 1], data[i * 3 + 2]);
-      L.push(l); A.push(a); B.push(b);
-    }
-    const med = (v) => v.sort((x, y) => x - y)[v.length >> 1];
-    lab = [med(L), med(A), med(B)];
-    const px = Buffer.from(data);
-    for (let i = 0; i < mask.length; i++) if (!mask[i]) px[i * 3] = px[i * 3 + 1] = px[i * 3 + 2] = 128;
-    out = await sharp(px, { raw: { width: W, height: H, channels: 3 } })
-      .extract({ left: x0, top: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 })
-      .resize(224, 224, { fit: 'contain', background: '#808080' }).raw().toBuffer();
-  }
-  return { img: new RawImage(new Uint8ClampedArray(out), 224, 224, 3), lab };
 }
 
 /**
@@ -180,17 +128,8 @@ async function computeVector(u, region, key) {
     else {
       const buf = await fetchImage(u);
       if (!buf) return null; // a failed download is not evidence — never cached
-      vec = await serial(async () => {
-        const t = Date.now();
-        const [seg, dino] = await loadModels();
-        const { img, lab } = await garmentImage(buf, region, seg);
-        const out = await dino(img);
-        const v = Float32Array.from(out.data.subarray(0, out.dims[2]));
-        let n = 0; for (const x of v) n += x * x; n = Math.sqrt(n) || 1;
-        for (let i = 0; i < v.length; i++) v[i] /= n;
-        stats.parsed++; stats.parseMs += Date.now() - t;
-        return { v, lab };
-      });
+      vec = await parseInWorker(buf, region);
+      if (!vec) return null; // parse failed — not evidence, not cached
       cacheSet(key, { v: Buffer.from(vec.v.buffer).toString('base64'), lab: vec.lab }, TTL).catch(() => {});
     }
   } catch {
