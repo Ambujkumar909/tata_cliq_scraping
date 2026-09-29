@@ -26,6 +26,7 @@
  */
 import { createHash } from 'node:crypto';
 import { persistence } from './persistence.mjs';
+import { existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 
 // TTLs in seconds. Prices move daily; specs and charts do not.
 export const TTL = {
@@ -52,6 +53,20 @@ export const cacheKey = {
 // In-process fallback (also an L1 in front of Redis): insertion-ordered Map
 // doubles as an LRU when we delete-then-set on read.
 const mem = new Map();
+// Replay for A/B tests: FETCH_CACHE_FILE loads every cached upstream response
+// at start and saves them while the server runs, so a second server started
+// on a copy sees byte-identical Myntra/Ajio answers — only the code differs.
+// Off by default; production uses Redis.
+const SNAP = process.env.FETCH_CACHE_FILE;
+let dirty = false;
+if (SNAP && existsSync(SNAP)) {
+  try { for (const [k, e] of JSON.parse(readFileSync(SNAP, 'utf8'))) mem.set(k, e); } catch (err) { console.warn('[fetch-cache] snapshot unreadable:', err.message); }
+}
+if (SNAP) setInterval(() => {
+  if (!dirty) return;
+  dirty = false;
+  try { writeFileSync(`${SNAP}.tmp`, JSON.stringify([...mem])); renameSync(`${SNAP}.tmp`, SNAP); } catch (err) { console.warn('[fetch-cache] snapshot failed:', err.message); }
+}, 15000).unref();
 const stats = { hit: 0, miss: 0, set: 0, bytesSaved: 0 };
 
 function memGet(key) {
@@ -65,6 +80,7 @@ function memGet(key) {
 function memSet(key, val, ttlSec) {
   mem.set(key, { val, exp: Date.now() + ttlSec * 1000 });
   while (mem.size > MAX_MEM_ENTRIES) mem.delete(mem.keys().next().value);
+  dirty = true;
 }
 
 async function redisClient() {
