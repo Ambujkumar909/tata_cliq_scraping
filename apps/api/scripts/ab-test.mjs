@@ -13,7 +13,12 @@
 import fs from 'fs';
 
 const [MODE, ...ARGS] = process.argv.slice(2);
-const norm = (u) => String(u || '').replace(/^https?:\/\//, '').replace(/^\/\//, '');
+// Listing identity, not URL spelling (see ab-join.mjs): style id / product code.
+const norm = (u) => {
+  const s = String(u || '').replace(/^https?:\/\//, '').replace(/^\/\//, '').replace(/^www\./, '').toLowerCase();
+  const m = s.match(/myntra\.com\/.*\/(\d+)\/buy/) || s.match(/ajio\.com\/.*\/p\/([a-z0-9_]+)/);
+  return m ? `${s.includes('myntra') ? 'myntra' : 'ajio'}:${m[1]}` : s;
+};
 const quantile = (v, q) => { const s = [...v].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * q))] : null; };
 
 function score(rows, truths) {

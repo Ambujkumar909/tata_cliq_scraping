@@ -3,7 +3,14 @@
 // Usage: node scripts/ab-join.mjs <out.json> <legA.json> [<legB.json> ...]
 import fs from 'fs';
 const [OUT, ...LEGS] = process.argv.slice(2);
-const norm = (u) => String(u || '').replace(/^https?:\/\//, '').replace(/^\/\//, '');
+// Listing identity, not URL spelling: Myntra serves one style as
+// 'trousers/allen+solly+sport/…/42293150/buy' (gateway) and 'Trousers/Allen+Solly+Sport/…'
+// (HTML fallback), so the style id / Ajio product code is the key.
+const norm = (u) => {
+  const s = String(u || '').replace(/^https?:\/\//, '').replace(/^\/\//, '').replace(/^www\./, '').toLowerCase();
+  const m = s.match(/myntra\.com\/.*\/(\d+)\/buy/) || s.match(/ajio\.com\/.*\/p\/([a-z0-9_]+)/);
+  return m ? `${s.includes('myntra') ? 'myntra' : 'ajio'}:${m[1]}` : s;
+};
 const truthFiles = ['data/truth-batch-80b.json', 'data/truth-batch-heldout.json'];
 const batchFiles = ['data/audit-batch-80b-v2.json', 'data/audit-batch-heldout.json'];
 const T = truthFiles.map((f) => JSON.parse(fs.readFileSync(f, 'utf8')));
