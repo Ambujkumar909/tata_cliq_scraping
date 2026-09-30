@@ -74,9 +74,14 @@ const IMAGE_DOMINANCE = 0.12;
 const GARMENT_TOP = 4;
 // A candidate whose hero lands in the doubtful band gets its other listing
 // frames checked too (same thresholds): up to this many. 0 disables.
-// Off until measured on eye-labelled pairs: more frame pairs give look-alikes
-// more chances too. CAND_FRAMES=4 to try it.
-const CAND_FRAMES = Number(process.env.CAND_FRAMES ?? 0);
+// Measured (replay, 160 products, registry on): +7 dittos, 0 new look-alikes,
+// with frame-only matches held to FRAME_VERIFY_MIN below. 0 disables.
+const CAND_FRAMES = Number(process.env.CAND_FRAMES ?? 4);
+// A match found only through the candidate's OTHER frames must clear the
+// registry admission bar to auto-verify: any frame of a similar plain garment
+// can score high. Replay on 160 products at the plain gate: +10 dittos but +5
+// look-alikes (all plain trousers/tees, shape 0.92-0.94 or dE > 6).
+const FRAME_VERIFY_MIN = Number(process.env.FRAME_VERIFY_MIN || 0.95);
 // MATCH_TRACE=1: one JSON line per funnel stage on stderr (pool, gates, what was
 // garment-checked, photo-sweep ranks), for diagnosing why a known ditto was
 // missed. Off by default.
@@ -208,22 +213,27 @@ async function pickDitto(anchorCtx, sourceName, viable) {
     const labelConflict = Boolean(v.g.colorConflict);
     const threshold = labelConflict ? th.conflict : th.agree;
     let g = await garmentScore(gallery, v.c.image, threshold);
-    if (CAND_FRAMES && g && g.score >= AUDIT_MIN_FOOTWEAR && g.score < threshold) {
+    // The hero's own proofs come first: extra frames are only for a hero that
+    // proves nothing (a same-photo hero must not be traded for a frame score).
+    const heroSamePhoto = g && samePhotoProves({ score: g.score, dE: g.dE }, anchorCtx.imageSig, v.candCtx?.imageSig);
+    if (CAND_FRAMES && g && !heroSamePhoto && g.score >= AUDIT_MIN_FOOTWEAR && g.score < threshold) {
       const hero = String(v.c.image).replace(/^https?:/, '');
       const others = (v.c.images || []).filter((u) => String(u).replace(/^https?:/, '') !== hero).slice(0, CAND_FRAMES);
       const more = others.length ? await garmentScoreFrames(gallery, others, threshold) : null;
       if (more && more.score > g.score) g = { score: more.score, dE: more.dE, frame: more.frame };
     }
     const score = g?.score ?? null, dE = g?.dE ?? null;
-    v.garment = { score, dE, labelConflict, threshold };
+    v.garment = { score, dE, labelConflict, threshold, ...(g?.frame ? { frame: g.frame } : {}) };
     // Same shape in a different colour is a colourway sibling: keep looking —
     // the right colourway is often the next candidate. No colour evidence at
     // all (flat-lay shoes the parser cannot cut out) never auto-verifies: all
     // 10 such audited pairs were different products, one of them a Nike at
     // 0.93 on shape with the swoosh in another colour.
-    const { ok, need } = garmentProves(v.garment, threshold, { mrpGap: mrpGapOf(anchorCtx.product, v.c) });
-    if (ok) return { best: v, verification: { level: 'verified', ...v.garment, threshold: need } };
-    if (samePhotoProves(v.garment, anchorCtx.imageSig, v.candCtx?.imageSig)) {
+    const viaFrame = Boolean(v.garment.frame);
+    const { ok, need } = garmentProves(v.garment, threshold, { mrpGap: mrpGapOf(anchorCtx.product, v.c), floor: viaFrame ? FRAME_VERIFY_MIN : 0 });
+    if (ok && !(viaFrame && dE > GARMENT_DE_SHIFT)) return { best: v, verification: { level: 'verified', ...v.garment, threshold: need } };
+    // The photo fingerprint is the HERO's, so it can only back a hero-frame score.
+    if (!viaFrame && samePhotoProves(v.garment, anchorCtx.imageSig, v.candCtx?.imageSig)) {
       return { best: v, verification: { level: 'verified', ...v.garment, via: 'same_photo', photoHamming: v.ev.detail?.image?.hamming ?? null } };
     }
     if (score != null && (!top || score > top.garment.score)) top = v;

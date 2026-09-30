@@ -895,6 +895,45 @@
    "url": "https://www.myntra.com/Trousers/Arrow+Sport/Arrow-Sport-Men-Slim-Fit-Trousers/37851518/buy",
    "image": "http://assets.myntassets.com/assets/images/2025/NOVEMBER/8/dCCK3Bu7_bdee9c5b65c14dd89967589483502e84.jpg",
    "note": "eye-check 2026-09-30 (final cold leg B)"
+  },
+  {
+   "id": "MP000000031299888",
+   "k": "ajio",
+   "brand": "Allen Solly",
+   "url": "https://www.ajio.com/allen-solly-men-regular-fit-flat-front-trousers/p/442860777_navy",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260305/nV02/69a94e4f4970ce6a6e1e83d2/allen_solly_navy_men_regular_fit_flat-front_trousers.jpg",
+   "note": "eye-check 2026-09-30 (candidate-frames replay): look-alike"
+  },
+  {
+   "id": "MP000000029202790",
+   "k": "myntra",
+   "brand": "Arrow Sport",
+   "url": "https://www.myntra.com/Trousers/Arrow+Sport/Arrow-Sport-Men-Slim-Fit-Trousers/37851514/buy",
+   "image": "http://assets.myntassets.com/assets/images/2025/NOVEMBER/8/v0Urc3PC_5527b4b9366a4552b125ce774db8edad.jpg",
+   "note": "eye-check 2026-09-30 (candidate-frames replay): look-alike"
+  },
+  {
+   "id": "MP000000031075960",
+   "k": "myntra",
+   "brand": "RAREISM",
+   "url": "https://www.myntra.com/jeans/rareism/rareism-women-comfort-straight-fit-mid-rise-light-fade-stretchable-jeans/41606441/buy",
+   "image": "http://assets.myntassets.com/assets/images/2026/APRIL/24/3Py1aXKK_9d1454c0075543c7b42452843c9b7de6.jpg",
+   "note": "eye-check 2026-09-30 (candidate-frames replay): look-alike"
+  },
+  {
+   "id": "MP000000031706140",
+   "k": "myntra",
+   "brand": "UNDER ARMOUR",
+   "url": "https://www.myntra.com/tshirts/under+armour/under-armour-relaxed-fit-sports-t-shirt/35725773/buy",
+   "image": "http://assets.myntassets.com/assets/images/2025/AUGUST/14/DXOgz0dh_7cb2839976bb429bb4d8544534576210.jpg",
+   "note": "eye-check 2026-09-30 (candidate-frames replay): look-alike"
+  },
+  {
+   "id": "MP000000030749782",
+   "k": "ajio",
+   "brand": "United Colors of Benetton",
+   "url": "https://www.ajio.com/united-colors-of-benetton-men-lightly-washed-comfort-fit-jeans/p/443554141_blue",
+   "note": "eye-check 2026-09-30 (strict frames replay): look-alike"
   }
  ],
  "products": [

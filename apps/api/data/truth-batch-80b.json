@@ -494,6 +494,30 @@
    "url": "https://www.myntra.com/Jackets/WROGN/WROGN-Men-Mandarin-Collar-Solid-Bomber-Jacket/36474942/buy",
    "image": "http://assets.myntassets.com/assets/images/2025/AUGUST/19/6eB62s6U_6338f5d3e9c649018ba6b89bc28d077a.jpg",
    "note": "eye-check 2026-09-30 (final cold leg A)"
+  },
+  {
+   "id": "MP000000029146795",
+   "k": "ajio",
+   "brand": "Kazo",
+   "url": "https://www.ajio.com/kazo-women-geometric-pattern-flared-jeans/p/702468536_navy",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20251106/fqvz/690c827288d6d62ff8c738fa/kazo_navy_women_geometric_pattern_flared_jeans.jpg",
+   "note": "eye-check 2026-09-30 (candidate-frames replay): same shoot"
+  },
+  {
+   "id": "MP000000025521687",
+   "k": "myntra",
+   "brand": "Zastraa",
+   "url": "https://www.myntra.com/skirts/zastraa/zastraa-side-slit-mini-skorts--/38839904/buy",
+   "image": "http://assets.myntassets.com/assets/images/2025/DECEMBER/20/vpgNii56_3f00459289bb4ca5881333c5e882dc8e.jpg",
+   "note": "eye-check 2026-09-30 (candidate-frames replay): same shoot"
+  },
+  {
+   "id": "MP000000032055324",
+   "k": "myntra",
+   "brand": "Puma",
+   "url": "https://www.myntra.com/shorts/puma/puma-goalkeeper-concept-mens-replica-shorts/44899228/buy",
+   "image": "http://assets.myntassets.com/assets/images/2026/AUGUST/3/IhKQX73t_deff676abe424c30bd2df3a4abb3ea48.jpg",
+   "note": "eye-check 2026-09-30 (candidate-frames replay): same shoot"
   }
  ],
  "unsure": [
@@ -836,6 +860,46 @@
    "url": "https://www.ajio.com/tommy-hilfiger-sonny-cotton-dobby-chinos/p/469770057_black",
    "image": "https://assets.ajio.com/medias/sys_master/root1/20251101/UT63/69050f6988d6d62ff8b7784a/tommy_hilfiger_black_sonny_cotton_dobby_chinos.jpg",
    "note": "eye-check 2026-09-30 (final cold leg B)"
+  },
+  {
+   "id": "MP000000031975925",
+   "k": "myntra",
+   "brand": "Cantabil",
+   "url": "https://www.myntra.com/trousers/cantabil/cantabil-men-smart-trousers/44809768/buy",
+   "image": "http://assets.myntassets.com/assets/images/2026/JULY/31/XQmGiCCp_b2edc6d149554808ad4d0d94049d2ae0.jpg",
+   "note": "eye-check 2026-09-30 (candidate-frames replay): look-alike"
+  },
+  {
+   "id": "MP000000028971748",
+   "k": "myntra",
+   "brand": "R&B",
+   "url": "https://www.myntra.com/jeans/r%26b/rb-women-wide-leg-mid-rise-jeans/45953440/buy",
+   "image": "http://assets.myntassets.com/assets/images/2026/SEPTEMBER/5/00671d8a9eda489f86c364c2c2370c61.jpg",
+   "note": "eye-check 2026-09-30 (candidate-frames replay): look-alike"
+  },
+  {
+   "id": "MP000000031759931",
+   "k": "myntra",
+   "brand": "Tommy Hilfiger",
+   "url": "https://www.myntra.com/trousers/tommy+hilfiger/tommy-hilfiger-men-chinos-trousers/38388083/buy",
+   "image": "http://assets.myntassets.com/assets/images/2025/DECEMBER/3/oiO3E5WJ_9bc108c8e3b147c8a075bca137c8c981.jpg",
+   "note": "eye-check 2026-09-30 (candidate-frames replay): look-alike"
+  },
+  {
+   "id": "MP000000031759931",
+   "k": "ajio",
+   "brand": "Tommy Hilfiger",
+   "url": "https://www.ajio.com/tommy-hilfiger-relaxed-fit-mid-rise-trouser/p/702600878_navy",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20251209/PGl4/6938591e720fb821d37a6175/tommy_hilfiger_carbon_navy_relaxed_fit_mid_rise_trouser.jpg",
+   "note": "eye-check 2026-09-30 (candidate-frames replay): look-alike"
+  },
+  {
+   "id": "MP000000031661505",
+   "k": "ajio",
+   "brand": "Van Heusen",
+   "url": "https://www.ajio.com/van-heusen-women-single-breasted-blazer-with-flap-pockets/p/703578177_pink",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260615/GqIb/6a2fe128ade02f052a276d91/van_heusen_pink_women_single-breasted_blazer_with_flap_pockets.jpg",
+   "note": "eye-check 2026-09-30 (candidate-frames replay): look-alike"
   }
  ],
  "products": [
