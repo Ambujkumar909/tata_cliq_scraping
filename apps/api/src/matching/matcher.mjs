@@ -90,6 +90,11 @@ const failedGates = (g) => Object.entries(g.reasons || {}).filter(([, r]) => r?.
 // Text-gate rescue: how many garment/fit-gate rejects get a pixel check when
 // nothing else proved a ditto.
 const GATE_RESCUE_N = Number(process.env.GATE_RESCUE_N || 6);
+// ...plus the most photo-alike of the first GATE_RESCUE_POOL: a ditto whose
+// title words fail the garment/fit gate is often far down the text ranking
+// too (the independent brand sweep found such dittos by photo rank alone).
+const GATE_RESCUE_PHOTO_N = Number(process.env.GATE_RESCUE_PHOTO_N ?? 6);
+const GATE_RESCUE_POOL = Number(process.env.GATE_RESCUE_POOL || 60);
 // Photo prefilter: a candidate whose cheap photo similarity (colour +
 // structure, already computed) is below this is never parsed by the garment
 // model. Measured on 132 eye-confirmed dittos: the lowest scored 0.327, while
@@ -625,9 +630,13 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
     if (soft.length) {
       const t0 = Date.now();
       const th = learnedThresholds();
-      const ranked = (await rank(soft)).slice(0, GATE_RESCUE_N);
-      const sigs = await Promise.all(ranked.map((x) => fetchImageSignature(x.c.image, { region: anchorCtx.imageRegion })));
-      const shortlist = ranked.filter((x, i) => photoPasses(imageSimilarity(anchorCtx.imageSig, sigs[i]).score));
+      const pool = (await rank(soft)).slice(0, Math.max(GATE_RESCUE_N, GATE_RESCUE_PHOTO_N ? GATE_RESCUE_POOL : 0));
+      const sigs = [];
+      for (let i = 0; i < pool.length; i += 24) sigs.push(...await Promise.all(pool.slice(i, i + 24).map((x) => fetchImageSignature(x.c.image, { region: anchorCtx.imageRegion }))));
+      const photo = new Map(pool.map((x, i) => [x, imageSimilarity(anchorCtx.imageSig, sigs[i]).score]));
+      const byPhoto = GATE_RESCUE_PHOTO_N ? [...pool].sort((a, b) => (photo.get(b) ?? 0) - (photo.get(a) ?? 0)).slice(0, GATE_RESCUE_PHOTO_N) : [];
+      const ranked = [...new Set([...pool.slice(0, GATE_RESCUE_N), ...byPhoto])];
+      const shortlist = ranked.filter((x) => photoPasses(photo.get(x)));
       for (const x of shortlist) garmentVector(x.c.image, anchorCtx.garment.region);
       let win = null;
       for (const x of shortlist) {
