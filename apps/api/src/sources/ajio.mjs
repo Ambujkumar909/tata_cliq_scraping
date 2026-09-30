@@ -95,10 +95,13 @@ function mapProduct(p) {
  * price. null when it no longer appears.
  */
 export async function probeAjioListing(entry) {
-  const code = String(entry.url || '').match(/\/p\/(\d+)/)?.[1];
-  if (!code) return null;
-  const r = await searchAjio(code, { limit: 10 });
-  return (r.candidates || []).find((c) => String(c.url || '').includes(`/p/${code}`)) || null;
+  // The style number finds every colourway of the style (465804153 returned
+  // _peach before _white), so match the FULL product code, colour included.
+  const m = String(entry.url || '').match(/\/p\/((\d+)[A-Za-z0-9_-]*)/);
+  if (!m) return null;
+  const [, full, num] = m;
+  const r = await searchAjio(num, { limit: 20 });
+  return (r.candidates || []).find((c) => String(c.url || '').split(/[?#]/)[0].endsWith(`/p/${full}`)) || null;
 }
 
 export async function searchAjio(query, opts = {}) {
