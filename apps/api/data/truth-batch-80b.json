@@ -518,6 +518,14 @@
    "url": "https://www.myntra.com/shorts/puma/puma-goalkeeper-concept-mens-replica-shorts/44899228/buy",
    "image": "http://assets.myntassets.com/assets/images/2026/AUGUST/3/IhKQX73t_deff676abe424c30bd2df3a4abb3ea48.jpg",
    "note": "eye-check 2026-09-30 (candidate-frames replay): same shoot"
+  },
+  {
+   "id": "MP000000029696402",
+   "k": "myntra",
+   "brand": "Cava Athleisure",
+   "url": "https://www.myntra.com/skirts/cava/cava-wine-swirl-tennis-skorts/35100678/buy",
+   "image": "http://assets.myntassets.com/assets/images/2026/JULY/31/COuTAFOh_e33bbe3cd2b748bc85a99919a36aa9c3.jpg",
+   "note": "eye-check 2026-09-30 (final live run)"
   }
  ],
  "unsure": [
@@ -547,6 +555,13 @@
    "k": "ajio",
    "url": "www.ajio.com/cantabil-slim-fit-flat-front-trousers/p/703492841_black",
    "brand": "Cantabil"
+  },
+  {
+   "id": "MP000000031759931",
+   "k": "ajio",
+   "brand": "Tommy Hilfiger",
+   "url": "https://www.ajio.com/tommy-hilfiger-regular-fit-solid-mid-rise-trousers/p/702840117_navy",
+   "note": "eye-check 2026-09-30: plain navy trousers, different shoot; cannot confirm either way"
   }
  ],
  "extra": [
@@ -900,6 +915,14 @@
    "url": "https://www.ajio.com/van-heusen-women-single-breasted-blazer-with-flap-pockets/p/703578177_pink",
    "image": "https://assets.ajio.com/medias/sys_master/root1/20260615/GqIb/6a2fe128ade02f052a276d91/van_heusen_pink_women_single-breasted_blazer_with_flap_pockets.jpg",
    "note": "eye-check 2026-09-30 (candidate-frames replay): look-alike"
+  },
+  {
+   "id": "MP000000030891162",
+   "k": "myntra",
+   "brand": "Lacoste",
+   "url": "https://www.myntra.com/tshirts/lacoste/lacoste-men-brand-logo-polo-collar-slim-fit-t-shirt/44982145/buy",
+   "image": "http://assets.myntassets.com/assets/images/2026/AUGUST/5/TcD6I2tB_f0ef499938534e42adfcf96b2f37538e.jpg",
+   "note": "eye-check 2026-09-30 (final live run)"
   }
  ],
  "products": [
