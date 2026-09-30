@@ -46,3 +46,16 @@ test('no-ditto memory: remembered, expires after NO_DITTO_DAYS, cleared by a dit
   await rememberDitto('MP9', 'ajio', c, { level: 'verified', score: 0.97, dE: 1 });
   assert.equal(recentNoDitto('MP9', 'ajio'), null, 'a remembered ditto clears the negative');
 });
+
+test('backfill seeds proven pairs from saved comparisons, once', async () => {
+  const { backfillRegistry, getRegistry: get } = await import('../src/matching/registry.mjs');
+  const saved = new Map([
+    ['MPB1', { competitors: { myntra: { status: 'matched', product: { ...c, id: '111', url: 'https://www.myntra.com/111' }, verification: { level: 'verified', score: 0.97, dE: 1 } },
+      ajio: { status: 'matched', product: { ...c, id: '222', url: 'https://www.ajio.com/x/p/222_blue' }, verification: { level: 'review', score: 0.9 } } } }],
+    ['MPB2', { competitors: { ajio: { status: 'matched', product: { ...c, id: '333', url: 'https://www.ajio.com/x/p/333_red' }, verification: { level: 'human' } } } }],
+  ]);
+  assert.equal(await backfillRegistry(saved), 2, 'verified + reviewer SAME; the review item is not a ditto');
+  assert.equal(get('MPB2', 'ajio').state, 'human');
+  assert.equal(get('MPB1', 'ajio'), null);
+  assert.equal(await backfillRegistry(saved), 0, 'idempotent');
+});

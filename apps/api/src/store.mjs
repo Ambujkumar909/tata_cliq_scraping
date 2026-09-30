@@ -159,6 +159,10 @@ class Store {
    */
   _replayable(cmp) {
     if (!isFresh(cmp)) return false;
+    // Past the price window a re-match is cheap (registry / no-ditto memory)
+    // and a stale price is a wrong answer for a pricing tool.
+    const priceAge = ageHours(cmp);
+    if (priceAge == null || priceAge >= config.priceRefreshHours) return false;
     const transientFailure = Object.values(cmp.competitors || {}).some(
       (m) => m?.status === 'blocked' || m?.status === 'error',
     );

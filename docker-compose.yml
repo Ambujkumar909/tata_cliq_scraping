@@ -81,6 +81,12 @@ services:
       INGEST_TARGET_COUNT: ${INGEST_TARGET_COUNT:-2000}
       # Saved comparisons are replayed for this long before re-scraping.
       REPORT_TTL_HOURS: ${REPORT_TTL_HOURS:-168}
+      PRICE_REFRESH_HOURS: ${PRICE_REFRESH_HOURS:-24}
+      REGISTRY: ${REGISTRY:-true}
+      REFRESH_LANE: ${REFRESH_LANE:-true}
+      NO_DITTO_DAYS: ${NO_DITTO_DAYS:-7}
+      CAND_FRAMES: ${CAND_FRAMES:-4}
+      FRAME_VERIFY_MIN: ${FRAME_VERIFY_MIN:-0.95}
       # Link-sourced products stay pinned above the catalog for this long.
       RECENT_TTL_HOURS: ${RECENT_TTL_HOURS:-48}
       RECENT_LIMIT: ${RECENT_LIMIT:-12}

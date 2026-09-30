@@ -83,6 +83,25 @@ export async function forgetDitto(cliqId, platform) {
   if (entries.delete(`${cliqId}|${platform}`)) await flush();
 }
 
+/**
+ * Seed the registry from saved comparisons (a deploy onto existing data):
+ * every proven pair that meets the admission rule, reviewer SAME included.
+ * Idempotent; returns how many were added.
+ */
+export async function backfillRegistry(comparisons) {
+  if (!REGISTRY_ENABLED) return 0;
+  let added = 0;
+  for (const [cliqId, cmp] of comparisons) {
+    for (const [platform, m] of Object.entries(cmp?.competitors || {})) {
+      if (m?.status !== 'matched' || entries.has(`${cliqId}|${platform}`)) continue;
+      const v = m.verification;
+      if (!admits(v)) continue;
+      if (await rememberDitto(cliqId, platform, m.product, v, { human: v?.level === 'human' })) added++;
+    }
+  }
+  return added;
+}
+
 export const registryStats = () => ({
   entries: entries.size,
   human: [...entries.values()].filter((e) => e.state === 'human').length,

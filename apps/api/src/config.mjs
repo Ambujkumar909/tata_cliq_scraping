@@ -47,6 +47,15 @@ export const config = {
   reportTtlHours: Number(process.env.REPORT_TTL_HOURS || 168),
 
   /**
+   * How long a saved comparison's PRICES are reused before the next view or
+   * import re-matches it. Separate from reportTtlHours (how long the report is
+   * kept at all): with the match registry and no-ditto memory a re-match of a
+   * known product is a live price check, not a fresh search, so prices can be
+   * a day old at most while the history stays.
+   */
+  priceRefreshHours: Number(process.env.PRICE_REFRESH_HOURS || 24),
+
+  /**
    * How long a product compared from a pasted link stays pinned to the top of
    * the catalog as a recent search.
    *
