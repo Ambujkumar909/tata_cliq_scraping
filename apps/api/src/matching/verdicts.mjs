@@ -46,7 +46,7 @@ export function getVerdict(cliqId, platform, candidateId) {
 }
 
 /** Record a reviewer's decision. `verdict`: 'same' | 'different'. */
-export async function recordVerdict({ cliqId, platform, candidateId, verdict, garmentScore = null, labelConflict = false, candidate = null }) {
+export async function recordVerdict({ cliqId, platform, candidateId, verdict, garmentScore = null, labelConflict = false, candidate = null, by = null }) {
   if (!cliqId || !platform || !candidateId || !['same', 'different'].includes(verdict)) {
     throw Object.assign(new Error('cliqId, platform, candidateId and verdict (same|different) are required'), { status: 400 });
   }
@@ -55,6 +55,7 @@ export async function recordVerdict({ cliqId, platform, candidateId, verdict, ga
     garmentScore: typeof garmentScore === 'number' ? garmentScore : null,
     labelConflict: Boolean(labelConflict),
     candidate, // title/url/image snapshot, so the audit trail stays readable
+    by, // who decided: every verdict trains the gate, so it must be attributable
     at: new Date().toISOString(),
   };
   verdicts.set(key(v), v);
@@ -68,17 +69,14 @@ export const listVerdicts = () => [...verdicts.values()];
  * Self-learning thresholds.
  *
  * The gate sits just above the highest score a human ever rejected, so no
- * pair a reviewer called DIFFERENT would pass it. It moves only on evidence:
- *   · under MIN_LABELS scored verdicts → the audited default, untouched;
- *   · too few DIFFERENT verdicts to know where the safe line is → it may only
- *     TIGHTEN (a rejection above the default raises it);
- *   · enough of both → it follows the data, clamped to [FLOOR, CEIL], so a
- *     handful of clicks can never make it reckless.
+ * pair a reviewer called DIFFERENT would pass it. Under MIN_LABELS scored
+ * verdicts it is the audited default, untouched. After that it may only
+ * TIGHTEN, never drop below the audited default: loosening the gate is a code
+ * change backed by an audit, never something reviewer clicks (or a stolen
+ * login) can do.
  */
 const MIN_LABELS = 20;
-const MIN_NEGATIVES = 5;
 const MARGIN = 0.01;
-const FLOOR = 0.85;
 const CEIL = 0.98;
 export function learnedThresholds() {
   const scored = listVerdicts().filter((v) => v.garmentScore != null);
@@ -86,8 +84,7 @@ export function learnedThresholds() {
     if (rows.length < MIN_LABELS) return base;
     const negatives = rows.filter((v) => v.verdict === 'different').map((v) => v.garmentScore);
     const line = Number((Math.max(-1, ...negatives) + MARGIN).toFixed(4));
-    if (negatives.length < MIN_NEGATIVES) return Math.min(CEIL, Math.max(base, line));
-    return Math.min(CEIL, Math.max(FLOOR, line));
+    return Math.min(CEIL, Math.max(base, line));
   };
   return {
     agree: derive(scored.filter((v) => !v.labelConflict), DITTO_MIN),

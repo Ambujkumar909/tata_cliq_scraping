@@ -70,6 +70,7 @@ export default async function reviewRoutes(fastify) {
         garmentScore: m.verification?.score ?? null,
         labelConflict: m.verification?.labelConflict ?? false,
         candidate: { title: m.product.title, url: m.product.url, image: m.product.image },
+        by: req.headers['x-pricelens-user'] || null,
       });
       applyToSaved(cliqId, platform, verdict);
       return { ok: true, verdict: v, thresholds: learnedThresholds(), remaining: queue().length };

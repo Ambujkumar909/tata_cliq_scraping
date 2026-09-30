@@ -50,7 +50,9 @@ COPY scripts ./scripts
 COPY docker-entrypoint.sh ./
 # Ship any pre-ingested data if present (catalog + comparisons)
 COPY data ./data
-RUN chmod +x docker-entrypoint.sh
+RUN chmod +x docker-entrypoint.sh && mkdir -p /app/cache && chown -R node:node /app/cache /app/data
+# Never root. The server writes only to /app/cache (volume) and /app/data.
+USER node
 EXPOSE 4010
 # Healthcheck hits /api/health
 HEALTHCHECK --interval=15s --timeout=5s --retries=5 \

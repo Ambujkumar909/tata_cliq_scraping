@@ -4,12 +4,12 @@ import type {
   ImportJob, ImportPreview, ReviewQueue,
 } from './types';
 
-const BASE =
-  process.env.NEXT_PUBLIC_API_BASE ||
-  (typeof window !== 'undefined' ? 'http://localhost:4010/api' : 'http://localhost:4010/api');
+// Same-origin: app/api/[...path]/route.ts forwards to the API with the token,
+// so the browser never holds a credential for it.
+const BASE = '/api';
 
 async function get<T>(path: string, params?: Record<string, string | number | boolean>): Promise<T> {
-  const url = new URL(`${BASE}${path}`);
+  const url = new URL(`${BASE}${path}`, window.location.origin);
   if (params) for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
   const res = await fetch(url.toString(), { cache: 'no-store' });
   if (!res.ok) {

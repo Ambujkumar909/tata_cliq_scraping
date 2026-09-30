@@ -16,6 +16,10 @@ import importRoutes from './routes/import.mjs';
 import reviewRoutes from './routes/review.mjs';
 import { importJobs } from './import/jobs.mjs';
 import { prewarmMyntra } from './sources/myntra.mjs';
+import { assertSecureConfig, authorized, isScrape, SECURITY_HEADERS } from './lib/security.mjs';
+
+// Scraping routes share their own, much smaller budget (see lib/security.mjs).
+const SCRAPE_RATE_MAX = Number(process.env.SCRAPE_RATE_MAX || 60);
 
 async function build() {
   const app = Fastify({
@@ -25,10 +29,23 @@ async function build() {
     bodyLimit: config.importMaxUploadMb * 1024 * 1024,
   });
 
+  // Token check first: nothing unauthenticated reaches a route or the rate limiter's budget.
+  app.addHook('onRequest', async (req, reply) => {
+    if (!authorized(req.url, req.headers.authorization)) return reply.code(401).send({ error: 'unauthorized' });
+  });
+  app.addHook('onSend', async (_req, reply, payload) => {
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) reply.header(k, v);
+    return payload;
+  });
+
   await app.register(cors, { origin: config.corsOrigin.split(','), credentials: true });
   await app.register(rateLimit, {
-    max: 300,
+    max: (req) => (isScrape(req.url) ? SCRAPE_RATE_MAX : 300),
     timeWindow: '1 minute',
+    // Behind the web proxy every call comes from one address; the proxy names
+    // the signed-in user (it overwrites any client-sent value), so budgets are
+    // per person, and scraping has its own bucket.
+    keyGenerator: (req) => `${isScrape(req.url) ? 'scrape:' : ''}${req.headers['x-pricelens-user'] || req.ip}`,
     // A progress bar polls once a second for hours; that is normal use of this
     // API, not abuse, and must not exhaust the shared budget.
     allowList: (req) => req.url.startsWith('/api/import/'),
@@ -60,6 +77,7 @@ async function build() {
 }
 
 async function main() {
+  assertSecureConfig(config.env);
   await store.load();
   // Warm Myntra's Akamai cookies now and keep them fresh, so the first click
   // after boot (or after idle) never pays the storefront round-trip.
