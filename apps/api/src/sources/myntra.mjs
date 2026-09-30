@@ -183,15 +183,26 @@ async function gatewayPage(query, offset, rows, attempt = 1) {
  * candidates. Smaller than the gateway's 200–400, but measured at 11/12
  * matches on a live sample.
  */
-async function htmlFallback(query, limit) {
+// &p= is ignored, but each SORT order embeds a different top slice: measured on
+// a 97-hit query, default + new + discount + popularity covered all 97, and a
+// ditto absent from the default 38 sat at #6 under sort=new. `pages` therefore
+// buys depth here the way it does on the gateway.
+const HTML_SORTS = ['', 'new', 'discount'];
+async function htmlFallback(query, limit, pages = 1) {
   const slug = encodeURIComponent(query.trim()).replace(/%20/g, '-');
-  const res = await fetchWithTimeout(`https://www.myntra.com/${slug}?rawQuery=${encodeURIComponent(query.trim())}`, {
-    headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.myntra.com/' },
-  });
-  const html = await res.text();
-  const data = extractJsonAfter(html, 'window.__myx =') || extractJsonAfter(html, 'window.__myx=');
-  const products = data?.searchData?.results?.products || [];
-  return { total: data?.searchData?.results?.totalCount ?? products.length, candidates: products.slice(0, limit).map(mapProduct) };
+  const byId = new Map();
+  let total = 0;
+  for (const sort of HTML_SORTS.slice(0, Math.max(1, pages))) {
+    const res = await fetchWithTimeout(`https://www.myntra.com/${slug}?rawQuery=${encodeURIComponent(query.trim())}${sort ? `&sort=${sort}` : ''}`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.myntra.com/' },
+    });
+    const html = await res.text();
+    const data = extractJsonAfter(html, 'window.__myx =') || extractJsonAfter(html, 'window.__myx=');
+    total = data?.searchData?.results?.totalCount ?? total;
+    for (const p of data?.searchData?.results?.products || []) if (p.productId && !byId.has(String(p.productId))) byId.set(String(p.productId), mapProduct(p));
+    if (byId.size >= total) break; // already have the whole result set
+  }
+  return { total: total || byId.size, candidates: [...byId.values()].slice(0, limit) };
 }
 
 // ── Detail (PDP) tier ─────────────────────────────────────────
@@ -403,7 +414,7 @@ export async function searchMyntra(query, opts = {}) {
 async function searchMyntraLive(query, { limit = 100, pages = 1 } = {}) {
   // Breaker armed → don't even try the gateway; the HTML fallback answers in
   // ~1s while the gateway would hang to its timeout.
-  if (gatewayTarpitted()) return htmlFallback(query, limit).catch(() => ({ total: 0, candidates: [] }));
+  if (gatewayTarpitted()) return htmlFallback(query, limit, pages).catch(() => ({ total: 0, candidates: [] }));
   try {
     const byId = new Map();
     let total = 0;
@@ -414,9 +425,9 @@ async function searchMyntraLive(query, { limit = 100, pages = 1 } = {}) {
       for (const p of prods) if (p.productId && !byId.has(String(p.productId))) byId.set(String(p.productId), mapProduct(p));
       if (!data.hasNextPage || prods.length === 0 || byId.size >= limit) break;
     }
-    if (byId.size === 0) return htmlFallback(query, limit);
+    if (byId.size === 0) return htmlFallback(query, limit, pages);
     return { total, candidates: [...byId.values()].slice(0, limit) };
   } catch {
-    return htmlFallback(query, limit).catch(() => ({ total: 0, candidates: [] }));
+    return htmlFallback(query, limit, pages).catch(() => ({ total: 0, candidates: [] }));
   }
 }

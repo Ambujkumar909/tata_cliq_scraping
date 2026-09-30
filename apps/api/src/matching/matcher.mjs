@@ -87,6 +87,12 @@ const GATE_RESCUE_N = Number(process.env.GATE_RESCUE_N || 6);
 // photo-alike then get the full check. Same-brand line-ups of 100+ black
 // sweatshirts or navy Nehru jackets put true dittos at text rank 19–26.
 const PHOTO_SWEEP_N = Number(process.env.PHOTO_SWEEP_N || 40);
+// Deep search: when nothing is proven after the normal rounds, re-ask the
+// shared queries twice as deep (Myntra 200 / 3 HTML sorts, Ajio 100). Traced
+// on 160 products: 7 of the missed dittos were never in any result, at ranks
+// 38–82 of the full list. Only unproven products pay for it.
+const DEEP_SEARCH = process.env.DEEP_SEARCH !== 'false';
+const DEEP_OPTS = { myntra: { limit: 200, pages: 2 }, ajio: { limit: 100 } };
 const PHOTO_SWEEP_TOP = Number(process.env.PHOTO_SWEEP_TOP || 5);
 // Overruling the text needs near-certain pixels. Every true rescue measured
 // sat at 0.943–0.98; the one wrong one (slim vs relaxed plain chinos) at 0.907.
@@ -327,10 +333,10 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
   // Run shared first and only pay for specific when shared yields no candidate
   // that clears the gates — recall unchanged, request volume roughly halved on
   // the common path.
-  const runQueries = async (qs) =>
+  const runQueries = async (qs, opts) =>
     Promise.all(
       qs.map((q) =>
-        search(q).then((r) => ({ q, ...r })).catch((err) => ({ q, error: err.message, candidates: [] })),
+        search(q, opts).then((r) => ({ q, ...r })).catch((err) => ({ q, error: err.message, candidates: [] })),
       ),
     );
 
@@ -515,6 +521,14 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
         result = { ...second, viable: [...second.viable, ...(result?.viable || [])] };
       }
     }
+  }
+  if (DEEP_SEARCH && !proven(result?.verification) && DEEP_OPTS[sourceName]) {
+    const before = byId.size;
+    const deep = await runQueries(sharedQs, DEEP_OPTS[sourceName]);
+    pages = pages.concat(deep);
+    collect(deep);
+    timing.deepAdded = byId.size - before;
+    tracePool('deep');
   }
   // ── Photo sweep ─────────────────────────────────────────────
   // Text ranking cannot separate 100+ same-brand look-alikes, and only the top
