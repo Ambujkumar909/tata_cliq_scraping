@@ -51,7 +51,9 @@ const SEG_SIZE = Number(process.env.GARMENT_SEG_SIZE || 512);
 // GARMENT_PROCS > 1 runs that many worker PROCESSES in parallel, each with its
 // share of the cores. (Not threads: onnxruntime-node crashes when loaded in two
 // threads of one process.) GARMENT_PROCS=1 is the single worker thread.
-const PROCS = Math.max(1, Number(process.env.GARMENT_PROCS || 1));
+// Unset = 2 on 8+ cores (the measured config: -19% throughput, -28% p50 on 160
+// products, accuracy identical), else 1.
+const PROCS = Math.max(1, Number(process.env.GARMENT_PROCS || (availableParallelism() >= 8 ? 2 : 1)));
 const WORKER_URL = new URL('./garment-worker.mjs', import.meta.url);
 const pool = [];
 let warned = false;
