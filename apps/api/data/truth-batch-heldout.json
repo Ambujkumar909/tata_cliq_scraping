@@ -568,6 +568,22 @@
    "url": "https://www.myntra.com/jeans/united+colors+of+benetton/united-colors-of-benetton-men-regular-fit-mid-rise-light-fade-stretchable-jeans/40199808/buy",
    "image": "http://assets.myntassets.com/assets/images/2026/FEBRUARY/20/pJnFVJkm_1e2cc8ce4a0d43c1b8ca4a5284742542.jpg",
    "note": "eye-check 2026-09-30 (deep-search replay): same shoot"
+  },
+  {
+   "id": "MP000000030309065",
+   "k": "ajio",
+   "brand": "Flying Machine",
+   "url": "https://www.ajio.com/flying-machine-men-cobain-90-s-loose-fit-bleached-jeans/p/702842595_blue",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260202/Bb9B/698005f57ef0c7385ca7bb37/flying_machine_blue_men_cobain_90%27s_loose_fit_bleached_jeans.jpg",
+   "note": "eye-check 2026-09-30 (brand sweep): same shoot"
+  },
+  {
+   "id": "MP000000011687769",
+   "k": "ajio",
+   "brand": "Manyavar",
+   "url": "https://www.ajio.com/manyavar-nehru-jacket-with-woven-pattern/p/462839383_blue",
+   "image": "https://assets.ajio.com/medias/sys_master/root/20230427/hklg/644a40a442f9e729d75266c9/manyavar_blue_nehru_jacket_with_woven_pattern.jpg",
+   "note": "eye-check 2026-09-30 (brand sweep): same shoot"
   }
  ],
  "unsure": [
@@ -847,6 +863,22 @@
    "url": "https://www.ajio.com/united-colors-of-benetton-men-mid-rise-regular-fit-jeans/p/443554175_blue",
    "image": "https://assets.ajio.com/medias/sys_master/root1/20260428/HzvL/69f0807b14d0c21719a3bd94/united_colors_of_benetton_blue_men_mid-rise_regular_fit_jeans.jpg",
    "note": "eye-check 2026-09-30 (deep-search replay): look-alike"
+  },
+  {
+   "id": "MP000000031006627",
+   "k": "myntra",
+   "brand": "Hancock",
+   "url": "https://www.myntra.com/trousers/hancock/hancock-women-solid-ciggarete-fit-mid-rise-cotton-stretch-formal-trousers/39579343/buy",
+   "image": "http://assets.myntassets.com/assets/images/2026/JANUARY/23/u1jOzmH0_1254bb01080c42cb9d895bc925033eba.jpg",
+   "note": "eye-check 2026-09-30 (brand sweep): look-alike"
+  },
+  {
+   "id": "MP000000030749782",
+   "k": "ajio",
+   "brand": "United Colors of Benetton",
+   "url": "https://www.ajio.com/united-colors-of-benetton-men-lightly-washed-bootcut-jeans/p/442898238_blue",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20251229/2ZK4/695270d7cbfa0d560835633f/united_colors_of_benetton_blue_men_lightly_washed_bootcut_jeans.jpg",
+   "note": "eye-check 2026-09-30 (brand sweep): look-alike"
   }
  ],
  "products": [
