@@ -117,6 +117,8 @@ function mapProduct(p) {
     rating: p.rating ? Number(Number(p.rating).toFixed(2)) : null,
     ratingCount: p.ratingCount ?? null,
     image: p.searchImage || (Array.isArray(p.images) && p.images[0]?.src) || null,
+    // The listing already carries the whole photoshoot — no PDP needed to see it.
+    images: Array.isArray(p.images) ? [...new Set(p.images.map((i) => i?.src).filter(Boolean))] : [],
     url: p.landingPageUrl ? `https://www.myntra.com/${p.landingPageUrl}` : null,
     sizes,
     inventory,

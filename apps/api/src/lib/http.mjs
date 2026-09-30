@@ -88,7 +88,11 @@ export async function fetchText(url, { headers = {}, retries = 3, timeoutMs } = 
       lastErr = err;
       // 403/blocked won't recover on retry from same IP — fail fast.
       if (err.status === 403) break;
-      if (attempt < retries) await sleep(300 * attempt);
+      // Rate limits and 5xx are brief: back off exponentially with jitter, or
+      // a two-attempt budget burns out inside half a second. Measured: 3 of
+      // 160 CLIQ products were dropped whole that way.
+      const transient = err.status === 429 || err.status >= 500 || !err.status;
+      if (attempt < retries) await sleep(transient ? 400 * 2 ** (attempt - 1) + Math.random() * 250 : 300 * attempt);
     }
   }
   throw lastErr;

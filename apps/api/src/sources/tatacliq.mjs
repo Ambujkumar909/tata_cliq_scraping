@@ -112,7 +112,9 @@ export function parseCliqProductId(input) {
 
 /** Raw PDP fetch, shared by the detail and anchor builders. */
 async function fetchPdp(productId) {
-  return fetchJson(`${DETAIL}/${productId}?isPwa=true&isMDE=true`, { headers: HEADERS, retries: 2 });
+  // Every product starts here: a failure drops the whole comparison, so it gets
+  // the most patient retry budget in the stack (~3 s worst case).
+  return fetchJson(`${DETAIL}/${productId}?isPwa=true&isMDE=true`, { headers: HEADERS, retries: 4 });
 }
 
 /** First usable product image out of the gallery albums. */

@@ -191,3 +191,19 @@ export async function garmentScore(gallery, candUrl, enough = 1) {
   }
   return best && { score: Number(best.score.toFixed(4)), dE: best.dE == null ? null : Number(best.dE.toFixed(1)) };
 }
+
+/**
+ * garmentScore with the candidate side a gallery too: the best of the
+ * candidate's frames against CLIQ's gallery. A true ditto comes from the same
+ * photoshoot, so some frame pair is the same pose of the same garment; the
+ * hero alone often is not. Stops as soon as a frame reaches `enough`.
+ */
+export async function garmentScoreFrames(gallery, candUrls, enough = 1) {
+  let best = null;
+  for (const u of candUrls) {
+    const s = await garmentScore(gallery, u, enough);
+    if (s && (!best || s.score > best.score)) best = { ...s, frame: u };
+    if (best?.score >= enough) break;
+  }
+  return best;
+}

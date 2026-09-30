@@ -77,6 +77,9 @@ function mapProduct(p) {
     rating: p.averageRating ? Number(Number(p.averageRating).toFixed(2)) : null,
     ratingCount: p.totalRatingsCount ?? null,
     image: p.imageUrl || (Array.isArray(p.images) && p.images[0]?.url) || null,
+    // The search listing carries the whole photoshoot (model1..7) — the only
+    // gallery we can see here, since Ajio's PDP refuses us.
+    images: (p.extraImages || []).map((m) => m?.images?.find((i) => i.format === 'product')?.url).filter(Boolean),
     url: p.url ? `https://www.ajio.com${p.url}` : null,
     sizes: Array.isArray(p.sizeOptions)
       ? p.sizeOptions.map((s) => s.sizeValue || s.value).filter(Boolean)

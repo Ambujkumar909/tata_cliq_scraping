@@ -49,7 +49,9 @@ async function run([BASE, LABEL, OUT, ...TRUTHS]) {
     while (i < ids.length) {
       const p = ids[i++]; const t = Date.now(); const row = { id: p.id, brand: p.brand };
       try {
-        await fetch(`${BASE}/resolve?url=${encodeURIComponent(p.url)}`, { signal: AbortSignal.timeout(60000) });
+        const rs = await fetch(`${BASE}/resolve?url=${encodeURIComponent(p.url)}`, { signal: AbortSignal.timeout(60000) });
+        // A product CLIQ would not serve is an infrastructure error, not a miss.
+        if (!rs.ok) throw new Error(`resolve ${rs.status}`);
         await fetch(`${BASE}/products/${p.id}/report?refresh=true`, { signal: AbortSignal.timeout(300000) });
         const b = await (await fetch(`${BASE}/products/${p.id}`)).json();
         row.image = b.anchor?.image;
@@ -71,6 +73,7 @@ async function run([BASE, LABEL, OUT, ...TRUTHS]) {
     const b = t0tel.network?.[k] || { requests: 0, failed: 0, avgMs: 0 };
     const reqs = v.requests - b.requests;
     net[k] = { requests: reqs, perProduct: +(reqs / ids.length).toFixed(1), failed: v.failed - b.failed,
+      mbPerProduct: v.mb != null ? +(((v.mb - (b.mb || 0)) / ids.length).toFixed(3)) : null, unsized: (v.unsized ?? 0) - (b.unsized ?? 0),
       avgMs: reqs ? Math.round((v.avgMs * v.requests - b.avgMs * b.requests) / reqs) : 0 };
   }
   const parses = (t1tel.garment?.parsed ?? 0) - (t0tel.garment?.parsed ?? 0);

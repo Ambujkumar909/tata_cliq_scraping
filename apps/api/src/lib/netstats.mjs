@@ -22,12 +22,16 @@ const bucketOf = (url) => {
 if (!globalThis.fetch.__netstats) {
   const inner = globalThis.fetch;
   const counted = async (input, init) => {
-    const b = (buckets[bucketOf(typeof input === 'string' ? input : input?.url ?? String(input))] ??= { requests: 0, failed: 0, ms: 0 });
+    const b = (buckets[bucketOf(typeof input === 'string' ? input : input?.url ?? String(input))] ??= { requests: 0, failed: 0, ms: 0, bytes: 0, unsized: 0 });
     const t = performance.now();
     b.requests++;
     try {
       const res = await inner(input, init);
       if (!res.ok) b.failed++;
+      // Wire (compressed) size, which is what a metered proxy bills. Streamed
+      // responses without a length are counted separately, not guessed.
+      const len = Number(res.headers.get('content-length'));
+      if (len > 0) b.bytes += len; else b.unsized++;
       return res;
     } catch (err) {
       b.failed++;
@@ -42,11 +46,11 @@ if (!globalThis.fetch.__netstats) {
 
 /** Per-destination { requests, failed, avgMs } plus a total. */
 export function netStats() {
-  const out = {}; let requests = 0, failed = 0, ms = 0;
+  const out = {}; let requests = 0, failed = 0, ms = 0, bytes = 0, unsized = 0;
   for (const [k, b] of Object.entries(buckets)) {
-    out[k] = { requests: b.requests, failed: b.failed, avgMs: b.requests ? Math.round(b.ms / b.requests) : 0 };
-    requests += b.requests; failed += b.failed; ms += b.ms;
+    out[k] = { requests: b.requests, failed: b.failed, avgMs: b.requests ? Math.round(b.ms / b.requests) : 0, mb: Number((b.bytes / 1048576).toFixed(2)), unsized: b.unsized };
+    requests += b.requests; failed += b.failed; ms += b.ms; bytes += b.bytes; unsized += b.unsized;
   }
-  out.total = { requests, failed, avgMs: requests ? Math.round(ms / requests) : 0 };
+  out.total = { requests, failed, avgMs: requests ? Math.round(ms / requests) : 0, mb: Number((bytes / 1048576).toFixed(2)), unsized };
   return out;
 }

@@ -32,7 +32,7 @@ import {
 import { hardGates, cheapEvidence, fullEvidence, classify, explain } from './evidence.mjs';
 import { fetchImageSignature, regionForGarment, hamming, imageSimilarity } from '../lib/imagesim.mjs';
 import { canonicalAttributes, contentQuality } from '../lib/attributes.mjs';
-import { anchorGallery, garmentScore, garmentVector } from '../lib/garmentsim.mjs';
+import { anchorGallery, garmentScore, garmentScoreFrames, garmentVector } from '../lib/garmentsim.mjs';
 import { getVerdict, learnedThresholds } from './verdicts.mjs';
 
 const SOURCES = {
@@ -71,6 +71,14 @@ const IMAGE_DOMINANCE = 0.12;
 // parse (~0.8s CPU) unless the image is already cached.
 // ponytail: fixed cap; raise it (or pre-warm galleries on import) if audits show dittos ranked lower.
 const GARMENT_TOP = 4;
+// A candidate whose hero lands in the doubtful band gets its other listing
+// frames checked too (same thresholds): up to this many. 0 disables.
+const CAND_FRAMES = Number(process.env.CAND_FRAMES ?? 4);
+// MATCH_TRACE=1: one JSON line per funnel stage on stderr (pool, gates, what was
+// garment-checked, photo-sweep ranks), for diagnosing why a known ditto was
+// missed. Off by default.
+const trace = process.env.MATCH_TRACE ? (o) => console.error(`TRACE ${JSON.stringify(o)}`) : null;
+const failedGates = (g) => Object.entries(g.reasons || {}).filter(([, r]) => r?.ok === false).map(([k]) => k);
 // Text-gate rescue: how many garment/fit-gate rejects get a pixel check when
 // nothing else proved a ditto.
 const GATE_RESCUE_N = Number(process.env.GATE_RESCUE_N || 6);
@@ -172,7 +180,13 @@ async function pickDitto(anchorCtx, sourceName, viable) {
   for (const v of shortlist) {
     const labelConflict = Boolean(v.g.colorConflict);
     const threshold = labelConflict ? th.conflict : th.agree;
-    const g = await garmentScore(gallery, v.c.image, threshold);
+    let g = await garmentScore(gallery, v.c.image, threshold);
+    if (CAND_FRAMES && g && g.score >= AUDIT_MIN_FOOTWEAR && g.score < threshold) {
+      const hero = String(v.c.image).replace(/^https?:/, '');
+      const others = (v.c.images || []).filter((u) => String(u).replace(/^https?:/, '') !== hero).slice(0, CAND_FRAMES);
+      const more = others.length ? await garmentScoreFrames(gallery, others, threshold) : null;
+      if (more && more.score > g.score) g = { score: more.score, dE: more.dE, frame: more.frame };
+    }
     const score = g?.score ?? null, dE = g?.dE ?? null;
     v.garment = { score, dE, labelConflict, threshold };
     // Same shape in a different colour is a colourway sibling: keep looking —
@@ -332,6 +346,8 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
 
   let gated = [...byId.values()].map((c) => ({ c, g: hardGates(anchor, c) }));
   let survivors = gated.filter((x) => x.g.pass);
+  const tracePool = (stage) => trace?.({ a: anchor.id, src: sourceName, stage, pool: [...byId.values()].map((c) => { const g = hardGates(anchor, c); return [c.id, c.url, g.pass ? 1 : failedGates(g)]; }) });
+  tracePool('shared');
 
   // Escalate only when the cheap pass found nothing usable.
   let ranSpecific = false;
@@ -468,6 +484,8 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
     const t1 = Date.now();
     const pick = await pickDitto(anchorCtx, sourceName, viable);
     timing.garmentMs += Date.now() - t1;
+    trace?.({ a: anchor.id, src: sourceName, stage: 'decide', ranked: pool.map((x) => x.c.id), enriched: out.map((x) => x.c.id),
+      checked: viable.filter((v) => v.garment).map((v) => [v.c.id, v.garment.score, v.garment.dE]), level: pick.verification.level });
     return { ...pick, viable };
   };
 
@@ -485,6 +503,7 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
     const more = await runQueries(specificQs);
     pages = pages.concat(more);
     collect(more);
+    tracePool('specific');
     const fresh = [...byId.values()].filter((c) => !seen.has(c.id))
       .map((c) => ({ c, g: hardGates(anchor, c) })).filter((x) => x.g.pass);
     timing.escalated = fresh.length;
@@ -514,6 +533,7 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
       const top = pre.map((x, i) => ({ x, s: imageSimilarity(anchorCtx.imageSig, sigs[i]).score ?? 0 }))
         .sort((a, b) => b.s - a.s).slice(0, PHOTO_SWEEP_TOP).map((y) => y.x);
       timing.photoSwept = pre.length; timing.photoSweepMs = Date.now() - t0;
+      trace?.({ a: anchor.id, src: sourceName, stage: 'sweep', rest: rest.length, photo: pre.map((x, i) => [x.c.id, Number((imageSimilarity(anchorCtx.imageSig, sigs[i]).score ?? 0).toFixed(3))]), top: top.map((x) => x.c.id) });
       const third = await decide(top);
       if (third && (!result || RANK[third.verification.level] > RANK[result.verification.level]
         || (RANK[third.verification.level] === RANK[result.verification.level]
@@ -556,6 +576,7 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
       }
       timing.garmentMs += Date.now() - t0;
       timing.rescued = soft.length;
+      trace?.({ a: anchor.id, src: sourceName, stage: 'rescue', soft: soft.length, shortlist: shortlist.map((x) => x.c.id), win: win?.x.c.id ?? null });
       if (win) {
         const full = await evaluateOne(win.x); // PDP + attributes for the report; its old colour veto is superseded by pixels
         const verification = { level: 'verified', via: win.via || 'gate_rescue', score: win.g.score, dE: win.g.dE,
