@@ -12,7 +12,7 @@ const PLATFORM_ORDER: Platform[] = ['tatacliq', 'myntra', 'ajio'];
 function statusLabel(m: CompetitorMatch) {
   switch (m.status) {
     case 'no_match':
-      return { icon: <SearchX size={14} />, text: 'No ditto match found', hint: m.nearest?.brand ? `nearest: ${m.nearest.brand}` : undefined };
+      return { icon: <SearchX size={14} />, text: 'No ditto match found', hint: m.checkedAt ? `last checked ${new Date(m.checkedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : m.nearest?.brand ? `nearest: ${m.nearest.brand}` : undefined };
     case 'color_mismatch':
       return { icon: <Palette size={14} />, text: 'Same style, colour unverified', hint: undefined };
     case 'no_results':

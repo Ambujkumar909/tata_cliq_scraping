@@ -74,6 +74,7 @@ export async function rememberDitto(cliqId, platform, c, verification, { human =
     firstSeen: prev?.id === String(c.id) ? prev.firstSeen : now, lastVerified: now,
   };
   entries.set(key, e);
+  negatives.delete(key); // a ditto now exists here
   await flush();
   return e;
 }
@@ -87,3 +88,44 @@ export const registryStats = () => ({
   human: [...entries.values()].filter((e) => e.state === 'human').length,
   enabled: REGISTRY_ENABLED,
 });
+
+// ── No-ditto memory ───────────────────────────────────────────
+// A clean, complete search that found no ditto for a product on a platform is
+// remembered for NO_DITTO_DAYS, so a daily re-match does not re-run every
+// discovery round on pairs that measured as the most expensive and the least
+// likely to change. Expiry is the re-check: a newly listed ditto is found at
+// most NO_DITTO_DAYS later. 0 disables.
+const NO_DITTO_DAYS = Number(process.env.NO_DITTO_DAYS ?? 7);
+const NEG_FILE = resolve(DIR, 'no-ditto.json');
+const negatives = new Map();
+try {
+  if (existsSync(NEG_FILE)) for (const e of JSON.parse(readFileSync(NEG_FILE, 'utf8'))) negatives.set(`${e.cliqId}|${e.platform}`, e);
+} catch (err) {
+  console.warn('[registry] could not read', NEG_FILE, err.message);
+}
+let negWriting = Promise.resolve();
+function flushNeg() {
+  negWriting = negWriting.then(async () => {
+    mkdirSync(DIR, { recursive: true });
+    await writeFile(`${NEG_FILE}.tmp`, JSON.stringify([...negatives.values()], null, 1), 'utf8');
+    await rename(`${NEG_FILE}.tmp`, NEG_FILE);
+  }).catch((err) => console.warn('[registry] no-ditto write failed:', err.message));
+  return negWriting;
+}
+
+export function recentNoDitto(cliqId, platform, now = Date.now()) {
+  if (!REGISTRY_ENABLED || !NO_DITTO_DAYS) return null;
+  const e = negatives.get(`${cliqId}|${platform}`);
+  return e && now - Date.parse(e.checkedAt) <= NO_DITTO_DAYS * 86_400_000 ? e : null;
+}
+
+export async function rememberNoDitto(cliqId, platform, outcome) {
+  if (!REGISTRY_ENABLED || !NO_DITTO_DAYS || !cliqId) return;
+  const { status, rejectedBy = null, nearest = null, query = null } = outcome || {};
+  negatives.set(`${cliqId}|${platform}`, { cliqId, platform, checkedAt: new Date().toISOString(), outcome: { status, rejectedBy, nearest, query } });
+  await flushNeg();
+}
+
+export async function forgetNoDitto(cliqId, platform) {
+  if (negatives.delete(`${cliqId}|${platform}`)) await flushNeg();
+}

@@ -36,3 +36,13 @@ test('a reviewer SAME is remembered as human and stays human on re-verification'
   await rememberDitto('MP3', 'myntra', c, { level: 'verified', score: 0.96, dE: 1 });
   assert.equal(getRegistry('MP3', 'myntra').state, 'human');
 });
+
+test('no-ditto memory: remembered, expires after NO_DITTO_DAYS, cleared by a ditto', async () => {
+  const { rememberNoDitto, recentNoDitto } = await import('../src/matching/registry.mjs');
+  await rememberNoDitto('MP9', 'ajio', { status: 'no_match', rejectedBy: 'not_ditto', nearest: { brand: 'X' } });
+  const e = recentNoDitto('MP9', 'ajio');
+  assert.equal(e.outcome.rejectedBy, 'not_ditto');
+  assert.equal(recentNoDitto('MP9', 'ajio', Date.parse(e.checkedAt) + 8 * 86_400_000), null, 'expires after 7 days');
+  await rememberDitto('MP9', 'ajio', c, { level: 'verified', score: 0.97, dE: 1 });
+  assert.equal(recentNoDitto('MP9', 'ajio'), null, 'a remembered ditto clears the negative');
+});

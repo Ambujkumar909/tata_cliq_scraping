@@ -62,6 +62,8 @@ export interface CompetitorMatch {
   /** Populated when status is 'ambiguous': near-tied candidates with differing prices. */
   candidates?: AmbiguousCandidate[];
   rejectedBy?: string;
+  /** Set when this 'no ditto' is a recent check being reused, not a fresh search. */
+  checkedAt?: string;
   query?: string;
   score?: number;
   colorDiffers?: boolean;

@@ -24,7 +24,7 @@
  */
 import { searchMyntra, fetchMyntraDetail, probeMyntraListing } from '../sources/myntra.mjs';
 import { searchAjio, fetchAjioDetail, probeAjioListing } from '../sources/ajio.mjs';
-import { getRegistry, rememberDitto } from './registry.mjs';
+import { getRegistry, rememberDitto, recentNoDitto, rememberNoDitto, forgetNoDitto } from './registry.mjs';
 import { fetchCliqDetail } from '../sources/tatacliq.mjs';
 import { compareSizeCharts } from './sizechart.mjs';
 import {
@@ -356,8 +356,26 @@ function enrichAnchor(anchor) {
   };
 }
 
-async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
+// A platform where a clean, complete search found no ditto is not searched
+// again for NO_DITTO_DAYS: on a daily re-match those pairs cost the most
+// (every round runs) and change the least. Outcomes from a search that
+// errored or was blocked are never remembered.
+const NO_DITTO_OUTCOMES = new Set(['no_match', 'no_results', 'color_mismatch']);
+async function matchOne(anchorCtx, sourceName, opts) {
+  const id = anchorCtx.product.id;
+  if (!getRegistry(id, sourceName)) {
+    const neg = recentNoDitto(id, sourceName);
+    if (neg) return { ...neg.outcome, fromMemory: true, checkedAt: neg.checkedAt };
+  }
+  const { searchOk, ...out } = await matchOnePlatform(anchorCtx, sourceName, opts);
+  if (NO_DITTO_OUTCOMES.has(out.status) && searchOk) rememberNoDitto(id, sourceName, out).catch(() => {});
+  else if (out.status === 'matched') forgetNoDitto(id, sourceName).catch(() => {});
+  return out;
+}
+
+async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku }) {
   const anchor = anchorCtx.product;
+  const searchOk = () => pages.length > 0 && pages.every((p) => !p.error && !p.blocked && Array.isArray(p.candidates));
   const { search, detail: fetchDetail } = SOURCES[sourceName];
   const queries = buildQueries(anchor);
   const tSearch = Date.now();
@@ -421,12 +439,13 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
 
   const candidates = [...byId.values()];
   const earlyQuery = pages.map((p) => p.q).join(' | ');
-  if (!candidates.length) return { status: 'no_results', query: earlyQuery, total: 0 };
+  if (!candidates.length) return { status: 'no_results', query: earlyQuery, total: 0, searchOk: searchOk() };
 
   if (!survivors.length) {
     const near = gated[0];
     return {
       status: 'no_match',
+      searchOk: searchOk(),
       query: earlyQuery,
       scanned: candidates.length,
       rejectedBy: 'hard_gate',
@@ -697,6 +716,7 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
     const c = scored[0];
     return {
       status: 'color_mismatch',
+      searchOk: searchOk(),
       query,
       scanned: byId.size,
       nearest: { brand: c.c.brand, title: c.c.title, deltaE: c.ev.detail?.image?.deltaE ?? null },
@@ -722,6 +742,7 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
   if (verification.level === 'none') {
     return {
       status: 'no_match',
+      searchOk: searchOk(),
       query,
       scanned: byId.size,
       rejectedBy: 'not_ditto',
@@ -809,6 +830,7 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
   if (rejectedBy) {
     return {
       status: 'no_match',
+      searchOk: searchOk(),
       query,
       scanned: byId.size,
       rejectedBy,
