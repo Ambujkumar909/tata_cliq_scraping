@@ -69,18 +69,23 @@ function smallVariant(u) {
   return s;
 }
 
+// Transient failures (429, 5xx, network) get two more tries with backoff; a
+// missing photo drops the candidate out of the photo ranking entirely. A 404
+// is final — the small-rendition fallback below handles that case.
 async function fetchBuffer(u, timeoutMs) {
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    const res = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: ctrl.signal });
-    if (!res.ok) return null;
-    return Buffer.from(await res.arrayBuffer());
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(t);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: ctrl.signal });
+      if (res.ok) return Buffer.from(await res.arrayBuffer());
+      if (res.status !== 429 && res.status < 500) return null;
+    } catch { /* network: transient */ } finally {
+      clearTimeout(t);
+    }
+    await new Promise((r) => setTimeout(r, 300 * 2 ** attempt + Math.random() * 200));
   }
+  return null;
 }
 
 /**

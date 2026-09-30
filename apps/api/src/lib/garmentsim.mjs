@@ -95,13 +95,18 @@ const MEMO_MAX = 4000;
 
 const norm = (u) => (u.startsWith('//') ? `https:${u}` : u).replace(/^http:/, 'https:');
 
+// A failed download leaves the pair 'unchecked' and can cost a true ditto
+// (measured: Louis Philippe/ajio unchecked cold, verified 0.989 on a retry).
+// Rate limits (429), 5xx and network errors are transient: back off and retry.
+// Anything else (404, 403) is a real answer.
 async function fetchImage(u) {
-  for (let t = 0; t < 3; t++) {
+  for (let t = 0; t < 4; t++) {
     try {
       const res = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(15000) });
       if (res.ok) return Buffer.from(await res.arrayBuffer());
-      if (res.status < 500) return null;
-    } catch { /* retry */ }
+      if (res.status !== 429 && res.status < 500) return null;
+    } catch { /* network: transient */ }
+    await new Promise((r) => setTimeout(r, 400 * 2 ** t + Math.random() * 250));
   }
   return null;
 }
