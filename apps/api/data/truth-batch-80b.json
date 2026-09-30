@@ -454,6 +454,38 @@
    "brand": "U.S. Polo Assn.",
    "url": "https://www.myntra.com/Shirts/U.S.+Polo+Assn.+Denim+Co./US-Polo-Assn-Denim-Co-Corduroy-Regular-Fit-Shacket/38243462/buy",
    "note": "eye-check 2026-09-30: same shoot, found only by attribution re-run"
+  },
+  {
+   "id": "MP000000027708428",
+   "k": "myntra",
+   "brand": "CALVIN KLEIN JEANS",
+   "url": "https://www.myntra.com/shirts/calvin+klein+jeans/calvin-klein-jeans-men-solid-slim-fit-stretch-knit-shirt/33445351/buy",
+   "image": "http://assets.myntassets.com/assets/images/2025/APRIL/2/NVavacVa_b78fc0780fab49eeaff209316ae720db.jpg",
+   "note": "eye-check 2026-09-30: found by independent brand sweep; engine and truth had missed it"
+  },
+  {
+   "id": "MP000000023043772",
+   "k": "ajio",
+   "brand": "Rare",
+   "url": "https://www.ajio.com/rare-ruched-a-line-skirt/p/466349753_green",
+   "image": "https://assets.ajio.com/medias/sys_master/root/20230711/ADau/64ad44a6a9b42d15c94c329e/rare_green_ruched_a-line_skirt.jpg",
+   "note": "eye-check 2026-09-30: found by independent brand sweep; engine and truth had missed it"
+  },
+  {
+   "id": "MP000000031829750",
+   "k": "ajio",
+   "brand": "Marigold Lane",
+   "url": "https://www.ajio.com/marigold-lane-women-floral-print-a-line-kurta-with-pants/p/703763475_rust",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260727/rUgJ/6a676826a0359b385ab137c1/marigold_lane_rust_women_floral_print_a-line_kurta_with_pants.jpg",
+   "note": "eye-check 2026-09-30 (deep-search replay): same shoot"
+  },
+  {
+   "id": "MP000000031115246",
+   "k": "ajio",
+   "brand": "FABLE STREET",
+   "url": "https://www.ajio.com/fable-street-women-high-rise-denim-jeans/p/703387440_blue",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260427/PKHh/69ef9865fcb5bb61d2891e9e/fable_street_blue_women_high_rise_denim_jeans.jpg",
+   "note": "eye-check 2026-09-30 (deep-search replay): same shoot"
   }
  ],
  "unsure": [
@@ -756,6 +788,22 @@
    "url": "https://www.ajio.com/van-heusen-women-single-breasted-blazer/p/703443450_blue",
    "image": "https://assets.ajio.com/medias/sys_master/root1/20260513/br1L/6a04b15414d0c21719da712f/van_heusen_blue_women_single_breasted_blazer.jpg",
    "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000031936182",
+   "k": "ajio",
+   "brand": "AD by Arvind",
+   "url": "https://www.ajio.com/ad-by-arvind-men-slim-fit-trousers/p/703700700_beige",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260715/4bvd/6a57bd70e44a6219ce55350c/ad_by_arvind_beige_men_slim_fit_trousers.jpg",
+   "note": "eye-check 2026-09-30 (cold run): VERIFIED look-alike: greige pinstripe vs plain off-white"
+  },
+  {
+   "id": "MP000000031661505",
+   "k": "ajio",
+   "brand": "Van Heusen",
+   "url": "https://www.ajio.com/van-heusen-women-single-breasted-blazer-with-notched-lapel/p/702817368_blue",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260127/tJXq/69789c607ef0c7385c94d365/van_heusen_blue_women_single-breasted_blazer_with_notched_lapel.jpg",
+   "note": "eye-check 2026-09-30 (cold run): review look-alike"
   }
  ],
  "products": [

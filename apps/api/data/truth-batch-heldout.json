@@ -504,6 +504,70 @@
    "brand": "VASTRAMAY",
    "url": "https://www.myntra.com/kurta-sets/vastramay/vastramay-embellished-regular-sequinned-kurta-with-trousers/25089556/buy",
    "note": "eye-check 2026-09-30: second Myntra listing of the same kurta (same shoot)"
+  },
+  {
+   "id": "MP000000031706140",
+   "k": "ajio",
+   "brand": "UNDER ARMOUR",
+   "url": "https://www.ajio.com/under-armour-men-logo-embroidered-heavyweight-t-shirt/p/469825831_blue",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260710/mYO3/6a5122d04ce68911e3165a6d/under_armour_blue_men_logo_embroidered_heavyweight_t-shirt.jpg",
+   "note": "eye-check 2026-09-30: same shoot, found by fixed-code replay"
+  },
+  {
+   "id": "MP000000031299888",
+   "k": "ajio",
+   "brand": "Allen Solly",
+   "url": "https://www.ajio.com/allen-solly-men-mid-rise-straight-fit-trouser/p/703525851_navy",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260603/R8Ff/6a20640cfcb5bb61d2077f63/allen_solly_navy_men_mid_rise_straight_fit_trouser.jpg",
+   "note": "eye-check 2026-09-30: found by independent brand sweep; engine and truth had missed it"
+  },
+  {
+   "id": "MP000000030570819",
+   "k": "ajio",
+   "brand": "VASTRAMAY",
+   "url": "https://www.ajio.com/vastramay-men-embellished-regular-fit-kurta--pyjamas-set/p/700926515_maroon",
+   "image": "https://assets.ajio.com/medias/sys_master/root/20241215/t1H2/675e9a3b0f47f80c87fc918b/vastramay_maroon_men_embellished_regular_fit_kurta_%26_pyjamas_set.jpg",
+   "note": "eye-check 2026-09-30: found by independent brand sweep; engine and truth had missed it"
+  },
+  {
+   "id": "MP000000028463936",
+   "k": "ajio",
+   "brand": "SHAYE",
+   "url": "https://www.ajio.com/shaye-women-relaxed-fit-spread-collar-shirt/p/702079726_peach",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20250806/4d3P/689337803d468c61ab50234d/shaye_pink_women_relaxed_fit_spread_collar_shirt.jpg",
+   "note": "eye-check 2026-09-30: found by independent brand sweep; engine and truth had missed it"
+  },
+  {
+   "id": "MP000000031299888",
+   "k": "myntra",
+   "brand": "Allen Solly",
+   "url": "https://www.myntra.com/trousers/allen+solly+sport/allen-solly-sport-men-trousers/42293150/buy",
+   "image": "http://assets.myntassets.com/assets/images/2026/MAY/19/wlgjOT5h_4d007296f8d74d989a1d4c36d748a0d8.jpg",
+   "note": "eye-check 2026-09-30 (deep-search replay): same shoot"
+  },
+  {
+   "id": "MP000000027634522",
+   "k": "ajio",
+   "brand": "The Mom Store",
+   "url": "https://www.ajio.com/the-mom-store-women-wide-leg-jeans-with-high-rise-waist/p/701646013_blue",
+   "image": "https://assets.ajio.com/medias/sys_master/root/20250529/3SXu/68387cd37a6cd4182f6a2ef0/the_mom_store_blue_women_wide-leg_jeans_with_high_rise_waist.jpg",
+   "note": "eye-check 2026-09-30 (deep-search replay): same shoot"
+  },
+  {
+   "id": "MP000000029326947",
+   "k": "myntra",
+   "brand": "Rock.it",
+   "url": "https://www.myntra.com/sweatshirts/rock.it/rockit-men-hooded-sweatshirt/37954037/buy",
+   "image": "http://assets.myntassets.com/assets/images/2025/NOVEMBER/14/mtW4WHDY_75b08d3a0dde41439dc924718223bd2b.jpg",
+   "note": "eye-check 2026-09-30 (deep-search replay): same shoot"
+  },
+  {
+   "id": "MP000000030749782",
+   "k": "myntra",
+   "brand": "United Colors of Benetton",
+   "url": "https://www.myntra.com/jeans/united+colors+of+benetton/united-colors-of-benetton-men-regular-fit-mid-rise-light-fade-stretchable-jeans/40199808/buy",
+   "image": "http://assets.myntassets.com/assets/images/2026/FEBRUARY/20/pJnFVJkm_1e2cc8ce4a0d43c1b8ca4a5284742542.jpg",
+   "note": "eye-check 2026-09-30 (deep-search replay): same shoot"
   }
  ],
  "unsure": [
@@ -743,6 +807,46 @@
    "url": "https://www.myntra.com/jeans/united+colors+of+benetton/united-colors-of-benetton-men-baggy-fit-mid-rise-low-distress-light-fade-jeans/33752403/buy",
    "image": "http://assets.myntassets.com/assets/images/2025/APRIL/23/caLHqTUz_90cebeb47bdf48c0944c254856b39d01.jpg",
    "note": "eye-check 2026-09-30: review item, look-alike not ditto"
+  },
+  {
+   "id": "MP000000026439072",
+   "k": "ajio",
+   "brand": "Rare Rabbit",
+   "url": "https://www.ajio.com/rare-rabbit-men-regular-fit-polo-t-shirt/p/703627819_black",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260629/z0OM/6a425918afd8cf5e739f91ae/rare_rabbit_black_men_regular_fit_polo_t-shirt.jpg",
+   "note": "eye-check 2026-09-30 (cold run): review look-alike"
+  },
+  {
+   "id": "MP000000030309065",
+   "k": "ajio",
+   "brand": "Flying Machine",
+   "url": "https://www.ajio.com/flying-machine-men-relaxed-fit-jeans/p/703534094_blue",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260605/wekO/6a23028714d0c217192b9c9f/flying_machine_blue_men_relaxed_fit_jeans.jpg",
+   "note": "eye-check 2026-09-30 (cold run): review look-alike"
+  },
+  {
+   "id": "MP000000024280238",
+   "k": "ajio",
+   "brand": "Perch",
+   "url": "https://www.ajio.com/perch-men-checked-slim-fit-shirt-with-spread-collar/p/701423226_blue",
+   "image": "https://assets.ajio.com/medias/sys_master/root/20250407/RGTf/67f3ac6955340d4b4fb8313c/perch_blue_men_checked_slim_fit_shirt_with_spread_collar.jpg",
+   "note": "eye-check 2026-09-30 (cold run): review look-alike"
+  },
+  {
+   "id": "MP000000029202790",
+   "k": "myntra",
+   "brand": "Arrow Sport",
+   "url": "https://www.myntra.com/trousers/arrow+sport/arrow-sport-men-slim-fit-trousers/37851516/buy",
+   "image": "http://assets.myntassets.com/assets/images/2025/NOVEMBER/8/U5YQFuEm_b515a09f2f0249d0873ae5f303f6f1d3.jpg",
+   "note": "eye-check 2026-09-30 (deep-search replay): look-alike"
+  },
+  {
+   "id": "MP000000030749782",
+   "k": "ajio",
+   "brand": "United Colors of Benetton",
+   "url": "https://www.ajio.com/united-colors-of-benetton-men-mid-rise-regular-fit-jeans/p/443554175_blue",
+   "image": "https://assets.ajio.com/medias/sys_master/root1/20260428/HzvL/69f0807b14d0c21719a3bd94/united_colors_of_benetton_blue_men_mid-rise_regular_fit_jeans.jpg",
+   "note": "eye-check 2026-09-30 (deep-search replay): look-alike"
   }
  ],
  "products": [
