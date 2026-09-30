@@ -7,6 +7,9 @@ import { NextResponse, type NextRequest } from 'next/server';
  */
 const USER = process.env.APP_USER || 'admin';
 const PASS = process.env.APP_PASSWORD || '';
+// Explicit opt-out for a single-user local install (bind it to 127.0.0.1).
+// Anything reachable by others must keep sign-in on.
+const AUTH_OFF = process.env.APP_AUTH === 'off';
 
 // Constant-time over the longer length, so a mismatch leaks nothing via timing.
 function same(a: string, b: string) {
@@ -19,7 +22,9 @@ export function middleware(req: NextRequest) {
   const headers = new Headers(req.headers);
   headers.delete('x-pricelens-user'); // only we set this
   let user = 'local';
-  if (PASS) {
+  if (AUTH_OFF) {
+    // no sign-in: local single-user mode
+  } else if (PASS) {
     const [scheme, enc] = (req.headers.get('authorization') || '').split(' ');
     let u = '', p = '';
     try {
