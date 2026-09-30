@@ -16,7 +16,9 @@ import { toExportRow, compareSizes } from './export/rows.mjs';
 import { config } from './config.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const DATA = resolve(__dirname, '..', 'data');
+// CATALOG_DIR swaps the catalog + shipped comparisons for another folder (a demo
+// set, a test corpus) without touching the real data/.
+const DATA = process.env.CATALOG_DIR || resolve(__dirname, '..', 'data');
 
 class Store {
   constructor() {

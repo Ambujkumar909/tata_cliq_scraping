@@ -110,6 +110,17 @@ async function fetchImage(u) {
  * The garment in `url`: { v: L2-normalised DINOv2 CLS vector, lab: its colour
  * or null when no garment could be parsed }. null on failure. Never throws.
  */
+/**
+ * A cached vector back to floats. Small Buffers are carved out of Node's shared
+ * 8 KB pool, so `.buffer` is the whole pool: copy exactly this Buffer's bytes,
+ * or every cache hit reads 2048 floats of unrelated memory (measured: garment
+ * scores of 5e68 on the replay server).
+ */
+export function decodeVector(base64) {
+  const b = Buffer.from(base64, 'base64');
+  return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+}
+
 export function garmentVector(url, region = 'top') {
   if (!GARMENT_ENABLED || !url) return Promise.resolve(null);
   const u = norm(url);
@@ -128,7 +139,7 @@ async function computeVector(u, region, key) {
   try {
     const hit = await cacheGet(key);
     if (hit?.v) stats.cacheHits++;
-    if (hit?.v) vec = { v: new Float32Array(Buffer.from(hit.v, 'base64').buffer.slice(0)), lab: hit.lab ?? null };
+    if (hit?.v) vec = { v: decodeVector(hit.v), lab: hit.lab ?? null };
     else {
       const buf = await fetchImage(u);
       if (!buf) return null; // a failed download is not evidence — never cached
