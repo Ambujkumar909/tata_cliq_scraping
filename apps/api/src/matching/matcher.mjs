@@ -89,6 +89,10 @@ const trace = process.env.MATCH_TRACE ? (o) => console.error(`TRACE ${JSON.strin
 const failedGates = (g) => Object.entries(g.reasons || {}).filter(([, r]) => r?.ok === false).map(([k]) => k);
 // Text-gate rescue: how many garment/fit-gate rejects get a pixel check when
 // nothing else proved a ditto.
+// Refresh lane: a product with a remembered ditto first re-checks just that
+// listing (live price, same garment check) and skips search when it proves;
+// otherwise the full discovery below runs as if nothing were remembered.
+const REFRESH_LANE = process.env.REFRESH_LANE !== 'false';
 const GATE_RESCUE_N = Number(process.env.GATE_RESCUE_N || 6);
 // Photo prefilter: a candidate whose cheap photo similarity (colour +
 // structure, already computed) is below this is never parsed by the garment
@@ -374,7 +378,11 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
   const sharedQs = queries.shared?.length ? queries.shared : queries;
   const specificQs = queries.specific ?? [];
 
-  let pages = await runQueries(sharedQs);
+  const known = REFRESH_LANE ? getRegistry(anchor.id, sourceName) : null;
+  const fastC = known && getVerdict(anchor.id, sourceName, known.id)?.verdict !== 'different'
+    ? await SOURCES[sourceName].probe(known).catch(() => null) : null;
+  let searched = !fastC;
+  let pages = fastC ? [{ q: `registry:${known.id}`, candidates: [fastC] }] : await runQueries(sharedQs);
   const byId = new Map();
   const collect = (ps) => {
     for (const p of ps) for (const c of p.candidates || []) if (!byId.has(c.id)) byId.set(c.id, c);
@@ -387,6 +395,16 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
   tracePool('shared');
 
   // Escalate only when the cheap pass found nothing usable.
+  // The remembered listing no longer clears the text gates: search as usual.
+  if (!searched && !survivors.length) {
+    searched = true;
+    const shared = await runQueries(sharedQs);
+    pages = pages.concat(shared);
+    collect(shared);
+    gated = [...byId.values()].map((c) => ({ c, g: hardGates(anchor, c) }));
+    survivors = gated.filter((x) => x.g.pass);
+  }
+
   let ranSpecific = false;
   if (!survivors.length && specificQs.length) {
     ranSpecific = true;
@@ -527,6 +545,22 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
   };
 
   let result = await decide(survivors);
+  timing.lane = searched ? 'discovery' : 'refresh';
+  // The remembered listing did not re-prove: full discovery, merged.
+  if (!searched && !proven(result?.verification)) {
+    searched = true;
+    timing.lane = 'refresh_fallback';
+    const seen = new Set(byId.keys());
+    const shared = await runQueries(sharedQs);
+    pages = pages.concat(shared);
+    collect(shared);
+    const fresh = [...byId.values()].filter((c) => !seen.has(c.id)).map((c) => ({ c, g: hardGates(anchor, c) })).filter((x) => x.g.pass);
+    const second = fresh.length ? await decide(fresh) : null;
+    if (second && (!result || RANK[second.verification.level] > RANK[result.verification.level]
+      || (RANK[second.verification.level] === RANK[result.verification.level] && (second.verification.score ?? 0) > (result.verification.score ?? 0)))) {
+      result = { ...second, viable: [...second.viable, ...(result?.viable || [])] };
+    }
+  }
 
   // ── Match registry ──────────────────────────────────────────
   // A ditto proven on an earlier run can be missing from today's results (the
