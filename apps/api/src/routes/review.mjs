@@ -4,6 +4,7 @@
  */
 import { store } from '../store.mjs';
 import { getVerdict, recordVerdict, listVerdicts, learnedThresholds } from '../matching/verdicts.mjs';
+import { rememberDitto, forgetDitto } from '../matching/registry.mjs';
 
 const PLATFORMS = { myntra: 'Myntra', ajio: 'Ajio' };
 
@@ -72,6 +73,9 @@ export default async function reviewRoutes(fastify) {
         candidate: { title: m.product.title, url: m.product.url, image: m.product.image },
         by: req.headers['x-pricelens-user'] || null,
       });
+      // SAME makes the pair permanent; DIFFERENT removes any remembered match.
+      if (verdict === 'same') await rememberDitto(cliqId, platform, m.product, m.verification, { human: true });
+      else await forgetDitto(cliqId, platform);
       applyToSaved(cliqId, platform, verdict);
       return { ok: true, verdict: v, thresholds: learnedThresholds(), remaining: queue().length };
     } catch (err) {

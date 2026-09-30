@@ -89,6 +89,18 @@ function mapProduct(p) {
   };
 }
 
+/**
+ * A remembered listing, re-found by its product code: Ajio's search returns the
+ * exact listing first for a bare code (measured 702517200 -> #1), with today's
+ * price. null when it no longer appears.
+ */
+export async function probeAjioListing(entry) {
+  const code = String(entry.url || '').match(/\/p\/(\d+)/)?.[1];
+  if (!code) return null;
+  const r = await searchAjio(code, { limit: 10 });
+  return (r.candidates || []).find((c) => String(c.url || '').includes(`/p/${code}`)) || null;
+}
+
 export async function searchAjio(query, opts = {}) {
   return cached(
     cacheKey.search('ajio', `${query}|${opts.limit ?? 40}`),

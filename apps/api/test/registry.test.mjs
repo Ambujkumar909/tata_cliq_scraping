@@ -1,0 +1,38 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+process.env.CACHE_DIR = mkdtempSync(join(tmpdir(), 'pl-registry-'));
+const { admits, rememberDitto, getRegistry, forgetDitto } = await import('../src/matching/registry.mjs');
+const c = { id: '42293150', url: 'https://www.myntra.com/42293150', brand: 'Allen Solly', title: 'Men Trousers', image: 'x.jpg', mrp: 4299 };
+
+test('admission is stricter than verification', () => {
+  assert.ok(admits({ level: 'verified', score: 0.973, dE: 1.2 }));
+  assert.ok(admits({ level: 'verified', score: 0.90, dE: 0.3, via: 'same_photo' }));
+  assert.ok(admits({ level: 'review', score: 0.88 }, { human: true }));
+  assert.ok(!admits({ level: 'verified', score: 0.9447, dE: 1.6 }), 'Tommy Sonny: below the admission shape');
+  assert.ok(!admits({ level: 'verified', score: 0.9556, dE: 8.3 }), 'AD by Arvind: colour shift');
+  assert.ok(!admits({ level: 'verified', score: 0.97, dE: null }), 'no colour evidence');
+  assert.ok(!admits({ level: 'review', score: 0.93, dE: 1 }));
+});
+
+test('remember, persist, and forget on a reviewer DIFFERENT', async () => {
+  await rememberDitto('MP1', 'myntra', c, { level: 'verified', score: 0.973, dE: 1.2 });
+  assert.equal(getRegistry('MP1', 'myntra').id, '42293150');
+  assert.equal(getRegistry('MP1', 'myntra').state, 'auto');
+  const onDisk = JSON.parse(readFileSync(join(process.env.CACHE_DIR, 'registry.json'), 'utf8'));
+  assert.equal(onDisk.length, 1);
+  assert.equal(await rememberDitto('MP2', 'ajio', c, { level: 'verified', score: 0.9447, dE: 1.6 }), null);
+  assert.equal(getRegistry('MP2', 'ajio'), null);
+  await forgetDitto('MP1', 'myntra');
+  assert.equal(getRegistry('MP1', 'myntra'), null);
+});
+
+test('a reviewer SAME is remembered as human and stays human on re-verification', async () => {
+  await rememberDitto('MP3', 'myntra', c, { level: 'review', score: 0.89 }, { human: true });
+  assert.equal(getRegistry('MP3', 'myntra').state, 'human');
+  await rememberDitto('MP3', 'myntra', c, { level: 'verified', score: 0.96, dE: 1 });
+  assert.equal(getRegistry('MP3', 'myntra').state, 'human');
+});

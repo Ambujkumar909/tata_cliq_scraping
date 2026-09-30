@@ -302,6 +302,17 @@ function extractSizeGuide(d) {
  * `descriptors`, media counts, offers, serviceability and stock flags — so no
  * headless browser is required. Never throws: returns { available:false }.
  */
+/**
+ * A remembered listing, re-fetched LIVE (never from cache): today's price and
+ * whether it is still sold. null when it is gone or unreadable — the matcher
+ * then simply has nothing extra to check.
+ */
+export async function probeMyntraListing(entry) {
+  const d = await fetchMyntraDetailLive({ url: entry.url });
+  if (!d.available || d.price == null) return null;
+  return { source: 'myntra', ...entry.listing, id: entry.id, url: entry.url, price: d.price, mrp: d.mrp ?? entry.listing.mrp, currency: 'INR', inStock: d.inStock };
+}
+
 export async function fetchMyntraDetail(product, opts = {}) {
   const code = product?.id;
   if (!code) return fetchMyntraDetailLive(product, opts);
@@ -386,6 +397,10 @@ async function fetchMyntraDetailLive(product, { timeoutMs } = {}) {
       ratingCount: d.ratings?.totalCount ?? null,
       reviewCount: Number(d.ratings?.reviewInfo?.reviewsCount) || null,
       baseColour: d.baseColour || null,
+      // Today's price. Only the registry probe reads it (live, uncached): the
+      // cached PDP is for specs, and search stays the price source otherwise.
+      price: d.price?.discounted ?? d.price?.mrp ?? null,
+      mrp: d.price?.mrp ?? null,
     };
   } catch (err) {
     return { available: false, reason: err.name === 'AbortError' ? 'timeout' : err.message };

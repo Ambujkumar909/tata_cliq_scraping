@@ -22,8 +22,9 @@
  *
  * Tata CLIQ is always the anchor; competitors are matched against it.
  */
-import { searchMyntra, fetchMyntraDetail } from '../sources/myntra.mjs';
-import { searchAjio, fetchAjioDetail } from '../sources/ajio.mjs';
+import { searchMyntra, fetchMyntraDetail, probeMyntraListing } from '../sources/myntra.mjs';
+import { searchAjio, fetchAjioDetail, probeAjioListing } from '../sources/ajio.mjs';
+import { getRegistry, rememberDitto } from './registry.mjs';
 import { fetchCliqDetail } from '../sources/tatacliq.mjs';
 import { compareSizeCharts } from './sizechart.mjs';
 import {
@@ -36,8 +37,8 @@ import { anchorGallery, garmentScore, garmentScoreFrames, garmentVector } from '
 import { getVerdict, learnedThresholds } from './verdicts.mjs';
 
 const SOURCES = {
-  myntra: { search: searchMyntra, detail: fetchMyntraDetail },
-  ajio: { search: searchAjio, detail: fetchAjioDetail },
+  myntra: { search: searchMyntra, detail: fetchMyntraDetail, probe: probeMyntraListing },
+  ajio: { search: searchAjio, detail: fetchAjioDetail, probe: probeAjioListing },
 };
 
 // How many top-ranked candidates get the expensive PDP + image treatment.
@@ -517,6 +518,29 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
 
   let result = await decide(survivors);
 
+  // ── Match registry ──────────────────────────────────────────
+  // A ditto proven on an earlier run can be missing from today's results (the
+  // same products flip between runs on search noise alone). Re-fetch the
+  // remembered listing live and put it through the same check; a reviewer's
+  // SAME pins it, anything else must re-verify on today's photos.
+  const remembered = getRegistry(anchor.id, sourceName);
+  if (remembered && !proven(result?.verification)
+    && getVerdict(anchor.id, sourceName, remembered.id)?.verdict !== 'different') {
+    let c = byId.get(remembered.id);
+    if (!c) {
+      c = await SOURCES[sourceName].probe(remembered).catch(() => null);
+      if (c) byId.set(c.id, c);
+    }
+    timing.registry = c ? 'found' : 'gone';
+    if (c && !scored.some((x) => x.c.id === c.id)) {
+      const mem = await decide([{ c, g: hardGates(anchor, c) }]);
+      if (mem && RANK[mem.verification.level] > RANK[result?.verification.level ?? 'unchecked']) {
+        result = { ...mem, viable: [...mem.viable, ...(result?.viable || [])] };
+        timing.registry = 'recovered';
+      }
+    }
+  }
+
   // ── Identity escalation ─────────────────────────────────────
   // The cheap queries can return look-alikes that clear every gate while the
   // real listing only surfaces for the SPECIFIC query ("... self pattern",
@@ -647,6 +671,7 @@ async function matchOne(anchorCtx, sourceName, { minScore, strictSku }) {
     timing.detailMs = Date.now() - t0;
   }
   const dittoProven = proven(verification);
+  if (dittoProven) rememberDitto(anchor.id, sourceName, best.c, verification).catch(() => {});
 
   // A look-alike is not a match. Report "no ditto" and keep the nearest
   // candidate for reference — never present it as the same product.
