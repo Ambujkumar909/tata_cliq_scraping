@@ -73,7 +73,9 @@ const IMAGE_DOMINANCE = 0.12;
 const GARMENT_TOP = 4;
 // A candidate whose hero lands in the doubtful band gets its other listing
 // frames checked too (same thresholds): up to this many. 0 disables.
-const CAND_FRAMES = Number(process.env.CAND_FRAMES ?? 4);
+// Off until measured on eye-labelled pairs: more frame pairs give look-alikes
+// more chances too. CAND_FRAMES=4 to try it.
+const CAND_FRAMES = Number(process.env.CAND_FRAMES ?? 0);
 // MATCH_TRACE=1: one JSON line per funnel stage on stderr (pool, gates, what was
 // garment-checked, photo-sweep ranks), for diagnosing why a known ditto was
 // missed. Off by default.
