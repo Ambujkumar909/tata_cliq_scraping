@@ -172,6 +172,33 @@ export default async function productRoutes(fastify) {
   });
 
   /**
+   * Record a competitor listing's sizes and stock, read off its product page.
+   *
+   * Ajio publishes sizes on the product page only, and that page refuses the
+   * engine's requests, so the size list has to be read in a browser and handed
+   * in. It is stored on every saved comparison matched to that listing.
+   * shortcut: lives on the saved comparison, so a re-match of the product drops
+   * it; keep a per-listing store if these are ever read on a schedule.
+   */
+  fastify.post('/listings/:platform/:id/sizes', async (req, reply) => {
+    const { platform, id } = req.params;
+    const sizes = (Array.isArray(req.body?.sizes) ? req.body.sizes : [])
+      .map((s) => ({ size: String(s?.size ?? '').trim(), available: s?.available !== false }))
+      .filter((s) => s.size && s.size.length <= 12);
+    if (!['myntra', 'ajio'].includes(platform) || !sizes.length || sizes.length > 60) {
+      return reply.code(400).send({ error: 'bad_sizes', message: 'platform must be myntra or ajio, with 1-60 sizes of { size, available }.' });
+    }
+    let updated = 0;
+    for (const [cliqId, cmp] of store.comparisons) {
+      const m = cmp?.competitors?.[platform];
+      if (m?.status !== 'matched' || String(m.product?.id) !== String(id)) continue;
+      store.setComparison(cliqId, { ...cmp, competitors: { ...cmp.competitors, [platform]: { ...m, product: { ...m.product, stock: sizes, stockAt: new Date().toISOString() } } } });
+      updated++;
+    }
+    return { ok: true, updated };
+  });
+
+  /**
    * Every comparison already generated and saved, newest first.
    * Backs the /reports page — including link-sourced products, which are the
    * ones with no other route back.

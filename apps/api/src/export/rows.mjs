@@ -207,9 +207,11 @@ export function toExportRow(cmp) {
       // but no discount field: derive it, so the column is never blank beside a price.
       discountPercent: matched ? round(m.product?.discountPercent ?? (m.product?.mrp > 0 && m.product?.price != null ? ((m.product.mrp - m.product.price) / m.product.mrp) * 100 : null)) : null,
       url: matched ? m.product?.url ?? null : null,
-      // The product page's per-size stock where it was read, else the sizes
-      // the search listing names. Ajio publishes sizes on its product page only.
-      sizes: matched ? sizeAvailability(m.product?.sizeGuide?.table?.length ? m.product.sizeGuide.table : m.product?.sizes) : null,
+      // Per-size stock read off the product page (handed in for Ajio, whose
+      // page refuses the engine; on the size chart for Myntra), else the sizes
+      // the search listing names.
+      sizes: matched ? sizeAvailability(m.product?.stock?.length ? m.product.stock
+        : m.product?.sizeGuide?.table?.length ? m.product.sizeGuide.table : m.product?.sizes) : null,
     };
   }
 
