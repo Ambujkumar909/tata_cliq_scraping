@@ -59,6 +59,13 @@ const DISCOUNT = '0"%"';
  * columns restating what the reader can already see is noise, and noise is what
  * stops a sheet being scanned.
  */
+/** "S, M, L (out of stock: XL)" — what a platform sells now, then what it lists but cannot ship. */
+function sizesText(s) {
+  if (!s) return null;
+  const out = s.outOfStock.length ? `(out of stock: ${s.outOfStock.join(', ')})` : '';
+  return [s.inStock.join(', '), out].filter(Boolean).join(' ');
+}
+
 function comparisonColumns({ source = false } = {}) {
   const cols = [
     // An import's export is read against the sheet that was uploaded, so each
@@ -73,17 +80,20 @@ function comparisonColumns({ source = false } = {}) {
     { header: 'Product', key: 'title', width: 44, get: (r) => r.title },
     { header: 'Category', key: 'category', width: 16, get: (r) => r.categoryLabel },
     { header: 'Gender', key: 'gender', width: 11, get: (r) => r.genderLabel },
-    // Sizes the matched listings actually offer, comma-separated in wearing
-    // order (XS → 5XL, then numeric). It sits with the other identity columns
-    // because "which sizes" is part of what the product IS, not part of the
-    // price story — and because the export dialog already filters on it, a
-    // reader needs the column to check the filter did what they asked.
-    // Blank means no match was proven, not "sold in no sizes": CLIQ's own PDP
-    // payload publishes no size list, so a row with no competitor match has no
-    // honest source for one.
-    { header: 'Sizes', key: 'sizes', width: 22, get: (r) => (r.sizes?.length ? r.sizes.join(', ') : null) },
-    { header: 'MRP', key: 'cliqMrp', width: 11, get: (r) => r.cliqMrp, fmt: MONEY },
+    // Sizes per platform, in wearing order (XS → 5XL, then numeric): the ones
+    // that can be bought now, then any that are listed but out of stock. One
+    // merged column could not say which site sells which size. A competitor
+    // cell is blank when no match was proven, and says so when the match's
+    // size list could not be read.
+    { header: 'CLIQ Sizes', key: 'cliqSizes', width: 24, get: (r) => sizesText(r.cliqSizes), sizes: true },
   ];
+  for (const { key, label } of PLATFORMS) {
+    cols.push({
+      header: `${label} Sizes`, key: `${key}Sizes`, width: 24, get: (r) => sizesText(r.competitors[key].sizes), sizes: true,
+      note: (r) => (r.competitors[key].price != null && !r.competitors[key].sizes ? 'Not available' : null),
+    });
+  }
+  cols.push({ header: 'MRP', key: 'cliqMrp', width: 11, get: (r) => r.cliqMrp, fmt: MONEY });
 
   // The three selling prices, side by side and in a fixed order — this block is
   // the heart of the sheet, so nothing separates the columns being compared.
@@ -208,7 +218,7 @@ function writeComparisonSheet(wb, rows, sheetName, cols) {
 
     row.getCell(at('recommendation')).alignment = { wrapText: true, vertical: 'top' };
     row.getCell(at('title')).alignment = { wrapText: true, vertical: 'top' };
-    row.getCell(at('sizes')).alignment = { wrapText: true, vertical: 'top' };
+    cols.forEach((c, i) => { if (c.sizes && !c.note?.(r)) row.getCell(i + 1).alignment = { wrapText: true, vertical: 'top' }; });
   }
 
   sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: cols.length } };
@@ -354,7 +364,7 @@ function writeSummarySheet(wb, rows, filters, meta) {
     ['MIDDLE', 'Neither cheapest nor dearest', AMBER_BG, AMBER],
     ['DEAREST', 'Highest of the three prices for that product', RED_BG, RED],
     ['No match', 'No comparable listing was proven on that platform — not that the product is unavailable', null, null],
-    ['Sizes', 'Sizes offered by the matched Myntra / Ajio listings; blank where nothing was matched', null, null],
+    ['Sizes', 'Per platform: sizes in stock, then any listed but out of stock. Blank = no match; "Not available" = matched, size list not readable', null, null],
   ]) {
     const r = sheet.addRow([swatch, text]);
     r.getCell(1).font = { bold: true, size: 10, color: { argb: `FF${fg ?? MUTED}` } };

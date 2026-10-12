@@ -135,6 +135,23 @@ export function compareSizes(a, b) {
   return a.localeCompare(b);
 }
 
+/**
+ * One platform's sizes as { inStock, outOfStock }, in wearing order; null when
+ * the listing published none. Entries are size labels, or { size, available }
+ * where the platform says which sizes can be bought now (CLIQ's variant list,
+ * Myntra's product page). A size with no stock flag counts as offered.
+ */
+export function sizeAvailability(entries) {
+  const seen = new Map();
+  for (const e of entries ?? []) {
+    const s = normalizeSize(e?.size ?? e);
+    if (s && !seen.has(s)) seen.set(s, e?.available !== false);
+  }
+  if (!seen.size) return null;
+  const pick = (ok) => [...seen].filter(([, a]) => a === ok).map(([s]) => s).sort(compareSizes);
+  return { inStock: pick(true), outOfStock: pick(false) };
+}
+
 /** Every size the matched competitor listings offer for this comparison. */
 export function sizesOf(cmp) {
   const out = new Set();
@@ -190,6 +207,9 @@ export function toExportRow(cmp) {
       // but no discount field: derive it, so the column is never blank beside a price.
       discountPercent: matched ? round(m.product?.discountPercent ?? (m.product?.mrp > 0 && m.product?.price != null ? ((m.product.mrp - m.product.price) / m.product.mrp) * 100 : null)) : null,
       url: matched ? m.product?.url ?? null : null,
+      // The product page's per-size stock where it was read, else the sizes
+      // the search listing names. Ajio publishes sizes on its product page only.
+      sizes: matched ? sizeAvailability(m.product?.sizeGuide?.table?.length ? m.product.sizeGuide.table : m.product?.sizes) : null,
     };
   }
 
@@ -237,6 +257,7 @@ export function toExportRow(cmp) {
     gender,
     genderLabel: gender ? GENDER_LABELS[gender] ?? gender : 'Unspecified',
     sizes: sizesOf(cmp),
+    cliqSizes: sizeAvailability(a.inventory?.length ? a.inventory : a.sizes),
     color: a.color ?? null,
 
     cliqMrp: a.mrp ?? null,
