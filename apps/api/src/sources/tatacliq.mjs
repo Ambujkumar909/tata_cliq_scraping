@@ -13,7 +13,7 @@
  * CLIQ is the source of truth for every comparison, so this adapter normalises
  * into exactly the canonical shape the matcher and report consume.
  */
-import { fetchJson } from '../lib/http.mjs';
+import { fetchJson, fetchText, extractJsonAfter } from '../lib/http.mjs';
 import { parseMeasurement } from '../lib/format.mjs';
 
 const SEARCH = 'https://searchbff.tatacliq.com/products/mpl/search';
@@ -110,11 +110,39 @@ export function parseCliqProductId(input) {
   return m ? m[1].toUpperCase() : null;
 }
 
-/** Raw PDP fetch, shared by the detail and anchor builders. */
-async function fetchPdp(productId) {
+/**
+ * Tata CLIQ Luxury is a separate storefront. Its listings answer "Product not
+ * Available" on the main product API and exist only as
+ * luxury.tatacliq.com/p-<id>, a page that embeds the same PDP payload
+ * (window.initialData.productDescriptionData) with the gallery keyed
+ * `luxuryProduct` instead of `product`. An unknown id serves the home page,
+ * which has no such payload. Measured on a client sheet: 35 of 44 luxury
+ * listings were "not available" until this page was read.
+ */
+const LUXURY = 'https://luxury.tatacliq.com';
+export function luxuryPdpFromHtml(html, productId) {
+  const d = extractJsonAfter(html, 'window.initialData')?.productDescriptionData;
+  if (!d?.productName || String(d.productListingId).toUpperCase() !== productId) return null;
+  for (const album of d.galleryImagesList || []) {
+    for (const g of album.galleryImages || []) if (g?.key === 'luxuryProduct') g.key = 'product';
+  }
+  return { ...d, site: LUXURY };
+}
+
+/** Raw PDP fetch, shared by the detail and anchor builders: the main site, then the luxury one. */
+async function fetchPdp(productId, retries = 4) {
   // Every product starts here: a failure drops the whole comparison, so it gets
   // the most patient retry budget in the stack (~3 s worst case).
-  return fetchJson(`${DETAIL}/${productId}?isPwa=true&isMDE=true`, { headers: HEADERS, retries: 4 });
+  let d, failed;
+  try {
+    d = await fetchJson(`${DETAIL}/${productId}?isPwa=true&isMDE=true`, { headers: HEADERS, retries });
+  } catch (err) { failed = err; }
+  if (d?.productName || d?.productTitle) return d;
+  const luxury = await fetchText(`${LUXURY}/p-${productId.toLowerCase()}`, { retries: 2 })
+    .then((html) => luxuryPdpFromHtml(html, productId)).catch(() => null);
+  if (luxury) return luxury;
+  if (failed) throw failed;
+  return d;
 }
 
 /** First usable product image out of the gallery albums. */
@@ -170,9 +198,7 @@ export async function fetchCliqAnchor(productId) {
     rating: d.averageRating ?? null,
     ratingCount: d.ratingCount ?? null,
     image: firstGalleryImage(d.galleryImagesList),
-    url: d.seo?.canonicalUrl
-      ? `https://www.tatacliq.com${d.seo.canonicalUrl}`
-      : `https://www.tatacliq.com/p-${productId.toLowerCase()}`,
+    url: `${d.site || 'https://www.tatacliq.com'}${d.seo?.canonicalUrl || `/p-${productId.toLowerCase()}`}`,
     category: { l1: cat[0] || null, l2: cat[1] || null, l3: cat[2] || null },
     gender: d.gender ? String(d.gender).toLowerCase() : null,
   };
@@ -376,7 +402,7 @@ export async function fetchCliqDetail(productId) {
     // In parallel: the size guide is keyed on the same product id, so it costs
     // latency only if awaited sequentially.
     const [d, sizeGuide] = await Promise.all([
-      fetchJson(`${DETAIL}/${productId}?isPwa=true&isMDE=true`, { headers: HEADERS, retries: 2 }),
+      fetchPdp(productId, 2),
       fetchCliqSizeGuide(productId),
     ]);
     const pairs = detailPairs(d.details);
