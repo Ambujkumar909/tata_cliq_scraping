@@ -5,16 +5,35 @@
 import { store } from '../store.mjs';
 import { getVerdict, recordVerdict, listVerdicts, learnedThresholds } from '../matching/verdicts.mjs';
 import { rememberDitto, forgetDitto } from '../matching/registry.mjs';
+import { summarize } from '../matching/matcher.mjs';
 
 const PLATFORMS = { myntra: 'Myntra', ajio: 'Ajio' };
 
+// One CLIQ style is often several listings (one per size) sharing the same
+// photos, so the engine lands on the same candidate for each. A reviewer sees
+// that pair once; the verdict is applied to every sibling.
+const pairKey = (cmp, platform, m) => `${platform}|${m.product.id}|${cmp.anchor?.image}`;
+function siblingsOf(cliqId, platform) {
+  const cmp = store.getComparison(cliqId), m = cmp?.competitors?.[platform];
+  if (!m?.product?.id) return [];
+  const key = pairKey(cmp, platform, m), out = [];
+  for (const [id, c] of store.comparisons) {
+    const x = c?.competitors?.[platform];
+    if (x?.status === 'matched' && x.product?.id && x.verification?.level !== 'human' && pairKey(c, platform, x) === key) out.push(id);
+  }
+  return out;
+}
+
 function queue() {
-  const items = [];
+  const items = [], seen = new Map();
   for (const [id, cmp] of store.comparisons) {
     for (const [platform, m] of Object.entries(cmp?.competitors || {})) {
       if (m?.status !== 'matched' || m.verification?.level !== 'review' || !m.product?.id) continue;
-      if (getVerdict(id, platform, m.product.id)) continue;
+      if (getVerdict(id, platform, m.product.id, cmp.anchor?.image)) continue;
+      const dup = seen.get(pairKey(cmp, platform, m));
+      if (dup) { dup.listings++; continue; }
       items.push({
+        listings: 1,
         cliqId: id,
         platform,
         platformLabel: PLATFORMS[platform] || platform,
@@ -32,6 +51,7 @@ function queue() {
         },
         matchedAt: cmp.matchedAt,
       });
+      seen.set(pairKey(cmp, platform, m), items[items.length - 1]);
     }
   }
   // Closest calls first — they are the ones a verdict teaches the most from.
@@ -49,7 +69,8 @@ function applyToSaved(cliqId, platform, verdict) {
     : { status: 'no_match', rejectedBy: 'human_rejected', query: m.query, scanned: m.scanned,
         nearest: { brand: m.product.brand, title: m.product.title, price: m.product.price, mrp: m.product.mrp,
           url: m.product.url, image: m.product.image, garmentScore: m.verification?.score ?? null } };
-  store.setComparison(cliqId, { ...cmp, competitors: { ...cmp.competitors, [platform]: next } });
+  const competitors = { ...cmp.competitors, [platform]: next };
+  store.setComparison(cliqId, { ...cmp, competitors, summary: summarize(cmp.anchor?.price, competitors) });
 }
 
 export default async function reviewRoutes(fastify) {
@@ -65,19 +86,28 @@ export default async function reviewRoutes(fastify) {
       return reply.code(404).send({ error: 'pair_not_found', message: 'No matched pair to review for this product and platform.' });
     }
     try {
-      const v = await recordVerdict({
-        cliqId, platform, verdict,
-        candidateId: m.product.id,
-        garmentScore: m.verification?.score ?? null,
-        labelConflict: m.verification?.labelConflict ?? false,
-        candidate: { title: m.product.title, url: m.product.url, image: m.product.image },
-        by: req.headers['x-pricelens-user'] || null,
-      });
-      // SAME makes the pair permanent; DIFFERENT removes any remembered match.
-      if (verdict === 'same') await rememberDitto(cliqId, platform, m.product, m.verification, { human: true });
-      else await forgetDitto(cliqId, platform);
-      applyToSaved(cliqId, platform, verdict);
-      return { ok: true, verdict: v, thresholds: learnedThresholds(), remaining: queue().length };
+      let v = null;
+      const ids = new Set([cliqId, ...siblingsOf(cliqId, platform)]);
+      for (const id of ids) {
+        const cmp = store.getComparison(id), p = cmp.competitors[platform];
+        const aM = cmp.anchor?.mrp, cM = p.product.mrp;
+        const rec = await recordVerdict({
+          cliqId: id, platform, verdict,
+          candidateId: p.product.id,
+          garmentScore: p.verification?.score ?? null,
+          labelConflict: p.verification?.labelConflict ?? false,
+          proof: { level: p.verification?.level ?? null, via: p.verification?.via ?? null, mrpGap: aM && cM ? Math.abs(aM - cM) / Math.max(aM, cM) : 0, dE: p.verification?.dE ?? null },
+          candidate: { title: p.product.title, url: p.product.url, image: p.product.image },
+          photo: cmp.anchor?.image ?? null,
+          by: req.headers['x-pricelens-user'] || null,
+        });
+        if (id === cliqId) v = rec;
+        // SAME makes the pair permanent; DIFFERENT removes any remembered match.
+        if (verdict === 'same') await rememberDitto(id, platform, p.product, p.verification, { human: true, photo: cmp.anchor?.image });
+        else await forgetDitto(id, platform);
+        applyToSaved(id, platform, verdict);
+      }
+      return { ok: true, verdict: v, applied: ids.size, thresholds: learnedThresholds(), remaining: queue().length };
     } catch (err) {
       return reply.code(err.status || 500).send({ error: 'verdict_failed', message: err.message });
     }

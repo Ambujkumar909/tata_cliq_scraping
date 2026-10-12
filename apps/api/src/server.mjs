@@ -18,6 +18,8 @@ import { importJobs } from './import/jobs.mjs';
 import { prewarmMyntra } from './sources/myntra.mjs';
 import { assertSecureConfig, authorized, isScrape, SECURITY_HEADERS } from './lib/security.mjs';
 import { backfillRegistry } from './matching/registry.mjs';
+import { tagVerdictPhotos } from './matching/verdicts.mjs';
+import { summarize } from './matching/matcher.mjs';
 
 // Scraping routes share their own, much smaller budget (see lib/security.mjs).
 const SCRAPE_RATE_MAX = Number(process.env.SCRAPE_RATE_MAX || 60);
@@ -84,6 +86,13 @@ async function main() {
   // straight to the fast lanes after a deploy.
   const seeded = await backfillRegistry(store.comparisons);
   if (seeded) console.log(`[registry] seeded ${seeded} proven dittos from saved comparisons`);
+  await tagVerdictPhotos(store.comparisons);
+  // A summary is derived; comparisons saved before reviewer verdicts re-derived
+  // it can carry a stale match count.
+  for (const [id, cmp] of store.comparisons) {
+    const summary = summarize(cmp.anchor?.price, cmp.competitors || {});
+    if (summary.matchedCount !== cmp.summary?.matchedCount) store.setComparison(id, { ...cmp, summary });
+  }
   // Warm Myntra's Akamai cookies now and keep them fresh, so the first click
   // after boot (or after idle) never pays the storefront round-trip.
   prewarmMyntra();

@@ -32,8 +32,14 @@ const ADMIT_SHAPE = Number(process.env.REGISTRY_ADMIT_SHAPE || 0.95);
 const ADMIT_DE = Number(process.env.REGISTRY_ADMIT_DE || 6);
 
 const entries = new Map(); // `${cliqId}|${platform}` -> entry
+// CLIQ lists each size of a style as its own listing, with the same photos.
+// The same hero photo is the same product, so a ditto proven for one listing
+// is the remembered ditto of its siblings too (measured on a 334-listing
+// file: 75 styles had siblings, and 5 had the ditto on some sizes only).
+const byPhoto = new Map(); // `${photo}|${platform}` -> entry
+const index = (e) => { if (e.photo) byPhoto.set(`${e.photo}|${e.platform}`, e); };
 try {
-  if (existsSync(FILE)) for (const e of JSON.parse(readFileSync(FILE, 'utf8'))) entries.set(`${e.cliqId}|${e.platform}`, e);
+  if (existsSync(FILE)) for (const e of JSON.parse(readFileSync(FILE, 'utf8'))) { entries.set(`${e.cliqId}|${e.platform}`, e); index(e); }
 } catch (err) {
   console.warn('[registry] could not read', FILE, err.message);
 }
@@ -56,16 +62,18 @@ export function admits(verification, { human = false } = {}) {
   return verification.score >= ADMIT_SHAPE && verification.dE != null && verification.dE <= ADMIT_DE;
 }
 
-export const getRegistry = (cliqId, platform) => (REGISTRY_ENABLED ? entries.get(`${cliqId}|${platform}`) || null : null);
+/** The remembered ditto of this listing, or (given its hero `photo`) of a sibling listing of the same style. */
+export const getRegistry = (cliqId, platform, photo = null) => (REGISTRY_ENABLED
+  ? entries.get(`${cliqId}|${platform}`) || (photo && byPhoto.get(`${photo}|${platform}`)) || null : null);
 
 /** Remember a proven listing (a snapshot, so it can be re-found without search). */
-export async function rememberDitto(cliqId, platform, c, verification, { human = false } = {}) {
+export async function rememberDitto(cliqId, platform, c, verification, { human = false, photo = null } = {}) {
   if (!REGISTRY_ENABLED || !cliqId || !c?.id || !c.url || !admits(verification, { human })) return null;
   const key = `${cliqId}|${platform}`;
   const prev = entries.get(key);
   const now = new Date().toISOString();
   const e = {
-    cliqId, platform,
+    cliqId, platform, photo: photo ?? prev?.photo ?? null,
     id: String(c.id), url: c.url,
     listing: { brand: c.brand, title: c.title, color: c.color ?? null, gender: c.gender ?? null, articleType: c.articleType ?? null,
       image: c.image ?? null, images: c.images ?? [], mrp: c.mrp ?? null, category: c.category ?? null },
@@ -74,13 +82,18 @@ export async function rememberDitto(cliqId, platform, c, verification, { human =
     firstSeen: prev?.id === String(c.id) ? prev.firstSeen : now, lastVerified: now,
   };
   entries.set(key, e);
+  index(e);
   negatives.delete(key); // a ditto now exists here
   await flush();
   return e;
 }
 
 export async function forgetDitto(cliqId, platform) {
-  if (entries.delete(`${cliqId}|${platform}`)) await flush();
+  const e = entries.get(`${cliqId}|${platform}`);
+  if (!e) return;
+  entries.delete(`${cliqId}|${platform}`);
+  if (e.photo && byPhoto.get(`${e.photo}|${platform}`)?.id === e.id) byPhoto.delete(`${e.photo}|${platform}`);
+  await flush();
 }
 
 /**
@@ -90,15 +103,18 @@ export async function forgetDitto(cliqId, platform) {
  */
 export async function backfillRegistry(comparisons) {
   if (!REGISTRY_ENABLED) return 0;
-  let added = 0;
+  let added = 0, tagged = 0;
   for (const [cliqId, cmp] of comparisons) {
     for (const [platform, m] of Object.entries(cmp?.competitors || {})) {
-      if (m?.status !== 'matched' || entries.has(`${cliqId}|${platform}`)) continue;
+      if (m?.status !== 'matched') continue;
+      const photo = cmp.anchor?.image ?? null, had = entries.get(`${cliqId}|${platform}`);
+      if (had) { if (!had.photo && photo && had.id === String(m.product?.id)) { had.photo = photo; index(had); tagged++; } continue; }
       const v = m.verification;
       if (!admits(v)) continue;
-      if (await rememberDitto(cliqId, platform, m.product, v, { human: v?.level === 'human' })) added++;
+      if (await rememberDitto(cliqId, platform, m.product, v, { human: v?.level === 'human', photo })) added++;
     }
   }
+  if (tagged) await flush();
   return added;
 }
 

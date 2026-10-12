@@ -22,8 +22,13 @@ const FILE = resolve(DIR, 'verdicts.json');
 
 // key: `${cliqId}|${platform}|${candidateId}`
 const verdicts = new Map();
+// CLIQ lists each size of a style as its own listing with the same photos, so
+// a verdict on one listing is the verdict for its siblings: without this a
+// look-alike rejected on two sizes came straight back on the other two.
+const byPhoto = new Map(); // `${photo}|${platform}|${candidateId}` -> verdict
+const index = (v) => { if (v.photo) byPhoto.set(`${v.photo}|${v.platform}|${v.candidateId}`, v); };
 try {
-  if (existsSync(FILE)) for (const v of JSON.parse(readFileSync(FILE, 'utf8'))) verdicts.set(key(v), v);
+  if (existsSync(FILE)) for (const v of JSON.parse(readFileSync(FILE, 'utf8'))) { verdicts.set(key(v), v); index(v); }
 } catch (err) {
   console.warn('[verdicts] could not read', FILE, err.message);
 }
@@ -41,24 +46,41 @@ function flush() {
   return writing;
 }
 
-export function getVerdict(cliqId, platform, candidateId) {
-  return verdicts.get(`${cliqId}|${platform}|${candidateId}`) || null;
+/** This listing's verdict on the candidate, or (given the listing's hero `photo`) a sibling listing's. */
+export function getVerdict(cliqId, platform, candidateId, photo = null) {
+  return verdicts.get(`${cliqId}|${platform}|${candidateId}`) || (photo && byPhoto.get(`${photo}|${platform}|${candidateId}`)) || null;
+}
+
+/** Verdicts recorded before photos were kept learn theirs from the saved comparisons. */
+export async function tagVerdictPhotos(comparisons) {
+  let tagged = 0;
+  for (const v of verdicts.values()) {
+    const photo = v.photo ? null : comparisons.get(v.cliqId)?.anchor?.image;
+    if (photo) { v.photo = photo; index(v); tagged++; }
+  }
+  if (tagged) await flush();
+  return tagged;
 }
 
 /** Record a reviewer's decision. `verdict`: 'same' | 'different'. */
-export async function recordVerdict({ cliqId, platform, candidateId, verdict, garmentScore = null, labelConflict = false, candidate = null, by = null }) {
+export async function recordVerdict({ cliqId, platform, candidateId, verdict, garmentScore = null, labelConflict = false, candidate = null, by = null, proof = null, photo = null }) {
   if (!cliqId || !platform || !candidateId || !['same', 'different'].includes(verdict)) {
     throw Object.assign(new Error('cliqId, platform, candidateId and verdict (same|different) are required'), { status: 400 });
   }
   const v = {
-    cliqId, platform, candidateId: String(candidateId), verdict,
+    cliqId, platform, candidateId: String(candidateId), verdict, photo,
     garmentScore: typeof garmentScore === 'number' ? garmentScore : null,
     labelConflict: Boolean(labelConflict),
+    // What the engine had decided for this pair, and on which evidence: only
+    // a DIFFERENT on a pair the plain shape gate auto-verified is that gate's
+    // mistake (see learnedThresholds()).
+    proof, // { level, via, mrpGap, dE } | null
     candidate, // title/url/image snapshot, so the audit trail stays readable
     by, // who decided: every verdict trains the gate, so it must be attributable
     at: new Date().toISOString(),
   };
   verdicts.set(key(v), v);
+  index(v);
   await flush();
   return v;
 }
@@ -68,21 +90,28 @@ export const listVerdicts = () => [...verdicts.values()];
 /**
  * Self-learning thresholds.
  *
- * The gate sits just above the highest score a human ever rejected, so no
- * pair a reviewer called DIFFERENT would pass it. Under MIN_LABELS scored
+ * The gate sits just above the highest score at which it was ever WRONG: a
+ * pair it auto-verified on plain shape, at the same list price, that a human
+ * then called DIFFERENT. A DIFFERENT on a pair the engine had only queued for
+ * review is the queue working, not the gate failing — counting those (as this
+ * once did) let one frame-only look-alike at 0.9499 and a bedsheet lift the
+ * gate to 0.96, which would have sent 17 of 17 correct auto-matched styles
+ * under it to review. Pairs proven another way (same photo, gate rescue, a
+ * different MRP, a colour shift) answer to their own audited bars. Under MIN_LABELS scored
  * verdicts it is the audited default, untouched. After that it may only
  * TIGHTEN, never drop below the audited default: loosening the gate is a code
  * change backed by an audit, never something reviewer clicks (or a stolen
  * login) can do.
  */
 const MIN_LABELS = 20;
+const gateMistake = (v) => v.proof?.level === 'verified' && !v.proof.via && !(v.proof.mrpGap > 0.005) && !(v.proof.dE > 6);
 const MARGIN = 0.01;
 const CEIL = 0.98;
 export function learnedThresholds() {
   const scored = listVerdicts().filter((v) => v.garmentScore != null);
   const derive = (rows, base) => {
     if (rows.length < MIN_LABELS) return base;
-    const negatives = rows.filter((v) => v.verdict === 'different').map((v) => v.garmentScore);
+    const negatives = rows.filter((v) => v.verdict === 'different' && gateMistake(v)).map((v) => v.garmentScore);
     const line = Number((Math.max(-1, ...negatives) + MARGIN).toFixed(4));
     return Math.min(CEIL, Math.max(base, line));
   };

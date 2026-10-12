@@ -59,3 +59,14 @@ test('backfill seeds proven pairs from saved comparisons, once', async () => {
   assert.equal(get('MPB1', 'ajio'), null);
   assert.equal(await backfillRegistry(saved), 0, 'idempotent');
 });
+
+test('a sibling listing (same hero photo) inherits the remembered ditto', async () => {
+  const photo = 'https://img.tatacliq.com/images/i/MP7_1.jpeg';
+  await rememberDitto('MP7', 'ajio', { ...c, id: '700_blue', url: 'https://www.ajio.com/x/p/700_blue' }, { level: 'verified', score: 0.97, dE: 1 }, { photo });
+  assert.equal(getRegistry('MP8', 'ajio', photo).id, '700_blue', 'another size of the same style');
+  assert.equal(getRegistry('MP8', 'myntra', photo), null, 'per platform');
+  assert.equal(getRegistry('MP8', 'ajio', 'https://img.tatacliq.com/images/i/OTHER.jpeg'), null, 'a different photo is a different product');
+  assert.equal(getRegistry('MP8', 'ajio'), null, 'no photo, no inheritance');
+  await forgetDitto('MP7', 'ajio');
+  assert.equal(getRegistry('MP8', 'ajio', photo), null, 'a reviewer DIFFERENT removes it for siblings too');
+});

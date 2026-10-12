@@ -37,7 +37,7 @@ test('learned thresholds only ever tighten', async () => {
   // Plenty of labels, every rejection far below the gate: must NOT loosen it.
   for (let i = 0; i < 30; i++) await recordVerdict({ cliqId: `c${i}`, platform: 'myntra', candidateId: `m${i}`, verdict: i % 3 ? 'same' : 'different', garmentScore: i % 3 ? 0.9 : 0.7 });
   assert.equal(learnedThresholds().agree, base);
-  // A rejection above the gate raises it.
-  await recordVerdict({ cliqId: 'hi', platform: 'myntra', candidateId: 'hi', verdict: 'different', garmentScore: base + 0.02 });
+  // A rejection of a pair the gate itself auto-verified raises it.
+  await recordVerdict({ cliqId: 'hi', platform: 'myntra', candidateId: 'hi', verdict: 'different', garmentScore: base + 0.02, proof: { level: 'verified', via: null, mrpGap: 0 } });
   assert.ok(learnedThresholds().agree > base);
 });

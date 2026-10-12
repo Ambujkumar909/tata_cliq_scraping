@@ -61,6 +61,9 @@ function Card({ item, onDecide }: { item: ReviewItem; onDecide: (v: 'same' | 'di
             Garment match {Math.round(item.garmentScore * 100)}% · verified needs {Math.round((item.threshold ?? 0.9) * 100)}%
           </span>
         ) : null}
+        {(item.listings ?? 1) > 1 ? (
+          <span className="text-[11px] text-slate-500 dark:text-white/50">Covers {item.listings} CLIQ listings of this style</span>
+        ) : null}
         {item.labelConflict ? (
           <span className="text-[11px] text-amber-600 dark:text-amber-300">Colour names differ between sites</span>
         ) : null}

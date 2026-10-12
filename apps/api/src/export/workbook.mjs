@@ -59,8 +59,16 @@ const DISCOUNT = '0"%"';
  * columns restating what the reader can already see is noise, and noise is what
  * stops a sheet being scanned.
  */
-function comparisonColumns() {
+function comparisonColumns({ source = false } = {}) {
   const cols = [
+    // An import's export is read against the sheet that was uploaded, so each
+    // row says which listing and which input row it answers, and whether that
+    // row repeats a listing already answered above.
+    ...(source ? [
+      { header: 'Listing ID', key: 'id', width: 17, get: (r) => r.id },
+      { header: 'Input row', key: 'sourceRow', width: 10, get: (r) => r.sourceRow },
+      { header: 'Duplicate', key: 'duplicateOf', width: 18, get: (r) => (r.duplicateOf ? `Duplicate of row ${r.duplicateOf}` : null) },
+    ] : []),
     { header: 'Brand', key: 'brand', width: 18, get: (r) => r.brand },
     { header: 'Product', key: 'title', width: 44, get: (r) => r.title },
     { header: 'Category', key: 'category', width: 16, get: (r) => r.categoryLabel },
@@ -131,7 +139,7 @@ function styleHeader(sheet, rowNumber, columnCount) {
 
 function writeComparisonSheet(wb, rows, sheetName, cols) {
   const sheet = wb.addWorksheet(sheetName, {
-    views: [{ state: 'frozen', xSplit: 2, ySplit: 1 }],
+    views: [{ state: 'frozen', xSplit: cols.findIndex((c) => c.key === 'title') + 1, ySplit: 1 }],
   });
   sheet.columns = cols.map((c) => ({ key: c.key, width: c.width }));
   sheet.addRow(cols.map((c) => c.header));
@@ -268,6 +276,8 @@ function writeSummarySheet(wb, rows, filters, meta) {
   kpi('With at least one competitor match', withMatch.length);
   kpi('Match rate', pct(withMatch.length, rows.length), PCT);
   kpi('Reports still fresh', rows.filter((r) => r.fresh).length);
+  if (meta.unavailable) kpi('Not available on Tata CLIQ', meta.unavailable);
+  if (meta.duplicates) kpi('Duplicate rows in the upload', meta.duplicates);
   sheet.addRow([]);
 
   // Where the extremes actually sit, by platform — the portfolio version of
@@ -365,15 +375,26 @@ function writeSummarySheet(wb, rows, filters, meta) {
  * Pure and synchronous apart from exceljs's own serialisation — every number
  * here comes from an already-saved comparison, so nothing touches the network.
  */
-export async function buildWorkbook(rows, { filters = {}, ttlHours = 168 } = {}) {
+export async function buildWorkbook(rows, { filters = {}, ttlHours = 168, sheets = null } = {}) {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'PriceLens — Tata CLIQ Price Intelligence';
   wb.created = new Date();
 
-  const meta = { generatedAt: new Date().toISOString(), ttlHours };
-  const cols = comparisonColumns();
+  // `sheets` (an import): one comparison sheet per uploaded sheet, in the
+  // input's own order, products Tata CLIQ could not serve included.
+  // The summary counts products, not uploaded rows: repeats are left out.
+  const listed = (sheets ? sheets.flatMap((s) => s.rows) : rows).filter((r) => !r.duplicateOf);
+  const compared = listed.filter((r) => !r.unavailable);
+  const meta = { generatedAt: new Date().toISOString(), ttlHours, unavailable: listed.length - compared.length,
+    duplicates: sheets ? sheets.reduce((n, s) => n + s.rows.filter((r) => r.duplicateOf).length, 0) : 0 };
 
-  writeSummarySheet(wb, rows, filters, meta);
+  writeSummarySheet(wb, compared, filters, meta);
+  if (sheets) {
+    const cols = comparisonColumns({ source: true });
+    for (const s of sheets) writeComparisonSheet(wb, s.rows, /^summary$/i.test(s.name) ? `${s.name} (input)` : s.name, cols);
+    return wb.xlsx.writeBuffer();
+  }
+  const cols = comparisonColumns();
   // Two sheets only: the numbers, and the summary that frames them. An "Action
   // List" sheet used to repeat the undercut rows; it is a filter, not a
   // document — the Position column sorts to the same set in one click, and the

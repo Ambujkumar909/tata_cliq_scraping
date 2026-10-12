@@ -465,6 +465,8 @@ export interface ReviewItem {
   garmentScore: number | null;
   threshold: number | null;
   labelConflict: boolean;
+  /** CLIQ listings (sizes of one style) this pair stands for; one verdict covers them all. */
+  listings?: number;
   anchor: ReviewSide;
   candidate: ReviewSide;
   matchedAt: string;

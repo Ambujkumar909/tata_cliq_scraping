@@ -10,7 +10,7 @@ import { importJobs } from '../import/jobs.mjs';
 import { buildTemplate } from '../import/template.mjs';
 import { store } from '../store.mjs';
 import { buildWorkbook } from '../export/workbook.mjs';
-import { toExportRow } from '../export/rows.mjs';
+import { toExportRow, unavailableRow } from '../export/rows.mjs';
 import { config } from '../config.mjs';
 
 export default async function importRoutes(fastify) {
@@ -142,26 +142,36 @@ export default async function importRoutes(fastify) {
    * Rows are derived from the saved comparisons rather than stored on the job,
    * so the export reflects the current taxonomy and recommendation logic — the
    * comparison is the durable artefact, the spreadsheet is a rendering of it.
+   *
+   * One output sheet per uploaded sheet, one output row per uploaded row, in
+   * the upload's own order, so the export reads against the input line by
+   * line. A listing uploaded more than once is answered on every row, the
+   * repeats marked as duplicates of the first. A product Tata CLIQ could not
+   * serve keeps its row, marked not available, rather than vanishing.
    */
   fastify.get('/import/:id/export.xlsx', async (req, reply) => {
     const job = importJobs.get(req.params.id);
     if (!job) return reply.code(404).send({ error: 'job_not_found' });
 
-    const rows = [];
+    const bySheet = new Map();
     for (const item of job.items) {
-      if (item.status !== 'matched' && item.status !== 'no_match') continue;
-      const cmp = store.getComparison(item.id);
-      if (cmp) rows.push(toExportRow(cmp));
+      const cmp = item.status === 'matched' || item.status === 'no_match' ? store.getComparison(item.id) : null;
+      if (!cmp && item.status !== 'error') continue; // still pending, or its report has expired
+      const row = { ...(cmp ? toExportRow(cmp) : unavailableRow(item)), id: item.id };
+      const [first, ...repeats] = item.sourceRows?.length ? item.sourceRows : [item.row];
+      if (!bySheet.has(item.sheet)) bySheet.set(item.sheet, []);
+      bySheet.get(item.sheet).push({ ...row, sourceRow: first }, ...repeats.map((r) => ({ ...row, sourceRow: r, duplicateOf: first })));
     }
-    if (!rows.length) {
+    const sheets = [...bySheet].map(([name, rows]) => ({ name: name || 'Comparison', rows: rows.sort((a, b) => a.sourceRow - b.sourceRow) }));
+    if (!sheets.some((s) => s.rows.some((r) => !r.unavailable))) {
       return reply.code(409).send({
         error: 'nothing_to_export',
         message: 'This job has not produced any comparisons yet.',
       });
     }
 
-    rows.sort((a, b) => (b.priceGap ?? -Infinity) - (a.priceGap ?? -Infinity));
-    const buffer = await buildWorkbook(rows, {
+    const buffer = await buildWorkbook([], {
+      sheets,
       filters: { q: `Imported from ${job.filename}` },
       ttlHours: config.reportTtlHours,
     });

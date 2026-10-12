@@ -149,6 +149,21 @@ export function sizesOf(cmp) {
   return [...out].sort(compareSizes);
 }
 
+/**
+ * Export row for an imported product Tata CLIQ did not serve (delisted, or
+ * unreadable): listed so every input row is answered, with nothing to compare.
+ */
+export function unavailableRow(item) {
+  return {
+    id: item.id,
+    brand: item.brand ?? null,
+    title: item.title ?? 'Not available on Tata CLIQ',
+    competitors: Object.fromEntries(PLATFORMS.map(({ key }) => [key, {}])),
+    position: 'Not available',
+    unavailable: true,
+  };
+}
+
 /** Flatten one saved comparison into its export row. */
 export function toExportRow(cmp) {
   const a = cmp.anchor || {};
@@ -171,7 +186,9 @@ export function toExportRow(cmp) {
       title: matched ? m.product?.title ?? null : null,
       mrp: matched ? m.product?.mrp ?? null : null,
       price: matched ? m.product?.price ?? null : null,
-      discountPercent: matched ? round(m.product?.discountPercent) : null,
+      // A listing re-found by its id (the refresh lane) has a price and an MRP
+      // but no discount field: derive it, so the column is never blank beside a price.
+      discountPercent: matched ? round(m.product?.discountPercent ?? (m.product?.mrp > 0 && m.product?.price != null ? ((m.product.mrp - m.product.price) / m.product.mrp) * 100 : null)) : null,
       url: matched ? m.product?.url ?? null : null,
     };
   }

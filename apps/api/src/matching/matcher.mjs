@@ -121,12 +121,17 @@ const DEEP_SEARCH = process.env.DEEP_SEARCH !== 'false';
 const DEEP_OPTS = { myntra: { limit: 200, pages: 2 }, ajio: { limit: 100 } };
 const PHOTO_SWEEP_TOP = Number(process.env.PHOTO_SWEEP_TOP || 5);
 // Overruling the text needs near-certain pixels. Every true rescue measured
-// sat at 0.943–0.98; the one wrong one (slim vs relaxed plain chinos) at 0.907.
-const GATE_RESCUE_MIN = Number(process.env.GATE_RESCUE_MIN || 0.93);
-// A list-price gap this large raises the shape bar like a colour shift does:
-// no audited ditto (labelled 80, fresh batch) had one, and a wrong pair did
-// (23% gap, shape 0.900).
-const MRP_GAP_STRICT = Number(process.env.MRP_GAP_STRICT || 0.20);
+// sat at 0.943–0.98; the wrong ones at 0.907 (slim vs relaxed plain chinos)
+// and 0.9307 (bootcut vs straight jeans, same brand and list price).
+const GATE_RESCUE_MIN = Number(process.env.GATE_RESCUE_MIN || 0.94);
+// The same product carries the same list price on every site. A different one
+// (beyond rounding) demands near-certain shape: eye-checked on 71 auto-matched
+// styles of a mixed-category file, all 6 wrong shape matches had a different
+// MRP and sat under 0.96 (blazers, jeans, a leggings pack), against 1 ditto;
+// with the MRP equal, 0 of 17 under 0.96 were wrong. On the 160 labelled
+// products this moves 1 of 124 auto dittos to review.
+const MRP_SAME = Number(process.env.MRP_SAME || 0.005);
+const GARMENT_DITTO_MRP_DIFF = Number(process.env.GARMENT_DITTO_MRP_DIFF || 0.96);
 // Below the ditto threshold but at or above this, a pair is too close to call
 // and goes to a human; below it, it is a clear "no ditto". Measured on the 80
 // hand-labelled products: [0.85, 0.90) held 2 of the 3 dittos the automatic
@@ -153,7 +158,10 @@ const GARMENT_DE_REJECT = Number(process.env.GARMENT_DE_REJECT || 20);
 // both sat at shape 0.91 with Δe 7–8; no hand-labelled ditto was ever
 // verified above Δe 6, so this costs no audited recall.
 const GARMENT_DE_SHIFT = Number(process.env.GARMENT_DE_SHIFT || 6);
-const GARMENT_DITTO_SHIFTED = Number(process.env.GARMENT_DITTO_SHIFTED || 0.93);
+// 0.95, up from 0.93: a Levi's 512 matched another Levi's wash at exactly 0.93
+// with Δe 9 and the same MRP. Of the labelled auto pairs past Δe 6 and under
+// 0.95, 2 were not dittos and 1 was.
+const GARMENT_DITTO_SHIFTED = Number(process.env.GARMENT_DITTO_SHIFTED || 0.95);
 // SAME PHOTO: both sites using the identical studio shot is itself proof.
 // Two platforms crop and pad the same shot differently, which can hold the
 // garment-shape score at 0.87–0.90 on a true ditto. When the whole photo's
@@ -181,23 +189,29 @@ const SAME_PHOTO_HAMMING = Number(process.env.SAME_PHOTO_HAMMING || 8);
  * apart) AND garment colour within tolerance. No colour evidence never verifies.
  */
 const mrpGapOf = (a, c) => (a?.mrp && c?.mrp ? Math.abs(a.mrp - c.mrp) / Math.max(a.mrp, c.mrp) : 0);
-function garmentProves(g, threshold, { mrpGap = 0, floor = 0 } = {}) {
+export function garmentProves(g, threshold, { mrpGap = 0, floor = 0 } = {}) {
   const { score, dE } = g || {};
   let need = Math.max(threshold, floor);
   if (dE != null && dE > GARMENT_DE_SHIFT) need = Math.max(need, GARMENT_DITTO_SHIFTED);
-  if (mrpGap >= MRP_GAP_STRICT) need = Math.max(need, GARMENT_DITTO_SHIFTED);
+  if (mrpGap > MRP_SAME) need = Math.max(need, GARMENT_DITTO_MRP_DIFF);
   return { ok: score != null && dE != null && dE <= GARMENT_DE_MAX && score >= need, need };
 }
 
 /** Same studio shot on both sites: garment shape + colour + whole-photo fingerprint all agree. */
-function samePhotoProves(g, aSig, cSig) {
+// A plain dark garment on white fingerprints like any other in the same pose
+// (wide-leg black jeans "matched" a cropped pair at fingerprint 4), so the
+// proof also needs the same list price: all 7 audited same-photo dittos had it.
+// ponytail: an equal-MRP look-alike still passes (one seen, fingerprint 2); a
+// finer fingerprint than the 9x8 dHash is the upgrade if it recurs.
+function samePhotoProves(g, aSig, cSig, mrpGap = 0) {
   const h = hamming(aSig?.dhash, cSig?.dhash);
   return g?.score != null && g.score >= SAME_PHOTO_SHAPE && g.dE != null && g.dE <= SAME_PHOTO_DE
-    && h != null && h <= SAME_PHOTO_HAMMING;
+    && h != null && h <= SAME_PHOTO_HAMMING && !(mrpGap > MRP_SAME);
 }
 
 async function pickDitto(anchorCtx, sourceName, viable) {
-  const pinned = viable.find((v) => getVerdict(anchorCtx.product.id, sourceName, v.c.id)?.verdict === 'same');
+  // A reviewer's SAME on any size of this style (same hero photo) pins it here too.
+  const pinned = viable.find((v) => getVerdict(anchorCtx.product.id, sourceName, v.c.id, anchorCtx.product.image)?.verdict === 'same');
   if (pinned) return { best: pinned, verification: { level: 'human' } };
   const gallery = anchorCtx.garment;
   const th = learnedThresholds();
@@ -219,7 +233,7 @@ async function pickDitto(anchorCtx, sourceName, viable) {
     let g = await garmentScore(gallery, v.c.image, threshold);
     // The hero's own proofs come first: extra frames are only for a hero that
     // proves nothing (a same-photo hero must not be traded for a frame score).
-    const heroSamePhoto = g && samePhotoProves({ score: g.score, dE: g.dE }, anchorCtx.imageSig, v.candCtx?.imageSig);
+    const heroSamePhoto = g && samePhotoProves({ score: g.score, dE: g.dE }, anchorCtx.imageSig, v.candCtx?.imageSig, mrpGapOf(anchorCtx.product, v.c));
     if (CAND_FRAMES && g && !heroSamePhoto && g.score >= AUDIT_MIN_FOOTWEAR && g.score < threshold) {
       const hero = String(v.c.image).replace(/^https?:/, '');
       const others = (v.c.images || []).filter((u) => String(u).replace(/^https?:/, '') !== hero).slice(0, CAND_FRAMES);
@@ -237,7 +251,7 @@ async function pickDitto(anchorCtx, sourceName, viable) {
     const { ok, need } = garmentProves(v.garment, threshold, { mrpGap: mrpGapOf(anchorCtx.product, v.c), floor: viaFrame ? FRAME_VERIFY_MIN : 0 });
     if (ok && !(viaFrame && dE > GARMENT_DE_SHIFT)) return { best: v, verification: { level: 'verified', ...v.garment, threshold: need } };
     // The photo fingerprint is the HERO's, so it can only back a hero-frame score.
-    if (!viaFrame && samePhotoProves(v.garment, anchorCtx.imageSig, v.candCtx?.imageSig)) {
+    if (!viaFrame && samePhotoProves(v.garment, anchorCtx.imageSig, v.candCtx?.imageSig, mrpGapOf(anchorCtx.product, v.c))) {
       return { best: v, verification: { level: 'verified', ...v.garment, via: 'same_photo', photoHamming: v.ev.detail?.image?.hamming ?? null } };
     }
     if (score != null && (!top || score > top.garment.score)) top = v;
@@ -254,7 +268,10 @@ async function pickDitto(anchorCtx, sourceName, viable) {
   // look-alikes in the queue sat here and 0 of 6 dittos; of 36 audited dittos
   // only one ever shifted colour past Δe 6, and its shape passed (0.92).
   const shiftedLookalike = score < th.agree && dE != null && dE > GARMENT_DE_SHIFT;
-  const doubtful = score >= auditMin && !(dE != null && dE > GARMENT_DE_REJECT) && mrpGap < REVIEW_MRP_GAP && !shiftedLookalike;
+  // Weak shape AND a different list price, likewise: of the reviewed pairs
+  // under the gate with a different MRP, 15 were look-alikes and 1 a ditto.
+  const pricedLookalike = score < th.agree && mrpGap > MRP_SAME;
+  const doubtful = score >= auditMin && !(dE != null && dE > GARMENT_DE_REJECT) && mrpGap < REVIEW_MRP_GAP && !shiftedLookalike && !pricedLookalike;
   const level = doubtful ? 'review' : 'none';
   return { best: top, verification: { level, ...top.garment } };
 }
@@ -363,7 +380,7 @@ function enrichAnchor(anchor) {
 const NO_DITTO_OUTCOMES = new Set(['no_match', 'no_results', 'color_mismatch']);
 async function matchOne(anchorCtx, sourceName, opts) {
   const id = anchorCtx.product.id;
-  if (!getRegistry(id, sourceName)) {
+  if (!getRegistry(id, sourceName, anchorCtx.product.image)) {
     const neg = recentNoDitto(id, sourceName);
     if (neg) return { ...neg.outcome, fromMemory: true, checkedAt: neg.checkedAt };
   }
@@ -396,8 +413,8 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku }) 
   const sharedQs = queries.shared?.length ? queries.shared : queries;
   const specificQs = queries.specific ?? [];
 
-  const known = REFRESH_LANE ? getRegistry(anchor.id, sourceName) : null;
-  const fastC = known && getVerdict(anchor.id, sourceName, known.id)?.verdict !== 'different'
+  const known = REFRESH_LANE ? getRegistry(anchor.id, sourceName, anchor.image) : null;
+  const fastC = known && getVerdict(anchor.id, sourceName, known.id, anchor.image)?.verdict !== 'different'
     ? await SOURCES[sourceName].probe(known).catch(() => null) : null;
   let searched = !fastC;
   let pages = fastC ? [{ q: `registry:${known.id}`, candidates: [fastC] }] : await runQueries(sharedQs);
@@ -552,7 +569,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku }) 
     timing.enrichMs += Date.now() - t0; timing.enriched += out.length;
     // A pair a reviewer called DIFFERENT is never proposed again, however well it scores.
     const viable = out
-      .filter((x) => !x.rejected && getVerdict(anchor.id, sourceName, x.c.id)?.verdict !== 'different')
+      .filter((x) => !x.rejected && getVerdict(anchor.id, sourceName, x.c.id, anchor.image)?.verdict !== 'different')
       .sort((a, b) => (b.ev.score ?? 0) - (a.ev.score ?? 0));
     if (!viable.length) return null;
     const t1 = Date.now();
@@ -586,9 +603,9 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku }) 
   // same products flip between runs on search noise alone). Re-fetch the
   // remembered listing live and put it through the same check; a reviewer's
   // SAME pins it, anything else must re-verify on today's photos.
-  const remembered = getRegistry(anchor.id, sourceName);
+  const remembered = getRegistry(anchor.id, sourceName, anchor.image);
   if (remembered && !proven(result?.verification)
-    && getVerdict(anchor.id, sourceName, remembered.id)?.verdict !== 'different') {
+    && getVerdict(anchor.id, sourceName, remembered.id, anchor.image)?.verdict !== 'different') {
     let c = byId.get(remembered.id);
     if (!c) {
       c = await SOURCES[sourceName].probe(remembered).catch(() => null);
@@ -646,7 +663,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku }) 
     const examined = new Set(scored.map((x) => x.c.id));
     const rest = [...byId.values()].filter((c) => !examined.has(c.id))
       .map((c) => ({ c, g: hardGates(anchor, c) }))
-      .filter((x) => x.g.pass && getVerdict(anchor.id, sourceName, x.c.id)?.verdict !== 'different');
+      .filter((x) => x.g.pass && getVerdict(anchor.id, sourceName, x.c.id, anchor.image)?.verdict !== 'different');
     if (rest.length) {
       const t0 = Date.now();
       const pre = (await rank(rest)).slice(0, PHOTO_SWEEP_N);
@@ -674,7 +691,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku }) 
   if (!proven(result?.verification) && anchorCtx.garment?.size) {
     const soft = [...byId.values()].map((c) => ({ c, g: hardGates(anchor, c) }))
       .filter((x) => !x.g.pass && x.g.reasons.brand.ok && x.g.reasons.gender.ok
-        && getVerdict(anchor.id, sourceName, x.c.id)?.verdict !== 'different');
+        && getVerdict(anchor.id, sourceName, x.c.id, anchor.image)?.verdict !== 'different');
     if (soft.length) {
       const t0 = Date.now();
       const th = learnedThresholds();
@@ -693,7 +710,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku }) 
         // vs navy checked trousers: fingerprint 3, shape 0.915), so overruling
         // the text through the same-photo proof still needs the rescue floor.
         if (g?.score >= GATE_RESCUE_MIN
-          && samePhotoProves(g, anchorCtx.imageSig, await fetchImageSignature(x.c.image, { region: anchorCtx.imageRegion }))) {
+          && samePhotoProves(g, anchorCtx.imageSig, await fetchImageSignature(x.c.image, { region: anchorCtx.imageRegion }), mrpGapOf(anchor, x.c))) {
           win = { x, g, labelConflict, need, via: 'gate_rescue_same_photo' }; break;
         }
       }
@@ -735,7 +752,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku }) 
     timing.detailMs = Date.now() - t0;
   }
   const dittoProven = proven(verification);
-  if (dittoProven) rememberDitto(anchor.id, sourceName, best.c, verification).catch(() => {});
+  if (dittoProven) rememberDitto(anchor.id, sourceName, best.c, verification, { photo: anchor.image }).catch(() => {});
 
   // A look-alike is not a match. Report "no ditto" and keep the nearest
   // candidate for reference — never present it as the same product.
@@ -897,6 +914,23 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku }) 
  * Match one CLIQ anchor against every competitor source.
  * Anchor PDP + image signature are fetched ONCE and shared across sources.
  */
+/**
+ * A comparison's headline numbers, derived from its competitors. Re-derived
+ * whenever a reviewer changes a pair: a rejected match that still counted as
+ * "matched" put 24 unmatched products into a report's match rate.
+ */
+export function summarize(anchorPrice, competitors) {
+  const prices = { tatacliq: anchorPrice };
+  for (const [n, m] of Object.entries(competitors)) if (m?.status === 'matched') prices[n] = m.product.price;
+  const numeric = Object.entries(prices).filter(([, v]) => typeof v === 'number');
+  const cheapest = numeric.length ? numeric.reduce((a, b) => (b[1] < a[1] ? b : a)) : null;
+  return {
+    prices,
+    cheapest: cheapest ? { platform: cheapest[0], price: cheapest[1] } : null,
+    matchedCount: Object.values(competitors).filter((m) => m?.status === 'matched').length,
+  };
+}
+
 export async function matchAnchor(anchorRaw, { minScore = 0.58, strictSku = true } = {}) {
   const tStart = Date.now();
   const anchor = enrichAnchor(anchorRaw);
@@ -946,10 +980,6 @@ export async function matchAnchor(anchorRaw, { minScore = 0.58, strictSku = true
   const competitors = {};
   names.forEach((n, i) => (competitors[n] = settled[i]));
 
-  const prices = { tatacliq: anchor.price };
-  for (const n of names) if (competitors[n].status === 'matched') prices[n] = competitors[n].product.price;
-  const numeric = Object.entries(prices).filter(([, v]) => typeof v === 'number');
-  const cheapest = numeric.length ? numeric.reduce((a, b) => (b[1] < a[1] ? b : a)) : null;
 
   // Size-chart agreement across platforms. Only MATCHED competitors take part —
   // measuring the anchor against a listing we did not prove is the same SKU
@@ -1002,11 +1032,7 @@ export async function matchAnchor(anchorRaw, { minScore = 0.58, strictSku = true
     },
     competitors,
     sizeChart,
-    summary: {
-      prices,
-      cheapest: cheapest ? { platform: cheapest[0], price: cheapest[1] } : null,
-      matchedCount: names.filter((n) => competitors[n].status === 'matched').length,
-    },
+    summary: summarize(anchor.price, competitors),
     matchedAt: new Date().toISOString(),
     timing: { anchorMs, totalMs: Date.now() - tStart },
   };
