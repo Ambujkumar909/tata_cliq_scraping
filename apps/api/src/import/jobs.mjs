@@ -14,6 +14,7 @@
  *     patience, not our CPU.
  */
 import { store } from '../store.mjs';
+import { suggestDitto } from '../matching/registry.mjs';
 import { matchAnchor } from '../matching/matcher.mjs';
 import { resolveOrFetchAnchor, anchorErrorMessage } from '../lib/anchor.mjs';
 import { persistence } from '../cache/persistence.mjs';
@@ -207,6 +208,11 @@ class ImportJobs {
         item.cached = true;
         job.fromCache++;
       } else {
+        // A competitor URL in the sheet is a listing to look at first (and
+        // still to prove), not just something to compare the answer with.
+        for (const [platform, url] of Object.entries(item.hints || {})) {
+          if (platform === 'myntra' || platform === 'ajio') await suggestDitto(item.id, platform, url, anchor.image);
+        }
         cmp = await matchAnchor(anchor, {
           minScore: config.matchMinScore,
           strictSku: config.strictSku,

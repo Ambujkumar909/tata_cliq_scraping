@@ -20,13 +20,31 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const DIR = process.env.CACHE_DIR || resolve(__dirname, '..', '..', 'data');
 const FILE = resolve(DIR, 'verdicts.json');
 
+/**
+ * The identity of a competitor listing. Ajio's search "code" is a size-level
+ * SKU (469765305003) that changes with stock, while the listing is its URL
+ * code (469765305_white): on a re-run a reviewer-confirmed pair came back for
+ * review, and a rejected one could have, under another size's code.
+ * `cand` is a candidate/product/registry entry ({ id, url }) or a bare id.
+ */
+export function listingKey(platform, cand) {
+  const id = cand && typeof cand === 'object' ? cand.id : cand;
+  const code = platform === 'ajio' && cand && typeof cand === 'object' ? /\/p\/([A-Za-z0-9_-]+)/.exec(String(cand.url || ''))?.[1] : null;
+  return code ? code.toLowerCase() : String(id);
+}
+
 // key: `${cliqId}|${platform}|${candidateId}`
 const verdicts = new Map();
+const byListing = new Map(); // `${cliqId}|${platform}|${listing}` -> verdict
 // CLIQ lists each size of a style as its own listing with the same photos, so
 // a verdict on one listing is the verdict for its siblings: without this a
 // look-alike rejected on two sizes came straight back on the other two.
 const byPhoto = new Map(); // `${photo}|${platform}|${candidateId}` -> verdict
-const index = (v) => { if (v.photo) byPhoto.set(`${v.photo}|${v.platform}|${v.candidateId}`, v); };
+const index = (v) => {
+  v.listing ??= listingKey(v.platform, { id: v.candidateId, url: v.candidate?.url });
+  byListing.set(`${v.cliqId}|${v.platform}|${v.listing}`, v);
+  if (v.photo) byPhoto.set(`${v.photo}|${v.platform}|${v.listing}`, v);
+};
 try {
   if (existsSync(FILE)) for (const v of JSON.parse(readFileSync(FILE, 'utf8'))) { verdicts.set(key(v), v); index(v); }
 } catch (err) {
@@ -47,8 +65,9 @@ function flush() {
 }
 
 /** This listing's verdict on the candidate, or (given the listing's hero `photo`) a sibling listing's. */
-export function getVerdict(cliqId, platform, candidateId, photo = null) {
-  return verdicts.get(`${cliqId}|${platform}|${candidateId}`) || (photo && byPhoto.get(`${photo}|${platform}|${candidateId}`)) || null;
+export function getVerdict(cliqId, platform, cand, photo = null) {
+  const listing = listingKey(platform, cand);
+  return byListing.get(`${cliqId}|${platform}|${listing}`) || (photo && byPhoto.get(`${photo}|${platform}|${listing}`)) || null;
 }
 
 /** Verdicts recorded before photos were kept learn theirs from the saved comparisons. */
@@ -69,6 +88,7 @@ export async function recordVerdict({ cliqId, platform, candidateId, verdict, ga
   }
   const v = {
     cliqId, platform, candidateId: String(candidateId), verdict, photo,
+    listing: listingKey(platform, { id: candidateId, url: candidate?.url }),
     garmentScore: typeof garmentScore === 'number' ? garmentScore : null,
     labelConflict: Boolean(labelConflict),
     // What the engine had decided for this pair, and on which evidence: only

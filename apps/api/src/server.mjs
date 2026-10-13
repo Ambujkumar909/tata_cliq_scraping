@@ -20,6 +20,7 @@ import { assertSecureConfig, authorized, isScrape, SECURITY_HEADERS } from './li
 import { backfillRegistry } from './matching/registry.mjs';
 import { tagVerdictPhotos } from './matching/verdicts.mjs';
 import { summarize } from './matching/matcher.mjs';
+import { adoptListingStock } from './matching/listing-stock.mjs';
 
 // Scraping routes share their own, much smaller budget (see lib/security.mjs).
 const SCRAPE_RATE_MAX = Number(process.env.SCRAPE_RATE_MAX || 60);
@@ -87,6 +88,7 @@ async function main() {
   const seeded = await backfillRegistry(store.comparisons);
   if (seeded) console.log(`[registry] seeded ${seeded} proven dittos from saved comparisons`);
   await tagVerdictPhotos(store.comparisons);
+  await adoptListingStock(store.comparisons);
   // A summary is derived; comparisons saved before reviewer verdicts re-derived
   // it can carry a stale match count.
   for (const [id, cmp] of store.comparisons) {

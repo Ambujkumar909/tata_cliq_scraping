@@ -49,3 +49,13 @@ test('a comparison summary follows its competitors (a rejected match no longer c
   assert.deepEqual(summarize(1999, { myntra, ajio: { status: 'no_match' } }), { prices: { tatacliq: 1999, myntra: 1799 }, cheapest: { platform: 'myntra', price: 1799 }, matchedCount: 1 });
   assert.deepEqual(summarize(1999, { myntra: { status: 'no_match', rejectedBy: 'human_rejected' }, ajio: { status: 'no_match' } }), { prices: { tatacliq: 1999 }, cheapest: { platform: 'tatacliq', price: 1999 }, matchedCount: 0 });
 });
+
+test('an Ajio verdict follows the listing, whichever size the search leads with', async () => {
+  const url = 'https://www.ajio.com/puma-ferrari-ca-pro-leather-sneakers/p/469765305_white';
+  await recordVerdict({ cliqId: 'MP600', platform: 'ajio', candidateId: '469765305003', verdict: 'same', candidate: { url } });
+  assert.equal(getVerdict('MP600', 'ajio', { id: '469765305001', url })?.verdict, 'same', 'same listing, another size code');
+  assert.equal(getVerdict('MP600', 'ajio', { id: '469765305001', url: 'https://www.ajio.com/x/p/469765305_black' }), null, 'another colourway is another listing');
+  assert.equal(getVerdict('MP600', 'ajio', '469765305001'), null, 'a bare id with no URL is only itself');
+  await recordVerdict({ cliqId: 'MP601', platform: 'myntra', candidateId: '35062259', verdict: 'different', candidate: { url: 'https://www.myntra.com/x/35062259/buy' } });
+  assert.equal(getVerdict('MP601', 'myntra', { id: '35062259', url: 'https://www.myntra.com/y/35062259/buy' })?.verdict, 'different', 'Myntra listings are their style id');
+});

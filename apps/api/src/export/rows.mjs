@@ -14,6 +14,7 @@
  * spreadsheet can never drift from the screen.
  */
 import { detectGarment, detectGender, stripBrand } from '../lib/normalize.mjs';
+import { getListingStock } from '../matching/listing-stock.mjs';
 import { buildReport } from '../matching/report.mjs';
 import { isFresh, ageHours } from '../cache/persistence.mjs';
 
@@ -210,8 +211,8 @@ export function toExportRow(cmp) {
       // Per-size stock read off the product page (handed in for Ajio, whose
       // page refuses the engine; on the size chart for Myntra), else the sizes
       // the search listing names.
-      sizes: matched ? sizeAvailability(m.product?.stock?.length ? m.product.stock
-        : m.product?.sizeGuide?.table?.length ? m.product.sizeGuide.table : m.product?.sizes) : null,
+      sizes: matched ? sizeAvailability(getListingStock(key, m.product)?.sizes
+        ?? (m.product?.sizeGuide?.table?.length ? m.product.sizeGuide.table : m.product?.sizes)) : null,
     };
   }
 

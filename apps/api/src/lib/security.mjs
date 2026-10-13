@@ -30,7 +30,7 @@ export function authorized(url, header, token = process.env.API_TOKEN || '') {
  * Routes that make us scrape Myntra/Ajio/CLIQ. Their budget is separate and
  * far smaller: a burst here is what gets our IP banned by the bot walls.
  */
-const SCRAPE = /^\/api\/(resolve\b|products\/[^/?]+\/(match|prefetch)\b|import\/?(\?|$)|import\/[^/]+\/resume\b|charts\/harvest\b)|[?&]refresh=true\b/;
+const SCRAPE = /^\/api\/(resolve\b|products\/[^/?]+\/(match|prefetch|suggest)\b|import\/?(\?|$)|import\/[^/]+\/resume\b|charts\/harvest\b)|[?&]refresh=true\b/;
 export const isScrape = (url) => SCRAPE.test(url);
 
 export const SECURITY_HEADERS = {

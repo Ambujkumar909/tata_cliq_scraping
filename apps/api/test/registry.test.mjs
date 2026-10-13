@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 process.env.CACHE_DIR = mkdtempSync(join(tmpdir(), 'pl-registry-'));
-const { admits, rememberDitto, getRegistry, forgetDitto } = await import('../src/matching/registry.mjs');
+const { admits, rememberDitto, getRegistry, forgetDitto, rememberNoDitto, recentNoDitto, forgetNoDitto, suggestDitto } = await import('../src/matching/registry.mjs');
 const c = { id: '42293150', url: 'https://www.myntra.com/42293150', brand: 'Allen Solly', title: 'Men Trousers', image: 'x.jpg', mrp: 4299 };
 
 test('admission is stricter than verification', () => {
@@ -69,4 +69,27 @@ test('a sibling listing (same hero photo) inherits the remembered ditto', async 
   assert.equal(getRegistry('MP8', 'ajio'), null, 'no photo, no inheritance');
   await forgetDitto('MP7', 'ajio');
   assert.equal(getRegistry('MP8', 'ajio', photo), null, 'a reviewer DIFFERENT removes it for siblings too');
+});
+
+test('a clean "no ditto" is remembered for every size of the style (same hero photo)', async () => {
+  const photo = 'https://img.tatacliq.com/images/i/MP20_1.jpeg';
+  await rememberNoDitto('MP20', 'myntra', { status: 'no_match', query: 'nike women sandals' }, 'nike women sandals', photo);
+  assert.equal(recentNoDitto('MP21', 'myntra', Date.now(), photo)?.asked, 'nike women sandals', 'a sibling size is answered from memory');
+  assert.equal(recentNoDitto('MP21', 'ajio', Date.now(), photo), null, 'per platform');
+  assert.equal(recentNoDitto('MP21', 'myntra'), null, 'no photo, no inheritance');
+  assert.equal(recentNoDitto('MP21', 'myntra', Date.now() + 8 * 86_400_000, photo), null, 'and it still expires');
+  await rememberDitto('MP22', 'myntra', { ...c, id: '99', url: 'https://www.myntra.com/99' }, { level: 'verified', score: 0.97, dE: 1 }, { photo });
+  assert.equal(recentNoDitto('MP21', 'myntra', Date.now(), photo), null, 'a ditto found on any size clears it');
+  await forgetNoDitto('MP20', 'myntra');
+});
+
+test('a pointed-at listing is looked at first, and never outranks a proven one', async () => {
+  const hint = await suggestDitto('MP30', 'myntra', 'https://www.myntra.com/Trolley-Bag/Tommy+Hilfiger/x/35062259/buy?utm=1');
+  assert.deepEqual([hint.id, hint.state, hint.url.endsWith('/35062259/buy')], ['35062259', 'hint', true]);
+  assert.equal(getRegistry('MP30', 'myntra').id, '35062259', 'the refresh lane will probe it');
+  assert.equal((await suggestDitto('MP31', 'ajio', 'https://www.ajio.com/puma-ferrari/p/469765305_white')).id, '469765305_white');
+  assert.equal(await suggestDitto('MP32', 'myntra', 'https://www.myntra.com/tommy-hilfiger'), null, 'not a product page');
+  await rememberDitto('MP33', 'myntra', c, { level: 'verified', score: 0.97, dE: 1 });
+  assert.equal((await suggestDitto('MP33', 'myntra', 'https://www.myntra.com/x/999999/buy')).id, '42293150', 'a proven listing stays');
+  assert.ok(!admits({ level: 'review', score: 0.9 }), 'and a hint is admitted to nothing by itself');
 });

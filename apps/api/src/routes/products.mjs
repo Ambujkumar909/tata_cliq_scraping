@@ -4,6 +4,8 @@ import { buildReport } from '../matching/report.mjs';
 import { parseCliqProductId, fetchCliqAnchor } from '../sources/tatacliq.mjs';
 import { ageHours } from '../cache/persistence.mjs';
 import { config } from '../config.mjs';
+import { setListingStock } from '../matching/listing-stock.mjs';
+import { suggestDitto } from '../matching/registry.mjs';
 
 export default async function productRoutes(fastify) {
   /**
@@ -163,6 +165,21 @@ export default async function productRoutes(fastify) {
     return { ...buildReport(cmp), ...provenance(cmp, cached) };
   });
 
+  /**
+   * "It is on Myntra, here": hand the engine a competitor listing to check for
+   * this product. The listing is fetched and has to pass the same proof as any
+   * other; this only makes sure it is looked at. Returns the fresh comparison.
+   */
+  fastify.post('/products/:id/suggest', async (req, reply) => {
+    const anchor = await store.resolve(req.params.id);
+    if (!anchor) return reply.code(404).send({ error: 'product_not_found' });
+    const url = String(req.body?.url || '');
+    const platform = /(^|\.)myntra\.com\//.test(url.replace(/^https?:\/\//, '')) ? 'myntra' : /(^|\.)ajio\.com\//.test(url.replace(/^https?:\/\//, '')) ? 'ajio' : null;
+    const hint = platform && await suggestDitto(anchor.id, platform, url, anchor.image);
+    if (!hint) return reply.code(400).send({ error: 'bad_listing_url', message: 'Give a Myntra or Ajio product page URL.' });
+    return startMatch(anchor);
+  });
+
   // Force a fresh live match (bypasses the saved-comparison cache, but still
   // joins an already-running match — that one IS fresh by definition).
   fastify.post('/products/:id/match', async (req, reply) => {
@@ -176,9 +193,8 @@ export default async function productRoutes(fastify) {
    *
    * Ajio publishes sizes on the product page only, and that page refuses the
    * engine's requests, so the size list has to be read in a browser and handed
-   * in. It is stored on every saved comparison matched to that listing.
-   * shortcut: lives on the saved comparison, so a re-match of the product drops
-   * it; keep a per-listing store if these are ever read on a schedule.
+   * in. It is kept per listing (matching/listing-stock.mjs), so it survives a
+   * re-match and serves every CLIQ size that points at the listing.
    */
   fastify.post('/listings/:platform/:id/sizes', async (req, reply) => {
     const { platform, id } = req.params;
@@ -188,13 +204,14 @@ export default async function productRoutes(fastify) {
     if (!['myntra', 'ajio'].includes(platform) || !sizes.length || sizes.length > 60) {
       return reply.code(400).send({ error: 'bad_sizes', message: 'platform must be myntra or ajio, with 1-60 sizes of { size, available }.' });
     }
-    let updated = 0;
-    for (const [cliqId, cmp] of store.comparisons) {
+    // File it under the listing (its URL code on Ajio), which the id given may
+    // be one size of; the saved comparisons know the URL.
+    let updated = 0, listing = id;
+    for (const [, cmp] of store.comparisons) {
       const m = cmp?.competitors?.[platform];
-      if (m?.status !== 'matched' || String(m.product?.id) !== String(id)) continue;
-      store.setComparison(cliqId, { ...cmp, competitors: { ...cmp.competitors, [platform]: { ...m, product: { ...m.product, stock: sizes, stockAt: new Date().toISOString() } } } });
-      updated++;
+      if (m?.status === 'matched' && String(m.product?.id) === String(id)) { updated++; listing = m.product; }
     }
+    await setListingStock(platform, listing, sizes);
     return { ok: true, updated };
   });
 

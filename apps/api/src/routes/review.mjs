@@ -3,7 +3,7 @@
  * resolve them (and teach the matcher — see matching/verdicts.mjs).
  */
 import { store } from '../store.mjs';
-import { getVerdict, recordVerdict, listVerdicts, learnedThresholds } from '../matching/verdicts.mjs';
+import { getVerdict, recordVerdict, listVerdicts, learnedThresholds, listingKey } from '../matching/verdicts.mjs';
 import { rememberDitto, forgetDitto } from '../matching/registry.mjs';
 import { summarize } from '../matching/matcher.mjs';
 
@@ -12,7 +12,7 @@ const PLATFORMS = { myntra: 'Myntra', ajio: 'Ajio' };
 // One CLIQ style is often several listings (one per size) sharing the same
 // photos, so the engine lands on the same candidate for each. A reviewer sees
 // that pair once; the verdict is applied to every sibling.
-const pairKey = (cmp, platform, m) => `${platform}|${m.product.id}|${cmp.anchor?.image}`;
+const pairKey = (cmp, platform, m) => `${platform}|${listingKey(platform, m.product)}|${cmp.anchor?.image}`;
 function siblingsOf(cliqId, platform) {
   const cmp = store.getComparison(cliqId), m = cmp?.competitors?.[platform];
   if (!m?.product?.id) return [];
@@ -29,7 +29,7 @@ function queue() {
   for (const [id, cmp] of store.comparisons) {
     for (const [platform, m] of Object.entries(cmp?.competitors || {})) {
       if (m?.status !== 'matched' || m.verification?.level !== 'review' || !m.product?.id) continue;
-      if (getVerdict(id, platform, m.product.id, cmp.anchor?.image)) continue;
+      if (getVerdict(id, platform, m.product, cmp.anchor?.image)) continue;
       const dup = seen.get(pairKey(cmp, platform, m));
       if (dup) { dup.listings++; continue; }
       items.push({

@@ -187,12 +187,18 @@ async function gatewayPage(query, offset, rows, attempt = 1) {
 // a 97-hit query, default + new + discount + popularity covered all 97, and a
 // ditto absent from the default 38 sat at #6 under sort=new. `pages` therefore
 // buys depth here the way it does on the gateway.
+// A narrow result set is read to the end even at depth 1, and a deep search
+// reads every order: a burgundy trolley bag sat only under sort=discount (#1 of
+// 17 for its own colour-narrowed query, absent from the default 15).
 const HTML_SORTS = ['', 'new', 'discount'];
+const HTML_SMALL_SET = 150;
 async function htmlFallback(query, limit, pages = 1) {
   const slug = encodeURIComponent(query.trim()).replace(/%20/g, '-');
   const byId = new Map();
   let total = 0;
-  for (const sort of HTML_SORTS.slice(0, Math.max(1, pages))) {
+  const depth = pages > 1 ? HTML_SORTS.length : 1;
+  for (const [i, sort] of HTML_SORTS.entries()) {
+    if (i >= depth && !(total > 0 && total <= HTML_SMALL_SET)) break;
     const res = await fetchWithTimeout(`https://www.myntra.com/${slug}?rawQuery=${encodeURIComponent(query.trim())}${sort ? `&sort=${sort}` : ''}`, {
       headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.myntra.com/' },
     });
@@ -202,7 +208,8 @@ async function htmlFallback(query, limit, pages = 1) {
     for (const p of data?.searchData?.results?.products || []) if (p.productId && !byId.has(String(p.productId))) byId.set(String(p.productId), mapProduct(p));
     if (byId.size >= total) break; // already have the whole result set
   }
-  return { total: total || byId.size, candidates: [...byId.values()].slice(0, limit) };
+  // `fallback`: this view is the storefront's top slices, not the search API.
+  return { total: total || byId.size, candidates: [...byId.values()].slice(0, limit), fallback: true };
 }
 
 // ── Detail (PDP) tier ─────────────────────────────────────────
@@ -310,7 +317,9 @@ function extractSizeGuide(d) {
 export async function probeMyntraListing(entry) {
   const d = await fetchMyntraDetailLive({ url: entry.url });
   if (!d.available || d.price == null) return null;
-  return { source: 'myntra', ...entry.listing, id: entry.id, url: entry.url, price: d.price, mrp: d.mrp ?? entry.listing.mrp, currency: 'INR', inStock: d.inStock };
+  // A hinted listing has no snapshot yet: its identity comes off the page.
+  const known = entry.listing?.title ? entry.listing : { brand: d.brand, title: d.title, color: d.color, gender: d.gender, image: d.images?.[0] ?? null, images: d.images ?? [] };
+  return { source: 'myntra', ...known, id: entry.id, url: entry.url, price: d.price, mrp: d.mrp ?? known.mrp, currency: 'INR', inStock: d.inStock, sizes: [], inventory: [] };
 }
 
 export async function fetchMyntraDetail(product, opts = {}) {
@@ -369,6 +378,9 @@ async function fetchMyntraDetailLive(product, { timeoutMs } = {}) {
 
     return {
       available: true,
+      title: d.name || null,
+      brand: d.brand?.name || null,
+      color: d.baseColour || null,
       description,
       styleNote: descriptors.style_note || null,
       sizeFitDesc: descriptors.size_fit_desc || null,

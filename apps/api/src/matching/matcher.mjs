@@ -33,7 +33,7 @@ import {
 import { hardGates, cheapEvidence, fullEvidence, classify, explain } from './evidence.mjs';
 import { fetchImageSignature, regionForGarment, hamming, imageSimilarity } from '../lib/imagesim.mjs';
 import { canonicalAttributes, contentQuality } from '../lib/attributes.mjs';
-import { anchorGallery, garmentScore, garmentScoreFrames, garmentVector } from '../lib/garmentsim.mjs';
+import { anchorGallery, garmentScore, garmentScoreFrames, garmentVector, sharedPhotos } from '../lib/garmentsim.mjs';
 import { getVerdict, learnedThresholds } from './verdicts.mjs';
 
 const SOURCES = {
@@ -211,7 +211,7 @@ function samePhotoProves(g, aSig, cSig, mrpGap = 0) {
 
 async function pickDitto(anchorCtx, sourceName, viable) {
   // A reviewer's SAME on any size of this style (same hero photo) pins it here too.
-  const pinned = viable.find((v) => getVerdict(anchorCtx.product.id, sourceName, v.c.id, anchorCtx.product.image)?.verdict === 'same');
+  const pinned = viable.find((v) => getVerdict(anchorCtx.product.id, sourceName, v.c, anchorCtx.product.image)?.verdict === 'same');
   if (pinned) return { best: pinned, verification: { level: 'human' } };
   const gallery = anchorCtx.garment;
   const th = learnedThresholds();
@@ -234,9 +234,11 @@ async function pickDitto(anchorCtx, sourceName, viable) {
     // The hero's own proofs come first: extra frames are only for a hero that
     // proves nothing (a same-photo hero must not be traded for a frame score).
     const heroSamePhoto = g && samePhotoProves({ score: g.score, dE: g.dE }, anchorCtx.imageSig, v.candCtx?.imageSig, mrpGapOf(anchorCtx.product, v.c));
+    let frames = null; // the candidate's other photos, once they have been read
     if (CAND_FRAMES && g && !heroSamePhoto && g.score >= AUDIT_MIN_FOOTWEAR && g.score < threshold) {
       const hero = String(v.c.image).replace(/^https?:/, '');
       const others = (v.c.images || []).filter((u) => String(u).replace(/^https?:/, '') !== hero).slice(0, CAND_FRAMES);
+      frames = others;
       const more = others.length ? await garmentScoreFrames(gallery, others, threshold) : null;
       if (more && more.score > g.score) g = { score: more.score, dE: more.dE, frame: more.frame };
     }
@@ -253,6 +255,21 @@ async function pickDitto(anchorCtx, sourceName, viable) {
     // The photo fingerprint is the HERO's, so it can only back a hero-frame score.
     if (!viaFrame && samePhotoProves(v.garment, anchorCtx.imageSig, v.candCtx?.imageSig, mrpGapOf(anchorCtx.product, v.c))) {
       return { best: v, verification: { level: 'verified', ...v.garment, via: 'same_photo', photoHamming: v.ev.detail?.image?.hamming ?? null } };
+    }
+    // SHARED PHOTOS: the same pictures in both galleries is the photoshoot
+    // itself, proof that needs no garment in the frame (a trolley bag whose
+    // marketing shots are identical on both sites scored 0.92 on shape and
+    // waited for review). Only on photos already read for the shape check; the
+    // same list price and no colour disagreement are required with it.
+    if (frames && !labelConflict && mrpGapOf(anchorCtx.product, v.c) <= MRP_SAME && !(dE != null && dE > GARMENT_DE_MAX)) {
+      // Counted on the photos already in hand. One shared photo found and the
+      // shape check stopped before reading the rest: fingerprint the remaining
+      // few (a download each, no model run) rather than send the pair to review.
+      let shared = await sharedPhotos(gallery, [v.c.image, ...frames]);
+      if (shared.close === 1 && !shared.exact) shared = await sharedPhotos(gallery, [v.c.image, ...frames], { complete: true });
+      if (shared.exact >= 1 || shared.close >= 2) {
+        return { best: v, verification: { level: 'verified', ...v.garment, via: 'shared_photos', sharedPhotos: shared.close } };
+      }
     }
     if (score != null && (!top || score > top.garment.score)) top = v;
   }
@@ -378,23 +395,51 @@ function enrichAnchor(anchor) {
 // (every round runs) and change the least. Outcomes from a search that
 // errored or was blocked are never remembered.
 const NO_DITTO_OUTCOMES = new Set(['no_match', 'no_results', 'color_mismatch']);
+// An import hands over every size of a style, sometimes side by side. The
+// second listing waits for the first, then takes its fast lane (the registry's
+// refresh lane or the no-ditto memory, both shared by photo) instead of
+// repeating the same searches and photo checks concurrently.
+const inFlight = new Map(); // `${photo}|${platform}` -> the first listing's run
 async function matchOne(anchorCtx, sourceName, opts) {
+  const key = anchorCtx.product.image ? `${anchorCtx.product.image}|${sourceName}` : null;
+  if (key && inFlight.has(key)) await inFlight.get(key).catch(() => {});
+  const run = matchOneListing(anchorCtx, sourceName, opts);
+  if (key && !inFlight.has(key)) {
+    inFlight.set(key, run);
+    run.catch(() => {}).finally(() => { if (inFlight.get(key) === run) inFlight.delete(key); });
+  }
+  return run;
+}
+async function matchOneListing(anchorCtx, sourceName, opts) {
   const id = anchorCtx.product.id;
+  // The memory answers the questions that were asked then. When the engine
+  // would ask something else now (a better query), it has not been answered.
+  const asked = [...buildQueries(anchorCtx.product)].join(' | ');
   if (!getRegistry(id, sourceName, anchorCtx.product.image)) {
-    const neg = recentNoDitto(id, sourceName);
-    if (neg) return { ...neg.outcome, fromMemory: true, checkedAt: neg.checkedAt };
+    const neg = recentNoDitto(id, sourceName, Date.now(), anchorCtx.product.image);
+    if (neg && String(neg.asked ?? neg.outcome?.query ?? '').startsWith(asked)) return { ...neg.outcome, fromMemory: true, checkedAt: neg.checkedAt };
   }
   const { searchOk, ...out } = await matchOnePlatform(anchorCtx, sourceName, opts);
-  if (NO_DITTO_OUTCOMES.has(out.status) && searchOk) rememberNoDitto(id, sourceName, out).catch(() => {});
+  if (NO_DITTO_OUTCOMES.has(out.status) && searchOk) rememberNoDitto(id, sourceName, out, asked, anchorCtx.product.image, searchOk === 'fallback' ? 1 : null).catch(() => {});
   else if (out.status === 'matched') forgetNoDitto(id, sourceName).catch(() => {});
   return out;
 }
 
 async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku }) {
   const anchor = anchorCtx.product;
-  const searchOk = () => pages.length > 0 && pages.every((p) => !p.error && !p.blocked && Array.isArray(p.candidates));
   const { search, detail: fetchDetail } = SOURCES[sourceName];
   const queries = buildQueries(anchor);
+  // A search worth remembering as "no ditto": every query answered, by the
+  // search API (not the storefront fallback's top slices), and asking for a
+  // product type. A Tommy Hilfiger trolley bag was "not on Myntra" for 7 days
+  // on a fallback search for "tommy hilfiger men".
+  // Graded: 'api' is remembered for the full NO_DITTO_DAYS; 'fallback' (some
+  // answer came from the storefront's top slices) only until the next day, when
+  // the search API usually answers again. Skipping it outright would re-search
+  // every such pair on every run of the same day.
+  const searchOk = () => (queries.typed !== false && pages.length > 0
+    && pages.every((p) => !p.error && !p.blocked && Array.isArray(p.candidates))
+    ? (pages.some((p) => p.fallback) ? 'fallback' : 'api') : false);
   const tSearch = Date.now();
 
   // ── Layer 1: retrieval, cheapest-first ──────────────────────
@@ -414,7 +459,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku }) 
   const specificQs = queries.specific ?? [];
 
   const known = REFRESH_LANE ? getRegistry(anchor.id, sourceName, anchor.image) : null;
-  const fastC = known && getVerdict(anchor.id, sourceName, known.id, anchor.image)?.verdict !== 'different'
+  const fastC = known && getVerdict(anchor.id, sourceName, known, anchor.image)?.verdict !== 'different'
     ? await SOURCES[sourceName].probe(known).catch(() => null) : null;
   let searched = !fastC;
   let pages = fastC ? [{ q: `registry:${known.id}`, candidates: [fastC] }] : await runQueries(sharedQs);
@@ -569,7 +614,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku }) 
     timing.enrichMs += Date.now() - t0; timing.enriched += out.length;
     // A pair a reviewer called DIFFERENT is never proposed again, however well it scores.
     const viable = out
-      .filter((x) => !x.rejected && getVerdict(anchor.id, sourceName, x.c.id, anchor.image)?.verdict !== 'different')
+      .filter((x) => !x.rejected && getVerdict(anchor.id, sourceName, x.c, anchor.image)?.verdict !== 'different')
       .sort((a, b) => (b.ev.score ?? 0) - (a.ev.score ?? 0));
     if (!viable.length) return null;
     const t1 = Date.now();
@@ -605,7 +650,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku }) 
   // SAME pins it, anything else must re-verify on today's photos.
   const remembered = getRegistry(anchor.id, sourceName, anchor.image);
   if (remembered && !proven(result?.verification)
-    && getVerdict(anchor.id, sourceName, remembered.id, anchor.image)?.verdict !== 'different') {
+    && getVerdict(anchor.id, sourceName, remembered, anchor.image)?.verdict !== 'different') {
     let c = byId.get(remembered.id);
     if (!c) {
       c = await SOURCES[sourceName].probe(remembered).catch(() => null);
@@ -663,7 +708,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku }) 
     const examined = new Set(scored.map((x) => x.c.id));
     const rest = [...byId.values()].filter((c) => !examined.has(c.id))
       .map((c) => ({ c, g: hardGates(anchor, c) }))
-      .filter((x) => x.g.pass && getVerdict(anchor.id, sourceName, x.c.id, anchor.image)?.verdict !== 'different');
+      .filter((x) => x.g.pass && getVerdict(anchor.id, sourceName, x.c, anchor.image)?.verdict !== 'different');
     if (rest.length) {
       const t0 = Date.now();
       const pre = (await rank(rest)).slice(0, PHOTO_SWEEP_N);
@@ -691,7 +736,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku }) 
   if (!proven(result?.verification) && anchorCtx.garment?.size) {
     const soft = [...byId.values()].map((c) => ({ c, g: hardGates(anchor, c) }))
       .filter((x) => !x.g.pass && x.g.reasons.brand.ok && x.g.reasons.gender.ok
-        && getVerdict(anchor.id, sourceName, x.c.id, anchor.image)?.verdict !== 'different');
+        && getVerdict(anchor.id, sourceName, x.c, anchor.image)?.verdict !== 'different');
     if (soft.length) {
       const t0 = Date.now();
       const th = learnedThresholds();

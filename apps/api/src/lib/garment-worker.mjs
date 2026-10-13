@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { pipeline, RawImage, env } from '@huggingface/transformers';
 import sharp from 'sharp';
 import { rgb2lab } from './imagecolor.mjs';
+import { photoPrint } from './photoprint.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 env.cacheDir = process.env.MODEL_DIR || resolve(__dirname, '..', '..', '.cache', 'models');
@@ -116,12 +117,13 @@ async function garmentImage(buf, region, seg) {
 async function parse({ buf, region }) {
   const t = Date.now();
   const [seg, dino] = await loadModels();
+  const ph = await photoPrint(Buffer.from(buf)).catch(() => null);
   const { img, lab } = await garmentImage(Buffer.from(buf), region, seg);
   const out = await dino(img);
   const v = Float32Array.from(out.data.subarray(0, out.dims[2]));
   let n = 0; for (const x of v) n += x * x; n = Math.sqrt(n) || 1;
   for (let i = 0; i < v.length; i++) v[i] /= n;
-  return { v, lab, ms: Date.now() - t };
+  return { v, lab, ph, ms: Date.now() - t };
 }
 
 // One parse at a time per worker; parallelism comes from running several
@@ -133,8 +135,8 @@ let queue = Promise.resolve();
 port?.on('message', (msg) => {
   queue = queue.then(async () => {
     try {
-      const { v, lab, ms } = await parse(msg);
-      reply({ id: msg.id, v: v.buffer, lab, ms });
+      const { v, lab, ph, ms } = await parse(msg);
+      reply({ id: msg.id, v: v.buffer, lab, ph, ms });
     } catch (err) {
       reply({ id: msg.id, error: err.message });
     }

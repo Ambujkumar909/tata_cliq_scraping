@@ -290,7 +290,7 @@ export function scoreMatch(anchor, candidate) {
 export function buildQuery(anchor) {
   const brand = normalizeText(anchor.brand);
   const gender = anchor.gender || detectGender(`${anchor.brand} ${anchor.title}`);
-  const garment = detectGarment(stripBrand(anchor.title, anchor.brand), anchor.articleType);
+  const garment = detectGarment(stripBrand(anchor.title, anchor.brand), anchor.articleType) || anchor.garment || null;
   const extra = distinctiveTokens(anchor.title, anchor.brand).slice(0, 2).join(' ');
   const garmentWord = garment === 'tshirt' ? 't-shirt' : garment === 'polo' ? 'polo t-shirt' : garment || '';
   return [brand, gender === 'unisex' ? '' : gender, garmentWord, extra]
@@ -307,7 +307,11 @@ export function buildQueries(anchor) {
   const brand = normalizeText(anchor.brand);
   const gender = (anchor.gender || detectGender(`${anchor.brand} ${anchor.title}`));
   const g = gender === 'unisex' ? '' : gender || '';
-  const garment = detectGarment(stripBrand(anchor.title, anchor.brand), anchor.articleType);
+  // A title need not name what the product is ("Formington Pro Burgundy Small
+  // Overnighter" is a trolley bag): fall back to the type the anchor resolved
+  // from CLIQ's own category. Without it the query was the whole brand
+  // ("tommy hilfiger men", 8,438 hits) and the ditto was not in the results.
+  const garment = detectGarment(stripBrand(anchor.title, anchor.brand), anchor.articleType) || anchor.garment || null;
   const gw = garment === 'tshirt' ? 't-shirt' : garment === 'polo' ? 'polo t-shirt' : garment || '';
   const color = anchor.color ? normalizeText(anchor.color).split(' ').pop() : '';
   const pattern = detectPattern(anchor.title) || '';
@@ -336,5 +340,6 @@ export function buildQueries(anchor) {
   // Array shape preserved for existing callers; the split rides alongside.
   all.shared = dedup(shared);
   all.specific = dedup(specific).filter((q) => !all.shared.includes(q));
+  all.typed = Boolean(gw); // false: nothing says what the product is — a miss proves little
   return all;
 }

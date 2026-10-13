@@ -58,7 +58,7 @@ function flush() {
 export function admits(verification, { human = false } = {}) {
   if (human || verification?.level === 'human') return true;
   if (verification?.level !== 'verified') return false;
-  if (verification.via === 'same_photo') return true;
+  if (verification.via === 'same_photo' || verification.via === 'shared_photos') return true;
   return verification.score >= ADMIT_SHAPE && verification.dE != null && verification.dE <= ADMIT_DE;
 }
 
@@ -84,6 +84,28 @@ export async function rememberDitto(cliqId, platform, c, verification, { human =
   entries.set(key, e);
   index(e);
   negatives.delete(key); // a ditto now exists here
+  if (e.photo) negByPhoto.delete(`${e.photo}|${platform}`);
+  await flush();
+  return e;
+}
+
+/**
+ * A listing someone points at as this product's ditto: a competitor URL in the
+ * uploaded sheet, or pasted by a person who can see it on the site. It is not
+ * proof and never shown as a match by itself: like any remembered listing it is
+ * fetched live and put through the full check. It only guarantees the engine
+ * looks at it, which search cannot (a marketplace drops an out-of-stock listing
+ * from its results the same hour, while its product page stays up).
+ */
+export async function suggestDitto(cliqId, platform, url, photo = null) {
+  if (!REGISTRY_ENABLED || !cliqId || !url) return null;
+  const key = `${cliqId}|${platform}`;
+  if (entries.has(key)) return entries.get(key); // a proven or pinned listing outranks a hint
+  const id = platform === 'myntra' ? /\/(\d{6,})(?:\/buy)?(?:[?#]|$)/.exec(url)?.[1] : /\/p\/([A-Za-z0-9_-]+)/.exec(url)?.[1];
+  if (!id) return null;
+  const e = { cliqId, platform, photo, id: String(id), url: url.split(/[?#]/)[0], listing: {}, state: 'hint',
+    score: null, dE: null, via: null, firstSeen: new Date().toISOString(), lastVerified: null };
+  entries.set(key, e);
   await flush();
   return e;
 }
@@ -133,8 +155,12 @@ export const registryStats = () => ({
 const NO_DITTO_DAYS = Number(process.env.NO_DITTO_DAYS ?? 7);
 const NEG_FILE = resolve(DIR, 'no-ditto.json');
 const negatives = new Map();
+// Sizes of one style are separate listings with the same photos and the same
+// search: the answer one of them got is the answer for all of them.
+const negByPhoto = new Map(); // `${photo}|${platform}` -> entry
+const indexNeg = (e) => { if (e.photo) negByPhoto.set(`${e.photo}|${e.platform}`, e); };
 try {
-  if (existsSync(NEG_FILE)) for (const e of JSON.parse(readFileSync(NEG_FILE, 'utf8'))) negatives.set(`${e.cliqId}|${e.platform}`, e);
+  if (existsSync(NEG_FILE)) for (const e of JSON.parse(readFileSync(NEG_FILE, 'utf8'))) { negatives.set(`${e.cliqId}|${e.platform}`, e); indexNeg(e); }
 } catch (err) {
   console.warn('[registry] could not read', NEG_FILE, err.message);
 }
@@ -148,19 +174,25 @@ function flushNeg() {
   return negWriting;
 }
 
-export function recentNoDitto(cliqId, platform, now = Date.now()) {
+export function recentNoDitto(cliqId, platform, now = Date.now(), photo = null) {
   if (!REGISTRY_ENABLED || !NO_DITTO_DAYS) return null;
-  const e = negatives.get(`${cliqId}|${platform}`);
-  return e && now - Date.parse(e.checkedAt) <= NO_DITTO_DAYS * 86_400_000 ? e : null;
+  const e = negatives.get(`${cliqId}|${platform}`) || (photo && negByPhoto.get(`${photo}|${platform}`)) || null;
+  return e && now - Date.parse(e.checkedAt) <= Math.min(e.days ?? NO_DITTO_DAYS, NO_DITTO_DAYS) * 86_400_000 ? e : null;
 }
 
-export async function rememberNoDitto(cliqId, platform, outcome) {
+export async function rememberNoDitto(cliqId, platform, outcome, asked = null, photo = null, days = null) {
   if (!REGISTRY_ENABLED || !NO_DITTO_DAYS || !cliqId) return;
   const { status, rejectedBy = null, nearest = null, query = null } = outcome || {};
-  negatives.set(`${cliqId}|${platform}`, { cliqId, platform, checkedAt: new Date().toISOString(), outcome: { status, rejectedBy, nearest, query } });
+  const e = { cliqId, platform, photo, checkedAt: new Date().toISOString(), asked, ...(days ? { days } : {}), outcome: { status, rejectedBy, nearest, query } };
+  negatives.set(`${cliqId}|${platform}`, e);
+  indexNeg(e);
   await flushNeg();
 }
 
 export async function forgetNoDitto(cliqId, platform) {
-  if (negatives.delete(`${cliqId}|${platform}`)) await flushNeg();
+  const e = negatives.get(`${cliqId}|${platform}`);
+  if (!e) return;
+  negatives.delete(`${cliqId}|${platform}`);
+  if (e.photo && negByPhoto.get(`${e.photo}|${platform}`) === e) negByPhoto.delete(`${e.photo}|${platform}`);
+  await flushNeg();
 }

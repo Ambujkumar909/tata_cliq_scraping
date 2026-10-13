@@ -42,6 +42,18 @@ export const BRAND_ALIASES = new Map([
 
 // ── Garment / product types (regex rules, first match wins) ───
 export const GARMENT_RULES = [
+  // Types whose titles carry another type's word, so they are read first: a
+  // "King Flat Bedsheet" is not footwear, a "T-Shirt Bra" is not a t-shirt, a
+  // "Lehenga & Choli" is not a top. Added from a mixed-category client sheet
+  // where 41 of 305 listings resolved no type at all, so their searches named
+  // only the brand.
+  ['bedsheet', /\bbed\s?sheets?\b/],
+  ['curtain', /\bcurtains?\b/],
+  ['sofa cover', /\bsofa\s?covers?\b/],
+  ['bra', /\bbras?\b|\bbralettes?\b|\bbrasbra\b/],
+  ['lehenga', /\blehengas?\b/],
+  ['playsuit', /\bplaysuits?\b|\brompers?\b/],
+  ['jumpsuit', /\bjumpsuits?\b|\bdungarees?\b/],
   ['polo', /\bpolo\b/],
   ['tshirt', /\bt[\s-]?shirts?\b|\btees?\b/],
   ['sweatshirt', /\bsweat[\s-]?shirts?\b|\bhoodies?\b|\bsweaters?\b|\bpullovers?\b/],
@@ -50,7 +62,7 @@ export const GARMENT_RULES = [
   ['jeans', /\bjeans?\b/],
   ['trousers', /\btrousers?\b|\bpants?\b|\bchinos?\b|\bjoggers?\b|\btrackpants?\b|\bpalazzos?\b|\bleggings?\b|\bculottes?\b/],
   ['shorts', /\bshorts?\b/],
-  ['kurta', /\bkurtas?\b|\bkurtis?\b/],
+  ['kurta', /\bkurtas?\b|\bkurtis?\b|\banarkalis?\b/],
   ['saree', /\bsarees?\b|\bsaris?\b/],
   ['dress', /\bdress(es)?\b|\bgowns?\b|\bfrocks?\b/],
   // "High-Top Sneakers" is footwear, not a top (titles are normalised, so the
@@ -63,13 +75,17 @@ export const GARMENT_RULES = [
   // this single hole. Same-family synonyms stay grouped (slider≈sandal).
   ['heels', /\bheels?\b|\bpumps?\b|\bstilettos?\b|\bwedges?\b/],
   ['flats', /\bflats?\b|\bballerinas?\b|\bballet\s?flats?\b|\bmary\s?janes?\b/],
-  ['sandals', /\bsandals?\b|\bsliders?\b|\bflip[\s-]?flops?\b|\bslippers?\b/],
+  ['sandals', /\bsandals?\b|\bsliders?\b|\bslides?\b|\bflip[\s-]?flops?\b|\bslippers?\b/],
   ['boots', /\bboots?\b/],
   ['loafers', /\bloafers?\b|\bmoccasins?\b|\bmules?\b/],
   ['shoes', /\bshoes?\b|\bsneakers?\b|\btrainers?\b|\boxfords?\b|\bderb(?:y|ies)\b/],
   ['watch', /\bwatch(es)?\b/],
   ['belt', /\bbelts?\b/],
-  ['bag', /\bhandbags?\b|\bbackpacks?\b|\bwallets?\b|\bbags?\b/],
+  ['bag', /\bhandbags?\b|\bbackpacks?\b|\bwallets?\b|\bbags?\b|\btrolleys?\b|\bluggage\b|\bduff(?:el|le)s?\b|\bsuitcases?\b|\bovernighters?\b/],
+  // Last, so a garment's own word wins: "Cap Sleeves Top" is a top.
+  ['cap', /\b(?:caps?|hats?)\b(?! sleeves?)/],
+  ['sunglasses', /\bsunglasses\b/],
+  ['anklet', /\banklets?\b/],
 ];
 
 // ── Fit vocabulary, MOST SPECIFIC FIRST ───────────────────────

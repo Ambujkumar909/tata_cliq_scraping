@@ -23,6 +23,7 @@ import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { cacheGet, cacheSet } from '../cache/fetch-cache.mjs';
 import { deltaE } from './imagecolor.mjs';
+import { photoPrint, printDistance } from './photoprint.mjs';
 export { MODELS } from './garment-worker.mjs';
 
 export const GARMENT_ENABLED = process.env.GARMENT_VERIFY !== 'false';
@@ -58,7 +59,7 @@ const WORKER_URL = new URL('./garment-worker.mjs', import.meta.url);
 const pool = [];
 let warned = false;
 let seq = 0;
-function onReply(entry, { id, v, lab, ms, error }) {
+function onReply(entry, { id, v, lab, ph, ms, error }) {
   const p = entry.pending.get(id);
   entry.pending.delete(id);
   if (!entry.pending.size) entry.idle(); // never hold the process open while idle
@@ -71,7 +72,7 @@ function onReply(entry, { id, v, lab, ms, error }) {
     p.resolve(null);
   } else {
     stats.parsed++; stats.parseMs += ms;
-    p.resolve({ v: new Float32Array(v), lab });
+    p.resolve({ v: new Float32Array(v), lab, ph: ph ?? null });
   }
 }
 function spawn(slot) {
@@ -166,10 +167,11 @@ export function decodeVector(base64) {
   return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
 }
 
+const vectorKey = (u, region) => `garm:v3:s${SEG_SIZE}:${region}:${u}`;
 export function garmentVector(url, region = 'top') {
   if (!GARMENT_ENABLED || !url) return Promise.resolve(null);
   const u = norm(url);
-  const key = `garm:v3:s${SEG_SIZE}:${region}:${u}`;
+  const key = vectorKey(u, region);
   // The in-flight promise is memoised, so concurrent callers (both platforms,
   // prefetch + score) share one download and one parse.
   if (memo.has(key)) return memo.get(key);
@@ -184,13 +186,13 @@ async function computeVector(u, region, key) {
   try {
     const hit = await cacheGet(key);
     if (hit?.v) stats.cacheHits++;
-    if (hit?.v) vec = { v: decodeVector(hit.v), lab: hit.lab ?? null };
+    if (hit?.v) vec = { v: decodeVector(hit.v), lab: hit.lab ?? null, ph: hit.ph ?? null };
     else {
       const buf = await fetchImage(u);
       if (!buf) return null; // a failed download is not evidence — never cached
       vec = await parseInWorker(buf, region);
       if (!vec) return null; // parse failed — not evidence, not cached
-      cacheSet(key, { v: Buffer.from(vec.v.buffer).toString('base64'), lab: vec.lab }, TTL).catch(() => {});
+      cacheSet(key, { v: Buffer.from(vec.v.buffer).toString('base64'), lab: vec.lab, ph: vec.ph }, TTL).catch(() => {});
     }
   } catch {
     return null;
@@ -208,7 +210,9 @@ export function anchorGallery(urls, region) {
   const seen = new Set();
   const list = urls.filter((u) => u && !seen.has(norm(u)) && seen.add(norm(u))).slice(0, GALLERY_MAX);
   const frames = new Array(list.length);
-  return { region, size: list.length, at: (i) => (frames[i] ??= garmentVector(list[i], region)) };
+  const parsed = () => frames.filter(Boolean); // the frames some candidate has already asked for
+  const unparsed = () => list.filter((_, i) => !frames[i]).map(norm);
+  return { region, size: list.length, at: (i) => (frames[i] ??= garmentVector(list[i], region)), parsed, unparsed };
 }
 
 /**
@@ -251,4 +255,48 @@ export async function garmentScoreFrames(gallery, candUrls, enough = 1) {
     if (best?.score >= enough) break;
   }
   return best;
+}
+
+// ── Shared photos ─────────────────────────────────────────────
+// A brand ships one photoshoot to every marketplace, so a ditto usually has the
+// very same pictures in both galleries, whatever order or canvas each site
+// uses. Eye-labelled on 389 pairs: 0 of 110 look-alikes shared two photos at
+// <=20 of 256 or one at <=12 (their closest single photo: 19), against 48 of
+// 271 dittos.
+export const PHOTO_CLOSE = Number(process.env.PHOTO_CLOSE || 20);
+export const PHOTO_EXACT = Number(process.env.PHOTO_EXACT || 12);
+export { printDistance };
+
+// Fingerprint of a photo the shape check never parsed: one download, no model run.
+const prints = new Map();
+function printOnly(u) {
+  if (!prints.has(u)) {
+    if (prints.size >= MEMO_MAX) prints.clear();
+    prints.set(u, fetchImage(u).then((buf) => (buf ? photoPrint(buf) : null)).catch(() => null));
+  }
+  return prints.get(u);
+}
+
+/**
+ * How many of the candidate's photos also appear in CLIQ's gallery:
+ * { close, exact }. By default it counts only photos ALREADY parsed for the
+ * shape check (both sides): no request, no model run. `complete` also
+ * fingerprints the photos that check stopped short of — a download each, still
+ * no model run — for the caller that has seen one shared photo and needs to
+ * know whether there is a second.
+ */
+export async function sharedPhotos(gallery, candUrls, { complete = false } = {}) {
+  const ours = (await Promise.all(gallery?.parsed?.() ?? [])).map((x) => x?.ph).filter(Boolean);
+  if (complete) for (const u of gallery?.unparsed?.() ?? []) { const p = await printOnly(u); if (p) ours.push(p); }
+  let close = 0, exact = 0;
+  if (!ours.length) return { close, exact };
+  for (const url of new Set((candUrls || []).filter(Boolean).map(norm))) {
+    const parsed = memo.get(vectorKey(url, gallery.region));
+    const mine = parsed ? (await parsed)?.ph : complete ? await printOnly(url) : null;
+    if (!mine) continue;
+    const d = Math.min(...ours.map((o) => printDistance(o, mine) ?? Infinity));
+    if (d <= PHOTO_CLOSE) close++;
+    if (d <= PHOTO_EXACT) exact++;
+  }
+  return { close, exact };
 }
