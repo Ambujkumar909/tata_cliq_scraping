@@ -797,7 +797,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku }) 
     timing.detailMs = Date.now() - t0;
   }
   const dittoProven = proven(verification);
-  if (dittoProven) rememberDitto(anchor.id, sourceName, best.c, verification, { photo: anchor.image }).catch(() => {});
+  if (dittoProven) rememberDitto(anchor.id, sourceName, best.c, verification, { photo: anchor.image, mrpGap: anchor.mrp && best.c.mrp ? mrpGapOf(anchor, best.c) : null }).catch(() => {});
 
   // A look-alike is not a match. Report "no ditto" and keep the nearest
   // candidate for reference — never present it as the same product.

@@ -16,6 +16,9 @@ test('admission is stricter than verification', () => {
   assert.ok(!admits({ level: 'verified', score: 0.9556, dE: 8.3 }), 'AD by Arvind: colour shift');
   assert.ok(!admits({ level: 'verified', score: 0.97, dE: null }), 'no colour evidence');
   assert.ok(!admits({ level: 'review', score: 0.93, dE: 1 }));
+  assert.ok(admits({ level: 'verified', score: 0.9259, dE: 5.1 }, { mrpGap: 0 }), 'Park Avenue: verified at the same MRP is kept');
+  assert.ok(!admits({ level: 'verified', score: 0.9447, dE: 1.6 }, { mrpGap: 0.051 }), 'Tommy Sonny: a different MRP is not');
+  assert.ok(!admits({ level: 'review', score: 0.93, dE: 1 }, { mrpGap: 0 }), 'review is never kept');
 });
 
 test('remember, persist, and forget on a reviewer DIFFERENT', async () => {

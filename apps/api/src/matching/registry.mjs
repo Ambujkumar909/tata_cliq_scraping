@@ -12,9 +12,11 @@
  * removes the entry and blocks the pair for good (matching/verdicts.mjs).
  *
  * Admission is stricter than verification, so a borderline auto-match never
- * becomes sticky: reviewer SAME, the same-photo proof, or shape >= 0.95 with
- * no colour shift. Both wrong auto-matches ever measured fail it (Tommy
- * "Sonny" shape 0.945; AD by Arvind colour dE 8.3).
+ * becomes sticky: reviewer SAME, a photo proof, shape >= 0.95 with no colour
+ * shift, or a verified pair at the SAME list price. Tommy "Sonny" (shape 0.945,
+ * a 5% MRP gap) still fails it. The same-MRP clause was added after a day-2
+ * re-run lost two eye-checked dittos the registry had not kept (Park Avenue at
+ * 0.926, adidas Z.N.E. at 0.971 with dE 6.7) when search stopped returning them.
  *
  * One JSON file under CACHE_DIR, like the verdicts: entries are earned, and
  * must not expire with a cache TTL.
@@ -55,10 +57,11 @@ function flush() {
 }
 
 /** Would this proven match be trusted enough to remember? */
-export function admits(verification, { human = false } = {}) {
+export function admits(verification, { human = false, mrpGap = null } = {}) {
   if (human || verification?.level === 'human') return true;
   if (verification?.level !== 'verified') return false;
   if (verification.via === 'same_photo' || verification.via === 'shared_photos') return true;
+  if (mrpGap != null && mrpGap <= 0.005) return true;
   return verification.score >= ADMIT_SHAPE && verification.dE != null && verification.dE <= ADMIT_DE;
 }
 
@@ -67,8 +70,8 @@ export const getRegistry = (cliqId, platform, photo = null) => (REGISTRY_ENABLED
   ? entries.get(`${cliqId}|${platform}`) || (photo && byPhoto.get(`${photo}|${platform}`)) || null : null);
 
 /** Remember a proven listing (a snapshot, so it can be re-found without search). */
-export async function rememberDitto(cliqId, platform, c, verification, { human = false, photo = null } = {}) {
-  if (!REGISTRY_ENABLED || !cliqId || !c?.id || !c.url || !admits(verification, { human })) return null;
+export async function rememberDitto(cliqId, platform, c, verification, { human = false, photo = null, mrpGap = null } = {}) {
+  if (!REGISTRY_ENABLED || !cliqId || !c?.id || !c.url || !admits(verification, { human, mrpGap })) return null;
   const key = `${cliqId}|${platform}`;
   const prev = entries.get(key);
   const now = new Date().toISOString();
@@ -131,9 +134,10 @@ export async function backfillRegistry(comparisons) {
       if (m?.status !== 'matched') continue;
       const photo = cmp.anchor?.image ?? null, had = entries.get(`${cliqId}|${platform}`);
       if (had) { if (!had.photo && photo && had.id === String(m.product?.id)) { had.photo = photo; index(had); tagged++; } continue; }
-      const v = m.verification;
-      if (!admits(v)) continue;
-      if (await rememberDitto(cliqId, platform, m.product, v, { human: v?.level === 'human', photo })) added++;
+      const v = m.verification, aM = cmp.anchor?.mrp, cM = m.product?.mrp;
+      const mrpGap = aM && cM ? Math.abs(aM - cM) / Math.max(aM, cM) : null;
+      if (!admits(v, { mrpGap })) continue;
+      if (await rememberDitto(cliqId, platform, m.product, v, { human: v?.level === 'human', photo, mrpGap })) added++;
     }
   }
   if (tagged) await flush();
