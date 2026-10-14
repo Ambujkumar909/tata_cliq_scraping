@@ -10,7 +10,7 @@
  * One JSON file under CACHE_DIR, like the verdicts: someone read these by hand.
  */
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
-import { writeFile, rename } from 'node:fs/promises';
+import { writeDurable, keepAside } from '../lib/durable.mjs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listingKey } from './verdicts.mjs';
@@ -23,15 +23,14 @@ const entries = new Map(); // `${platform}|${id}` -> { platform, id, sizes: [{ s
 try {
   if (existsSync(FILE)) for (const e of JSON.parse(readFileSync(FILE, 'utf8'))) entries.set(`${e.platform}|${e.id}`, e);
 } catch (err) {
-  console.warn('[listing-stock] could not read', FILE, err.message);
+  console.warn('[listing-stock] could not read', FILE, err.message, '| kept at', keepAside(FILE));
 }
 
 let writing = Promise.resolve();
 function flush() {
   writing = writing.then(async () => {
     mkdirSync(DIR, { recursive: true });
-    await writeFile(`${FILE}.tmp`, JSON.stringify([...entries.values()], null, 1), 'utf8');
-    await rename(`${FILE}.tmp`, FILE);
+    await writeDurable(FILE, JSON.stringify([...entries.values()], null, 1));
   }).catch((err) => console.warn('[listing-stock] write failed:', err.message));
   return writing;
 }

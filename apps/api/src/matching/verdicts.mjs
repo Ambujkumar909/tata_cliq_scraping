@@ -11,7 +11,7 @@
  * person spent time on, and they must never expire with a cache TTL.
  */
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
-import { writeFile, rename } from 'node:fs/promises';
+import { writeDurable, keepAside } from '../lib/durable.mjs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DITTO_MIN, DITTO_MIN_LABEL_CONFLICT } from '../lib/garmentsim.mjs';
@@ -48,7 +48,7 @@ const index = (v) => {
 try {
   if (existsSync(FILE)) for (const v of JSON.parse(readFileSync(FILE, 'utf8'))) { verdicts.set(key(v), v); index(v); }
 } catch (err) {
-  console.warn('[verdicts] could not read', FILE, err.message);
+  console.warn('[verdicts] could not read', FILE, err.message, '| kept at', keepAside(FILE));
 }
 
 function key(v) { return `${v.cliqId}|${v.platform}|${v.candidateId}`; }
@@ -57,9 +57,7 @@ let writing = Promise.resolve();
 function flush() {
   writing = writing.then(async () => {
     mkdirSync(DIR, { recursive: true });
-    const tmp = `${FILE}.tmp`;
-    await writeFile(tmp, JSON.stringify([...verdicts.values()], null, 1), 'utf8');
-    await rename(tmp, FILE);
+    await writeDurable(FILE, JSON.stringify([...verdicts.values()], null, 1));
   }).catch((err) => console.warn('[verdicts] write failed:', err.message));
   return writing;
 }

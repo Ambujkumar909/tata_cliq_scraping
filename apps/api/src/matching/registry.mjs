@@ -22,7 +22,7 @@
  * must not expire with a cache TTL.
  */
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
-import { writeFile, rename } from 'node:fs/promises';
+import { writeDurable, keepAside } from '../lib/durable.mjs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -43,15 +43,14 @@ const index = (e) => { if (e.photo) byPhoto.set(`${e.photo}|${e.platform}`, e); 
 try {
   if (existsSync(FILE)) for (const e of JSON.parse(readFileSync(FILE, 'utf8'))) { entries.set(`${e.cliqId}|${e.platform}`, e); index(e); }
 } catch (err) {
-  console.warn('[registry] could not read', FILE, err.message);
+  console.warn('[registry] could not read', FILE, err.message, '| kept at', keepAside(FILE));
 }
 
 let writing = Promise.resolve();
 function flush() {
   writing = writing.then(async () => {
     mkdirSync(DIR, { recursive: true });
-    await writeFile(`${FILE}.tmp`, JSON.stringify([...entries.values()], null, 1), 'utf8');
-    await rename(`${FILE}.tmp`, FILE);
+    await writeDurable(FILE, JSON.stringify([...entries.values()], null, 1));
   }).catch((err) => console.warn('[registry] write failed:', err.message));
   return writing;
 }
@@ -166,14 +165,13 @@ const indexNeg = (e) => { if (e.photo) negByPhoto.set(`${e.photo}|${e.platform}`
 try {
   if (existsSync(NEG_FILE)) for (const e of JSON.parse(readFileSync(NEG_FILE, 'utf8'))) { negatives.set(`${e.cliqId}|${e.platform}`, e); indexNeg(e); }
 } catch (err) {
-  console.warn('[registry] could not read', NEG_FILE, err.message);
+  console.warn('[registry] could not read', NEG_FILE, err.message, '| kept at', keepAside(NEG_FILE));
 }
 let negWriting = Promise.resolve();
 function flushNeg() {
   negWriting = negWriting.then(async () => {
     mkdirSync(DIR, { recursive: true });
-    await writeFile(`${NEG_FILE}.tmp`, JSON.stringify([...negatives.values()], null, 1), 'utf8');
-    await rename(`${NEG_FILE}.tmp`, NEG_FILE);
+    await writeDurable(NEG_FILE, JSON.stringify([...negatives.values()], null, 1));
   }).catch((err) => console.warn('[registry] no-ditto write failed:', err.message));
   return negWriting;
 }

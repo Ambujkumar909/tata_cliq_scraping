@@ -11,12 +11,13 @@
  * to a JSON snapshot on disk so `npm run dev` without docker still persists.
  * Both are strictly a cache: losing them costs time, never correctness.
  */
-import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
+import { readFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { createClient } from 'redis';
 import { config } from '../config.mjs';
+import { writeDurable, keepAside } from '../lib/durable.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // Separate from data/, which holds the build-time catalog: the cache is
@@ -136,7 +137,7 @@ class Persistence {
       for (const [id, cmp] of Object.entries(raw.comparisons || {})) this.snapshot.set(id, cmp);
       for (const [id, a] of Object.entries(raw.anchors || {})) this.anchors.set(id, a);
     } catch (err) {
-      console.warn('[cache] snapshot unreadable — starting cold:', err.message);
+      console.warn('[cache] snapshot unreadable — starting cold:', err.message, '| kept at', keepAside(SNAPSHOT));
     }
   }
 
@@ -162,10 +163,7 @@ class Persistence {
       recents: Object.fromEntries(this.recents),
       jobs: Object.fromEntries(this.jobs),
     });
-    // tmp + rename: a crash mid-write must not truncate a good snapshot.
-    const tmp = `${SNAPSHOT}.tmp`;
-    await writeFile(tmp, body, 'utf8');
-    await rename(tmp, SNAPSHOT);
+    await writeDurable(SNAPSHOT, body);
   }
 
   // ── Comparisons ────────────────────────────────────────────────
