@@ -511,13 +511,34 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
     survivors = gated.filter((x) => x.g.pass);
   }
 
+  // The exact-MRP sweep, at most once per search. Its outcome rides on EVERY
+  // result, "no match" included: a cut-short sweep must never read as a finding.
+  const sweepStats = {};
+  let swept = false;
+  const runSweep = async () => {
+    swept = true;
+    const before = byId.size;
+    const s = await sweepPlatform(sourceName, anchor, sharedQs[0], [...byId.values()], { patient });
+    if (s) { pages = pages.concat({ ...s, sweep: true }); collect([s]); }
+    sweepStats.sweepAdded = byId.size - before;
+    if (s?.fallback) sweepStats.sweepIncomplete = true;
+    tracePool('mrp_sweep');
+  };
+  // Nothing the ranked queries returned clears the text gates. The sweep is
+  // still owed before "no ditto": the twin can sit outside every ranking.
+  if (!survivors.length && MRP_SWEEP && anchor.mrp) {
+    await runSweep();
+    gated = [...byId.values()].map((c) => ({ c, g: hardGates(anchor, c) }));
+    survivors = gated.filter((x) => x.g.pass);
+  }
+
   if (pages.every((p) => p.blocked)) {
     return { status: 'blocked', query: sharedQs[0], reason: pages.find((p) => p.reason)?.reason || 'blocked' };
   }
 
   const candidates = [...byId.values()];
   const earlyQuery = pages.map((p) => p.q).join(' | ');
-  if (!candidates.length) return { status: 'no_results', query: earlyQuery, total: 0, searchOk: searchOk() };
+  if (!candidates.length) return { status: 'no_results', query: earlyQuery, total: 0, searchOk: searchOk(), timing: { ...sweepStats } };
 
   if (!survivors.length) {
     const near = gated[0];
@@ -527,6 +548,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
       query: earlyQuery,
       scanned: candidates.length,
       rejectedBy: 'hard_gate',
+      timing: { ...sweepStats },
       nearest: near
         ? { brand: near.c.brand, title: near.c.title, price: near.c.price, reasons: near.g.reasons }
         : null,
@@ -610,7 +632,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
 
   const tEnrich = Date.now();
   const searchMs = tEnrich - tSearch;
-  const timing = { searchMs, enrichMs: 0, garmentMs: 0, enriched: 0 };
+  const timing = { searchMs, enrichMs: 0, garmentMs: 0, enriched: 0, ...sweepStats };
   const proven = (v) => v?.level === 'verified' || v?.level === 'human';
   const RANK = { human: 4, verified: 3, review: 2, none: 1, unchecked: 0 };
 
@@ -708,12 +730,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
     }
   }
   if (MRP_SWEEP && anchor.mrp && !proven(result?.verification)) {
-    const before = byId.size;
-    const swept = await sweepPlatform(sourceName, anchor, sharedQs[0], [...byId.values()], { patient });
-    if (swept) { pages = pages.concat({ ...swept, sweep: true }); collect([swept]); }
-    timing.sweepAdded = byId.size - before;
-    if (swept?.fallback) timing.sweepIncomplete = true;
-    tracePool('mrp_sweep');
+    if (!swept) { await runSweep(); Object.assign(timing, sweepStats); }
   } else if (DEEP_SEARCH && !proven(result?.verification) && DEEP_OPTS[sourceName]) {
     const before = byId.size;
     const deep = await runQueries(sharedQs, DEEP_OPTS[sourceName]);
@@ -807,6 +824,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
     return {
       status: 'color_mismatch',
       searchOk: searchOk(),
+      timing,
       query,
       scanned: byId.size,
       nearest: { brand: c.c.brand, title: c.c.title, deltaE: c.ev.detail?.image?.deltaE ?? null },
@@ -833,6 +851,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
     return {
       status: 'no_match',
       searchOk: searchOk(),
+      timing,
       query,
       scanned: byId.size,
       rejectedBy: 'not_ditto',
@@ -904,6 +923,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
       if (rivals.length) {
         return {
           status: 'ambiguous',
+          timing,
           query,
           scanned: byId.size,
           reason: `${rivals.length + 1} near-identical candidates with different prices — the exact SKU is not provable from public data`,
@@ -921,6 +941,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
     return {
       status: 'no_match',
       searchOk: searchOk(),
+      timing,
       query,
       scanned: byId.size,
       rejectedBy,
