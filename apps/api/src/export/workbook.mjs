@@ -408,6 +408,7 @@ function writeSummarySheet(wb, rows, filters, meta) {
     ['No match', 'No comparable listing was proven on that platform — not that the product is unavailable', null, null],
     ['Pending review', 'A close look-alike was found but not proven the same product: no price until a reviewer confirms it', null, null],
     ['Not fully checked', 'The platform limited our requests before every listing near this MRP was read: check again later', null, null],
+    ['Size Charts', 'Each site\'s published chart in inches, CLIQ beside its proven twins. Same = published values or ranges agree within 0.4"; Differs = the sites publish different numbers (major = 1" or more); Not comparable = one site published other units or a half measure', null, null],
     ['Sizes', 'Per platform: sizes in stock, then any listed but out of stock. Blank = no match; "Not available" = matched, size list not readable', null, null],
   ]) {
     const r = sheet.addRow([swatch, text]);
