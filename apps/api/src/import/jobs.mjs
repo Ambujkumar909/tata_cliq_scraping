@@ -200,7 +200,7 @@ class ImportJobs {
     // (measured: refused again at every cooldown for 45 minutes), waiting
     // longer finds nothing; the rest stay marked "not fully checked".
     const deadline = Date.now() + RETRY_BUDGET_MS;
-    let pending = queue.filter((i) => i.sweepIncomplete);
+    let pending = job.items.filter((i) => i.sweepIncomplete);
     job.sweepRetried = 0;
     while (pending.length && job.status !== 'cancelled' && Date.now() < deadline) {
       const wait = gatewayReadyIn();
@@ -213,7 +213,7 @@ class ImportJobs {
       }
       pending = pending.filter((i) => i.sweepIncomplete);
     }
-    job.sweepIncomplete = queue.filter((i) => i.sweepIncomplete).length;
+    job.sweepIncomplete = job.items.filter((i) => i.sweepIncomplete).length;
   }
 
   async _processItem(job, item, { fresh = false, patient = false } = {}) {
