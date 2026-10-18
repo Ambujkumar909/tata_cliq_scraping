@@ -14,6 +14,7 @@ import { buildIdf } from './lib/semantic.mjs';
 import { persistence, isFresh, ageHours, fingerprint } from './cache/persistence.mjs';
 import { toExportRow, compareSizes } from './export/rows.mjs';
 import { config } from './config.mjs';
+import { inScope, scoped } from './auth/scope.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // CATALOG_DIR swaps the catalog + shipped comparisons for another folder (a demo
@@ -97,8 +98,30 @@ class Store {
     );
   }
 
+  // ── Row-level security ───────────────────────────────────────────
+  // Every read below goes through these: a product outside the signed-in
+  // user's brands/categories is absent from lists and "not found" by id
+  // (auth/scope.mjs). Background work runs as the system and sees everything.
+  _visibleProducts() {
+    return scoped() ? this.products.filter(inScope) : this.products;
+  }
+
+  _visibleComparisons() {
+    const all = [...this.comparisons.values()].filter((c) => c?.anchor?.id);
+    return scoped() ? all.filter((c) => inScope(c.anchor)) : all;
+  }
+
+  /** Brand facet counts over what the current user may see. */
+  visibleBrands() {
+    if (!scoped()) return this.brands;
+    const m = new Map();
+    for (const p of this._visibleProducts()) m.set(p.brand, (m.get(p.brand) || 0) + 1);
+    return m;
+  }
+
   get(id) {
-    return this.byId.get(id) || null;
+    const p = this.byId.get(id);
+    return p && inScope(p) ? p : null;
   }
 
   /**
@@ -126,6 +149,11 @@ class Store {
    * that never saw the original paste.
    */
   async resolve(id) {
+    const p = await this._resolveAny(id);
+    return p && inScope(p) ? p : null;
+  }
+
+  async _resolveAny(id) {
     const hit = this.byId.get(id);
     if (hit) return hit;
     const saved = await persistence.loadAnchor(id);
@@ -133,7 +161,8 @@ class Store {
   }
 
   getComparison(id) {
-    return this.comparisons.get(id) || null;
+    const c = this.comparisons.get(id);
+    return c && inScope(c.anchor) ? c : null;
   }
 
   /**
@@ -143,11 +172,11 @@ class Store {
    */
   async getFreshComparison(id) {
     const local = this.comparisons.get(id);
-    if (local) return this._replayable(local) ? local : null;
+    if (local) return this._replayable(local) && inScope(local.anchor) ? local : null;
     const saved = await persistence.load(id);
     if (!saved) return null;
     this.comparisons.set(id, saved); // warm memory for the catalog grid
-    return this._replayable(saved) ? saved : null;
+    return this._replayable(saved) && inScope(saved.anchor) ? saved : null;
   }
 
   /**
@@ -181,7 +210,7 @@ class Store {
   query({ q = '', brand = '', page = 1, pageSize = 24, sort = 'relevance', comparedOnly = false } = {}) {
     const nq = normalizeText(q);
     const terms = nq ? nq.split(' ').filter(Boolean) : [];
-    let rows = this.products;
+    let rows = this._visibleProducts();
 
     if (brand) rows = rows.filter((p) => p.brand === brand);
     if (terms.length) rows = rows.filter((p) => terms.every((t) => p._search.includes(t)));
@@ -266,12 +295,14 @@ class Store {
       }
       if (items.length >= limit) continue; // keep sweeping, but stop collecting
 
-      const product = await this.resolve(id);
+      const product = await this._resolveAny(id);
       if (!product) {
         this.recent.delete(id);
         persistence.forgetRecent(id).catch(() => {});
         continue;
       }
+      // Out of this user's scope: skipped, never forgotten for everyone else.
+      if (!inScope(product)) continue;
       const ageH = (Date.now() - t) / 3600_000;
       items.push({
         ...this.withSummary(product),
@@ -308,8 +339,7 @@ class Store {
     const nq = normalizeText(q);
     const terms = nq ? nq.split(' ').filter(Boolean) : [];
 
-    let rows = [...this.comparisons.values()]
-      .filter((c) => c?.anchor?.id)
+    let rows = this._visibleComparisons()
       .map((c) => {
         const competitors = Object.entries(c.competitors || {});
         const matched = competitors.filter(([, m]) => m?.status === 'matched');
@@ -384,8 +414,7 @@ class Store {
     const has = (list, v) => !list.length || list.includes(v);
 
     const rows = [];
-    for (const cmp of this.comparisons.values()) {
-      if (!cmp?.anchor?.id) continue;
+    for (const cmp of this._visibleComparisons()) {
       const row = toExportRow(cmp);
 
       // `category`/`gender` are null when nothing could be derived; those rows
@@ -506,7 +535,7 @@ class Store {
 
   // Comparisons that have at least one matched competitor price.
   _matchedComparisons() {
-    return [...this.comparisons.values()].filter((c) => c.summary.matchedCount > 0);
+    return this._visibleComparisons().filter((c) => c.summary?.matchedCount > 0);
   }
 
   // Per-comparison price position from CLIQ's perspective.
@@ -522,7 +551,7 @@ class Store {
   stats() {
     const withCmp = this._matchedComparisons();
     const cliqCheapest = withCmp.filter((c) => c.summary.cheapest?.platform === 'tatacliq').length;
-    const topBrands = [...this.brands.entries()]
+    const topBrands = [...this.visibleBrands().entries()]
       .sort((a, b) => b[1] - a[1]).slice(0, 12)
       .map(([name, count]) => ({ name, count }));
 
@@ -535,9 +564,9 @@ class Store {
       else tie++;
     }
     return {
-      products: this.products.length,
-      brands: this.brands.size,
-      comparisons: this.comparisons.size,
+      products: this._visibleProducts().length,
+      brands: this.visibleBrands().size,
+      comparisons: this._visibleComparisons().length,
       cliqCheapest,
       cliqCheapestPct: withCmp.length ? Math.round((cliqCheapest / withCmp.length) * 100) : 0,
       positioning: { win, tie, lose, total: withCmp.length, avgUndercut: gapN ? Math.round(gapSum / gapN) : 0 },

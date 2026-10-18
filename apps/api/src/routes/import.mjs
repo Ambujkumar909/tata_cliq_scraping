@@ -155,9 +155,13 @@ export default async function importRoutes(fastify) {
 
     const bySheet = new Map();
     for (const item of job.items) {
-      const cmp = item.status === 'matched' || item.status === 'no_match' ? store.getComparison(item.id) : null;
-      if (!cmp && item.status !== 'error') continue; // still pending, or its report has expired
-      const row = { ...(cmp ? toExportRow(cmp) : unavailableRow(item)), id: item.id };
+      const compared = item.status === 'matched' || item.status === 'no_match';
+      const cmp = compared ? store.getComparison(item.id) : null;
+      // Compared, saved, but outside this user's brands/categories: the row
+      // stays (one row per uploaded row) and says so, with no data.
+      const hidden = compared && !cmp && store.comparisons.has(item.id);
+      if (!cmp && !hidden && item.status !== 'error') continue; // still pending, or its report has expired
+      const row = { ...(cmp ? toExportRow(cmp) : { ...unavailableRow(item), ...(hidden ? { title: 'Outside your access', brand: null } : {}) }), id: item.id };
       const [first, ...repeats] = item.sourceRows?.length ? item.sourceRows : [item.row];
       if (!bySheet.has(item.sheet)) bySheet.set(item.sheet, []);
       bySheet.get(item.sheet).push({ ...row, sourceRow: first }, ...repeats.map((r) => ({ ...row, sourceRow: r, duplicateOf: first })));

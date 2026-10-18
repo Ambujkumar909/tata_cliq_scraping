@@ -5,7 +5,9 @@ import { parseCliqProductId, fetchCliqAnchor } from '../sources/tatacliq.mjs';
 import { ageHours } from '../cache/persistence.mjs';
 import { config } from '../config.mjs';
 import { setListingStock } from '../matching/listing-stock.mjs';
+import { listingKey } from '../matching/verdicts.mjs';
 import { suggestDitto } from '../matching/registry.mjs';
+import { inScope, scoped } from '../auth/scope.mjs';
 
 export default async function productRoutes(fastify) {
   /**
@@ -208,8 +210,15 @@ export default async function productRoutes(fastify) {
     // be one size of; the saved comparisons know the URL.
     let updated = 0, listing = id;
     for (const [, cmp] of store.comparisons) {
+      if (!inScope(cmp?.anchor)) continue;
       const m = cmp?.competitors?.[platform];
       if (m?.status === 'matched' && String(m.product?.id) === String(id)) { updated++; listing = m.product; }
+    }
+    // A user limited to some brands/categories may only file sizes for a
+    // listing one of their own products points at.
+    if (scoped() && !updated && ![...store.comparisons.values()].some((c) => inScope(c?.anchor)
+      && c.competitors?.[platform]?.product && listingKey(platform, c.competitors[platform].product) === listingKey(platform, id))) {
+      return reply.code(404).send({ error: 'listing_not_found' });
     }
     await setListingStock(platform, listing, sizes);
     return { ok: true, updated };
@@ -233,7 +242,7 @@ export default async function productRoutes(fastify) {
   // Brand facet list.
   fastify.get('/brands', async () => {
     return {
-      brands: [...store.brands.entries()]
+      brands: [...store.visibleBrands().entries()]
         .sort((a, b) => b[1] - a[1])
         .map(([name, count]) => ({ name, count })),
     };

@@ -6,6 +6,7 @@ import { store } from '../store.mjs';
 import { getVerdict, recordVerdict, listVerdicts, learnedThresholds, listingKey } from '../matching/verdicts.mjs';
 import { rememberDitto, forgetDitto } from '../matching/registry.mjs';
 import { summarize } from '../matching/matcher.mjs';
+import { inScope } from '../auth/scope.mjs';
 
 const PLATFORMS = { myntra: 'Myntra', ajio: 'Ajio' };
 
@@ -18,6 +19,7 @@ function siblingsOf(cliqId, platform) {
   if (!m?.product?.id) return [];
   const key = pairKey(cmp, platform, m), out = [];
   for (const [id, c] of store.comparisons) {
+    if (!inScope(c?.anchor)) continue;
     const x = c?.competitors?.[platform];
     if (x?.status === 'matched' && x.product?.id && x.verification?.level !== 'human' && pairKey(c, platform, x) === key) out.push(id);
   }
@@ -27,6 +29,7 @@ function siblingsOf(cliqId, platform) {
 function queue() {
   const items = [], seen = new Map();
   for (const [id, cmp] of store.comparisons) {
+    if (!inScope(cmp?.anchor)) continue;
     for (const [platform, m] of Object.entries(cmp?.competitors || {})) {
       if (m?.status !== 'matched' || m.verification?.level !== 'review' || !m.product?.id) continue;
       if (getVerdict(id, platform, m.product, cmp.anchor?.image)) continue;
@@ -99,7 +102,7 @@ export default async function reviewRoutes(fastify) {
           proof: { level: p.verification?.level ?? null, via: p.verification?.via ?? null, mrpGap: aM && cM ? Math.abs(aM - cM) / Math.max(aM, cM) : 0, dE: p.verification?.dE ?? null },
           candidate: { title: p.product.title, url: p.product.url, image: p.product.image },
           photo: cmp.anchor?.image ?? null,
-          by: req.headers['x-pricelens-user'] || null,
+          by: req.user?.email ?? null,
         });
         if (id === cliqId) v = rec;
         // SAME makes the pair permanent; DIFFERENT removes any remembered match.

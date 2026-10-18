@@ -17,6 +17,8 @@ import { store } from '../store.mjs';
 import { suggestDitto } from '../matching/registry.mjs';
 import { matchAnchor } from '../matching/matcher.mjs';
 import { gatewayReadyIn } from '../sources/myntra.mjs';
+import { currentUser, asSystem } from '../auth/context.mjs';
+import { can } from '../auth/policy.mjs';
 
 const RETRY_BUDGET_MS = Number(process.env.SWEEP_RETRY_BUDGET_MIN || 20) * 60 * 1000;
 import { resolveOrFetchAnchor, anchorErrorMessage } from '../lib/anchor.mjs';
@@ -58,9 +60,13 @@ class ImportJobs {
   }
 
   create({ filename, parsed }) {
+    const by = currentUser();
     const job = {
       id: newId(),
       filename,
+      // Whose job this is: only they and admins see it (get/list below).
+      createdBy: by?.id ?? null,
+      createdByName: by?.name ?? null,
       createdAt: new Date().toISOString(),
       startedAt: null,
       finishedAt: null,
@@ -95,21 +101,29 @@ class ImportJobs {
     return job;
   }
 
+  /** A job is its creator's: others (bar admins) are told it does not exist. */
+  _visible(job) {
+    const u = currentUser();
+    return Boolean(job) && (!u || can(u, 'import:all') || job.createdBy === u.id);
+  }
+
   get(id) {
-    return this.jobs.get(id) || null;
+    const job = this.jobs.get(id);
+    return this._visible(job) ? job : null;
   }
 
   /** Newest first. Items are stripped — the list view never needs 10k rows. */
   list({ limit = 20 } = {}) {
-    const jobs = [...this.jobs.values()]
+    const mine = [...this.jobs.values()].filter((j) => this._visible(j));
+    const jobs = mine
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
       .slice(0, limit)
       .map(({ items, ...j }) => ({ ...j, pending: items.filter((i) => i.state === 'pending').length }));
-    return { total: this.jobs.size, jobs };
+    return { total: mine.length, jobs };
   }
 
   cancel(id) {
-    const job = this.jobs.get(id);
+    const job = this.get(id);
     if (!job) return null;
     if (job.status === 'running' || job.status === 'queued') {
       job.status = 'cancelled';
@@ -121,7 +135,7 @@ class ImportJobs {
 
   /** Re-queue a cancelled or finished job for whatever is still pending. */
   resume(id) {
-    const job = this.jobs.get(id);
+    const job = this.get(id);
     if (!job) return null;
     if (job.items.some((i) => i.state === 'pending')) {
       job.status = 'queued';
@@ -144,7 +158,9 @@ class ImportJobs {
     job.status = 'running';
     job.startedAt = job.startedAt || new Date().toISOString();
 
-    this._run(job)
+    // The job runs as the system: it compares every listing it was given, not
+    // through the uploader's brand/category view (their export applies that).
+    asSystem(() => this._run(job))
       .catch((err) => {
         job.status = 'failed';
         job.error = err.message;

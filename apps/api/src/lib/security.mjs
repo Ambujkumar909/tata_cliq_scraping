@@ -16,6 +16,10 @@ export function assertSecureConfig(env, token = process.env.API_TOKEN || '') {
   if (env === 'production' && token.length < 32) {
     throw new Error('API_TOKEN (32+ characters) is required when NODE_ENV=production');
   }
+  // Seals 2FA secrets and keys the audit chain (auth/crypto.mjs).
+  if (env === 'production' && (process.env.AUTH_SECRET || '').length < 32) {
+    throw new Error('AUTH_SECRET (32+ characters) is required when NODE_ENV=production');
+  }
 }
 
 /** Constant-time: hashing first makes the comparison length-independent. */
