@@ -28,6 +28,7 @@
 const MATCH_TOLERANCE_IN = Number(process.env.SIZECHART_TOLERANCE_IN || 0.4);
 /** Inches. At or above this, the gap is a hard flag rather than a caution. */
 const MAJOR_TOLERANCE_IN = Number(process.env.SIZECHART_MAJOR_IN || 1.0);
+const NOT_COMPARABLE_RATIO = 1.8;
 
 const PLATFORM_ORDER = ['tatacliq', 'myntra', 'ajio'];
 const PLATFORM_LABEL = { tatacliq: 'Tata CLIQ', myntra: 'Myntra', ajio: 'Ajio' };
@@ -125,8 +126,17 @@ function sizeRank(size) {
  * interval is what the verdict is computed on; `inch`/`cm` remain the midpoint
  * so anything that just wants a number still works.
  */
-function toBothUnits(m) {
-  if (!m) return null;
+// Charts saved before parseMeasurement stopped reading a range's hyphen as a
+// minus sign hold "32-34" as the interval [-34, 32]. Both numbers are there:
+// read it back as the range it was.
+const healRange = (r) => (Array.isArray(r) && r[0] < 0 && r[1] >= 0 ? [Math.min(r[1], -r[0]), Math.max(r[1], -r[0])] : r);
+const mid = (r) => (r[0] + r[1]) / 2;
+
+function toBothUnits(saved) {
+  if (!saved) return null;
+  const m = { ...saved, inchRange: healRange(saved.inchRange), cmRange: healRange(saved.cmRange) };
+  if (m.inchRange !== saved.inchRange) m.inch = mid(m.inchRange);
+  if (m.cmRange !== saved.cmRange) m.cm = mid(m.cmRange);
   const inch = Number.isFinite(m.inch) ? m.inch : Number.isFinite(m.cm) ? m.cm / 2.54 : null;
   const cm = Number.isFinite(m.cm) ? m.cm : Number.isFinite(m.inch) ? m.inch * 2.54 : null;
   if (inch == null && cm == null) return null;
@@ -196,6 +206,10 @@ function judgeCell(values) {
   const max = Math.max(...inches);
 
   if (delta <= MATCH_TOLERANCE_IN) return { status: 'match', delta: round(delta), severity: null };
+  // Twice or more apart is not a sizing difference: one side published a half
+  // (flat) measure, or centimetres labelled as inches (a 38 cm waist read as
+  // 38 in). Calling that a "major difference" would cry wolf.
+  if (min > 0 && max / min > NOT_COMPARABLE_RATIO) return { status: 'incomparable', delta: null, severity: null };
   return {
     status: 'mismatch',
     delta: round(delta),

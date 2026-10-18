@@ -26,9 +26,9 @@ export function parseMeasurement(raw) {
   if (typeof raw === 'number') {
     return Number.isFinite(raw) ? { value: raw, lo: raw, hi: raw } : null;
   }
-  const nums = String(raw)
-    .replace(/[–—]/g, '-')                       // en/em dash → hyphen
-    .match(/-?\d+(?:\.\d+)?/g);
+  // A measurement is never negative: the hyphen in "32-34" is a range, not a
+  // minus sign. Reading it as one stored that chest as (32 + -34) / 2 = -1.
+  const nums = String(raw).match(/\d+(?:\.\d+)?/g);
   if (!nums?.length) return null;
   const vals = nums.map(Number).filter(Number.isFinite);
   if (!vals.length) return null;

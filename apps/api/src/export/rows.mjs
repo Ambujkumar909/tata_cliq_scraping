@@ -15,6 +15,7 @@
  */
 import { detectGarment, detectGender, stripBrand } from '../lib/normalize.mjs';
 import { getListingStock } from '../matching/listing-stock.mjs';
+import { compareSizeCharts } from '../matching/sizechart.mjs';
 import { buildReport } from '../matching/report.mjs';
 import { isFresh, ageHours } from '../cache/persistence.mjs';
 
@@ -290,7 +291,13 @@ export function toExportRow(saved) {
     competitors,
 
     matchedCount: Object.values(cmp.competitors).filter((m) => m?.status === 'matched').length,
-    sizeChart: cmp.sizeChart ?? null,
+    // Rebuilt from the saved guides over CLIQ and the PROVEN twins only, so a
+    // look-alike awaiting review contributes no measurements, and saved charts
+    // read through today's parsing rules.
+    sizeChart: compareSizeCharts({
+      tatacliq: { guide: a.sizeGuide ?? null },
+      ...Object.fromEntries(PLATFORMS.map(({ key }) => [key, { guide: cmp.competitors[key]?.status === 'matched' ? cmp.competitors[key].product?.sizeGuide ?? null : null }])),
+    }),
     // Confidence of the best competitor match — the number that says how much
     // to trust the price comparison on this row.
     confidence: round(decision.confidence, 4),

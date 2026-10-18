@@ -70,20 +70,31 @@ test('only a proven twin is a price; a look-alike awaiting review and a cut-shor
   assert.equal(cut.matchedCount, 0);
 });
 
-test('Size Charts: proven platforms only, one block per style, difference over what is shown', async () => {
-  const chart = { platforms: ['tatacliq', 'myntra', 'ajio'], tolerance: { matchIn: 0.4, majorIn: 1 },
-    axes: [{ key: 'Chest|garment', axis: 'Chest', basis: 'garment' }],
-    rows: [{ size: 'M', cells: { 'Chest|garment': { values: { tatacliq: { inch: 40 }, myntra: { inch: 40.2 }, ajio: { inch: 44 } } } } }] };
-  const sized = (id, sourceRow) => ({ ...row(id, sourceRow), sizeChart: chart,
-    competitors: { myntra: { status: 'matched', price: 1799, sizes: null }, ajio: { status: 'pending_review', price: null, sizes: null } } });
-  const buffer = await buildWorkbook([], { sheets: [{ name: 'Fashion', rows: [sized('MP1', 2), sized('MP2', 3)] }] });
+test('Size Charts: CLIQ beside proven twins only, judged by the software, legacy ranges healed', async () => {
+  const { toExportRow } = await import('../src/export/rows.mjs');
+  const guide = (rows) => ({ table: rows.map(([size, m]) => ({ size, measurements: m })) });
+  const cliq = guide([['S', { Chest: { inch: 40, inchRange: [39, 41] } }], ['M', { Chest: { inch: -1, inchRange: [-34, 32] } }], ['L', { Waist: { inch: 14.96 } }]]);
+  const myntra = guide([['S', { Chest: { inch: 40 } }], ['M', { Chest: { inch: 33 } }], ['L', { Waist: { inch: 38 } }]]);
+  const ajio = guide([['S', { Chest: { inch: 44 } }]]);
+  const saved = (id) => ({ anchor: { id, brand: 'Jockey', title: 'Men Polo', price: 999, mrp: 1149, sizeGuide: cliq }, competitors: {
+    myntra: { status: 'matched', verification: { level: 'verified' }, product: { id: '1', price: 899, mrp: 1149, url: 'https://x/1', sizeGuide: myntra } },
+    ajio: { status: 'matched', verification: { level: 'review' }, product: { id: '2', price: 850, mrp: 1149, url: 'https://x/2', sizeGuide: ajio } } } });
+  const rows = [{ ...toExportRow(saved('MP1')), sourceRow: 2 }, { ...toExportRow(saved('MP2')), sourceRow: 3 }];
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(buffer);
+  await wb.xlsx.load(await buildWorkbook([], { sheets: [{ name: 'Fashion', rows }] }));
   const s = wb.getWorksheet('Size Charts');
-  assert.ok(s, 'sheet written');
-  assert.equal(s.rowCount, 2, 'two size listings of one style: one block');
-  const v = s.getRow(2).values.slice(1);
-  assert.deepEqual(v.slice(0, 6), ['MP1, MP2', 'Allen Solly', 'Men Trousers', 'M', 'Chest', 'Garment']);
-  assert.deepEqual([v[6], v[7], v[8] ?? null], [40, 40.2, null], 'the look-alike awaiting review has no values here');
-  assert.deepEqual(v.slice(9), [0.2, 'Same']);
+  const got = []; s.eachRow((r, n) => { if (n > 1) got.push(r.values.slice(1).map((v) => v ?? null)); });
+  const by = (size) => got.find((v) => v[3] === size);
+  assert.equal(got.length, 3, 'two size listings of one style share one block; one row per size and measurement');
+  assert.equal(by('S')[0], 'MP1, MP2');
+  assert.deepEqual([by('S')[6], by('S')[7], by('S')[8] ?? null, by('S')[10]], ['39–41', 40, null, 'Same'], 'interval overlap is the same; the look-alike awaiting review adds nothing');
+  assert.deepEqual([by('M')[6], by('M')[10]], ['32–34', 'Same'], 'a range once read as [-34, 32] is 32-34 again');
+  assert.equal(by('L')[10], 'Not comparable (units or method differ)', '14.96 vs 38 is a unit slip, not a size difference');
+});
+
+test('a range is never read as a negative number', async () => {
+  const { parseMeasurement } = await import('../src/lib/format.mjs');
+  assert.deepEqual(parseMeasurement('32-34'), { value: 33, lo: 32, hi: 34 });
+  assert.deepEqual(parseMeasurement('56- 58.5'), { value: 57.25, lo: 56, hi: 58.5 });
+  assert.deepEqual(parseMeasurement('36'), { value: 36, lo: 36, hi: 36 });
 });

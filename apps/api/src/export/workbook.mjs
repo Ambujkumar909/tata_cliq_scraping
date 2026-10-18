@@ -260,7 +260,7 @@ function writeSizeChartSheet(wb, rows) {
   for (const r of rows) {
     const sc = r.sizeChart;
     if (r.duplicateOf || r.unavailable || !sc?.rows?.length) continue;
-    const shown = CHART_PLATFORMS.filter(([k]) => (k === 'tatacliq' || r.competitors?.[k]?.status === 'matched') && (sc.platforms || []).includes(k));
+    const shown = CHART_PLATFORMS.filter(([k]) => (sc.platforms || []).includes(k));
     if (!shown.length) continue;
     const key = `${r.brand}|${r.title}|${shown.map(([k]) => k)}|${JSON.stringify(sc.rows)}`;
     const b = blocks.get(key) || blocks.set(key, { r, sc, shown, ids: [] }).get(key);
@@ -271,17 +271,18 @@ function writeSizeChartSheet(wb, rows) {
   const head = ['Listing IDs', 'Brand', 'Product', 'Size', 'Measurement', 'Measures', ...CHART_PLATFORMS.map(([, l]) => `${l} (in)`), 'Difference (in)', 'Status'];
   sheet.addRow(head);
   styleHeader(sheet, 1, head.length);
-  for (const { r, sc, shown, ids } of blocks.values()) {
-    const tol = sc.tolerance || { matchIn: 0.4, majorIn: 1 };
+  // The verdict is the software's own (matching/sizechart.mjs): intervals, so
+  // a "36 - 38" and a flat 38 agree; twice apart is a unit or half-measure slip
+  // by the seller, not a sizing difference.
+  const STATUS = { match: 'Same', single: 'Only one site publishes it', incomparable: 'Not comparable (units or method differ)' };
+  const shownValue = (v) => (v?.inchRange ? `${v.inchRange[0]}–${v.inchRange[1]}` : v?.inch ?? null);
+  for (const { r, sc, ids } of blocks.values()) {
     for (const row of sc.rows) for (const axis of sc.axes || []) {
       const cell = row.cells?.[axis.key];
-      const vals = Object.fromEntries(shown.map(([k]) => [k, cell?.values?.[k]?.inch ?? null]));
-      const present = Object.values(vals).filter((v) => typeof v === 'number');
-      if (!present.length) continue;
-      const delta = present.length > 1 ? Number((Math.max(...present) - Math.min(...present)).toFixed(2)) : null;
-      const status = present.length < 2 ? 'Only one site publishes it' : delta <= tol.matchIn ? 'Same' : delta >= tol.majorIn ? 'Differs (major)' : 'Differs (minor)';
+      if (!cell || cell.status === 'na') continue;
+      const status = cell.status === 'mismatch' ? `Differs (${cell.severity})` : STATUS[cell.status] ?? cell.status;
       sheet.addRow([ids.join(', '), r.brand, r.title, row.size, axis.axis, axis.basis === 'body' ? 'Body (to fit)' : 'Garment',
-        ...CHART_PLATFORMS.map(([k]) => (shown.some(([s]) => s === k) ? vals[k] : null)), delta, status]);
+        ...CHART_PLATFORMS.map(([k]) => shownValue(cell.values?.[k])), cell.delta ?? null, status]);
     }
   }
   sheet.columns.forEach((c, i) => { c.width = [22, 16, 40, 8, 18, 14, 12, 12, 12, 14, 24][i] ?? 12; });
