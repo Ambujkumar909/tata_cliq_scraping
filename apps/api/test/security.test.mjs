@@ -20,8 +20,13 @@ test('bearer token: required everywhere but health', () => {
 test('production refuses to start without a strong token', () => {
   assert.throws(() => assertSecureConfig('production', ''));
   assert.throws(() => assertSecureConfig('production', 'short'));
+  const secret = process.env.AUTH_SECRET;
+  delete process.env.AUTH_SECRET;
+  assert.throws(() => assertSecureConfig('production', T), /AUTH_SECRET/, 'a strong token alone is not enough');
+  process.env.AUTH_SECRET = 'x'.repeat(32);
   assert.doesNotThrow(() => assertSecureConfig('production', T));
   assert.doesNotThrow(() => assertSecureConfig('development', ''));
+  if (secret === undefined) delete process.env.AUTH_SECRET; else process.env.AUTH_SECRET = secret;
 });
 
 test('scraping routes get their own budget', () => {
