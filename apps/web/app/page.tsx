@@ -11,6 +11,7 @@ import { Intelligence } from '@/components/Intelligence';
 import { Controls } from '@/components/Controls';
 import { UrlLookup } from '@/components/UrlLookup';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { UserMenu, useMe, canDo } from '@/components/auth/chrome';
 import { ProductCard } from '@/components/ProductCard';
 import { RecentSearches } from '@/components/RecentSearches';
 import { CompareModal } from '@/components/CompareModal';
@@ -35,6 +36,8 @@ function ReviewLink() {
 }
 
 export default function Home() {
+  // Only offer what this role may do: a button the server will refuse is a dead end.
+  const me = useMe();
   const [stats, setStats] = useState<Stats | null>(null);
   const [items, setItems] = useState<ProductListItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -113,18 +116,22 @@ export default function Home() {
           <span className="chip hidden bg-slate-100 dark:bg-white/[0.06] sm:inline-flex">
             <Zap size={12} className="text-amber-500 dark:text-gold" /> Live from CLIQ · Myntra · Ajio
           </span>
+          {canDo(me, 'import:run') && (
           <button
             onClick={() => setImporting(true)}
             className="flex items-center gap-1.5 rounded-full bg-cliq px-3.5 py-2 font-semibold text-white transition hover:brightness-110"
           >
             <Upload size={13} /> Import sheet
           </button>
+          )}
+          {canDo(me, 'export:run') && (
           <button
             onClick={() => setExporting(true)}
             className="flex items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-2 font-semibold text-white transition hover:bg-emerald-700"
           >
             <FileSpreadsheet size={13} /> Export
           </button>
+          )}
           <ReviewLink />
           <Link
             href="/reports"
@@ -133,6 +140,7 @@ export default function Home() {
             <Archive size={13} /> Saved reports
           </Link>
           <ThemeToggle />
+          <UserMenu />
         </div>
       </nav>
 
@@ -159,7 +167,7 @@ export default function Home() {
         </motion.p>
       </section>
 
-      <UrlLookup />
+      {canDo(me, 'catalog:compare') && <UrlLookup />}
 
       <div className="mt-10">
         <StatsBar stats={stats} />

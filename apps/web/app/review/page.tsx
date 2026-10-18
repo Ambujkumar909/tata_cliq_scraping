@@ -8,6 +8,7 @@ import type { ReviewItem, ReviewQueue } from '@/lib/types';
 import { inr } from '@/lib/format';
 import { Logo } from '@/components/ui';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { UserMenu, useMe, canDo } from '@/components/auth/chrome';
 
 function Photo({ src, label }: { src?: string | null; label: string }) {
   return (
@@ -45,7 +46,7 @@ function Side({ title, s, accent }: { title: string; s: ReviewItem['anchor']; ac
   );
 }
 
-function Card({ item, onDecide }: { item: ReviewItem; onDecide: (v: 'same' | 'different') => void }) {
+function Card({ item, onDecide, canDecide }: { item: ReviewItem; onDecide: (v: 'same' | 'different') => void; canDecide: boolean }) {
   const meta = PLATFORM_META[item.platform];
   // CLIQ's other photos: the competitor's picture is often one of these frames.
   const gallery = (item.anchor.images || []).filter((u) => u && u !== item.anchor.image).slice(0, 4);
@@ -88,6 +89,9 @@ function Card({ item, onDecide }: { item: ReviewItem; onDecide: (v: 'same' | 'di
         </div>
       ) : null}
 
+      {!canDecide ? (
+        <p className="mt-4 rounded-xl bg-slate-100 px-3 py-2.5 text-center text-xs text-slate-500 dark:bg-white/[0.05] dark:text-white/50">Your role can view pairs; a reviewer or admin decides them.</p>
+      ) : (
       <div className="mt-4 flex gap-2">
         <button onClick={() => onDecide('same')}
           className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700">
@@ -98,6 +102,7 @@ function Card({ item, onDecide }: { item: ReviewItem; onDecide: (v: 'same' | 'di
           <X size={16} /> Different
         </button>
       </div>
+      )}
     </motion.div>
   );
 }
@@ -108,6 +113,7 @@ function Card({ item, onDecide }: { item: ReviewItem; onDecide: (v: 'same' | 'di
  * binding for that pair and retunes the automatic thresholds.
  */
 export default function ReviewPage() {
+  const me = useMe();
   const [data, setData] = useState<ReviewQueue | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -139,6 +145,7 @@ export default function ReviewPage() {
             <ArrowLeft size={13} /> Back to catalog
           </Link>
           <ThemeToggle />
+          <UserMenu />
         </div>
       </nav>
 
@@ -171,7 +178,7 @@ export default function ReviewPage() {
       <div className="flex flex-col gap-4">
         <AnimatePresence initial={false}>
           {items.map((it) => (
-            <Card key={`${it.cliqId}-${it.platform}`} item={it} onDecide={(v) => decide(it, v)} />
+            <Card key={`${it.cliqId}-${it.platform}`} item={it} onDecide={(v) => decide(it, v)} canDecide={canDo(me, 'review:decide')} />
           ))}
         </AnimatePresence>
       </div>

@@ -9,6 +9,7 @@ import type { SavedReport, SavedReportPage } from '@/lib/types';
 import { inr, since } from '@/lib/format';
 import { Logo } from '@/components/ui';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { UserMenu } from '@/components/auth/chrome';
 
 const PAGE_SIZE = 24;
 
@@ -183,6 +184,7 @@ export default function ReportsPage() {
             <ArrowLeft size={13} /> Back to catalog
           </Link>
           <ThemeToggle />
+          <UserMenu />
         </div>
       </nav>
 

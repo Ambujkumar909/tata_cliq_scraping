@@ -7,6 +7,7 @@
  * server only, which keeps it in an httpOnly cookie (apps/web/app/api).
  */
 import { randomBytes } from 'node:crypto';
+import QR from 'qrcode';
 import { audit } from '../auth/audit.mjs';
 import { permissionsOf } from '../auth/policy.mjs';
 import {
@@ -25,6 +26,20 @@ export function setupCodeIfNeeded() {
   if (count() > 0) return null;
   setupCode ??= randomBytes(6).toString('hex').toUpperCase().replace(/(.{4})(?=.)/g, '$1-');
   return setupCode;
+}
+
+/**
+ * First boot with SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD set: an owner account
+ * from config instead of the setup screen. Only while there are no users, so it
+ * can never overwrite or re-arm an account. The password was chosen by whoever
+ * wrote the config, so it skips the policy once and must be changed at the
+ * first sign-in (the API refuses everything else until it is).
+ */
+export async function seedOwnerFromEnv(env = process.env) {
+  if (count() > 0 || !env.SEED_ADMIN_EMAIL || !env.SEED_ADMIN_PASSWORD) return null;
+  const user = await createUser({ email: env.SEED_ADMIN_EMAIL, name: env.SEED_ADMIN_NAME || 'Super Admin', role: 'owner', password: env.SEED_ADMIN_PASSWORD, mustChangePassword: true });
+  audit({ actor: user, action: 'auth.seed', target: user.email, details: { role: 'owner', mustChangePassword: true } });
+  return user;
 }
 
 // Sign-in attempts per address and per unknown email (accounts lock themselves,
@@ -164,7 +179,8 @@ export default async function authRoutes(fastify) {
     const secret = newTotpSecret();
     await setMfa(req.user.id, { enabled: false, pending: true, secret, recovery: [] });
     const label = encodeURIComponent(`PriceLens:${req.user.email}`);
-    return { secret, otpauth: `otpauth://totp/${label}?secret=${secret}&issuer=PriceLens&algorithm=SHA1&digits=6&period=30` };
+    const otpauth = `otpauth://totp/${label}?secret=${secret}&issuer=PriceLens&algorithm=SHA1&digits=6&period=30`;
+    return { secret, otpauth, qrSvg: await QR.toString(otpauth, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }) };
   });
 
   fastify.post('/auth/mfa/confirm', async (req, reply) => {

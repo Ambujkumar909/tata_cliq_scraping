@@ -45,7 +45,8 @@ export function validScope(scope) {
 
 export async function createUser({ email, name, role, password = null, scope = null, createdBy = null, mustChangePassword = true }) {
   const e = normEmail(email);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw Object.assign(new Error('Enter a valid email address.'), { status: 400 });
+  // Internal domains without a dot ("admin@pricelens") are valid here.
+  if (!/^[^\s@]+@[^\s@.][^\s@]*$/.test(e)) throw Object.assign(new Error('Enter a valid email address.'), { status: 400 });
   if (byEmail(e)) throw Object.assign(new Error('An account with this email already exists.'), { status: 409 });
   if (!ROLES[role]) throw Object.assign(new Error('Unknown role.'), { status: 400 });
   const now = new Date().toISOString();

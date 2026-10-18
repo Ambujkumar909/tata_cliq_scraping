@@ -8,6 +8,17 @@ import type {
 // so the browser never holds a credential for it.
 const BASE = '/api';
 
+/**
+ * A lapsed session sends the user to sign in (and back here afterwards); a
+ * password that must be changed first sends them to their account page.
+ */
+function authRedirect(status: number, error?: string) {
+  if (typeof window === 'undefined') return;
+  const here = `${window.location.pathname}${window.location.search}`;
+  if (status === 401 && !window.location.pathname.startsWith('/login')) window.location.assign(`/login?next=${encodeURIComponent(here)}`);
+  else if (status === 403 && error === 'password_change_required' && !window.location.pathname.startsWith('/account')) window.location.assign('/account?force=1');
+}
+
 async function get<T>(path: string, params?: Record<string, string | number | boolean>): Promise<T> {
   const url = new URL(`${BASE}${path}`, window.location.origin);
   if (params) for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
@@ -15,13 +26,15 @@ async function get<T>(path: string, params?: Record<string, string | number | bo
   if (!res.ok) {
     // Surface the API's own message (e.g. "that isn't a Tata CLIQ product link")
     // instead of a bare status code — these reach the user directly.
-    let detail = '';
+    let detail = '', code = '';
     try {
       const body = await res.json();
       detail = body?.message || body?.error || '';
+      code = body?.error || '';
     } catch {
       /* non-JSON error body */
     }
+    authRedirect(res.status, code);
     throw new Error(detail || `API ${res.status} on ${path}`);
   }
   return res.json();
@@ -29,13 +42,15 @@ async function get<T>(path: string, params?: Record<string, string | number | bo
 
 /** Shared error unwrapping for non-GET calls. */
 async function fail(res: Response, path: string): Promise<never> {
-  let detail = '';
+  let detail = '', code = '';
   try {
     const body = await res.json();
     detail = body?.message || body?.error || '';
+    code = body?.error || '';
   } catch {
     /* non-JSON error body */
   }
+  authRedirect(res.status, code);
   throw new Error(detail || `API ${res.status} on ${path}`);
 }
 

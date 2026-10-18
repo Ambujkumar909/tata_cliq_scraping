@@ -4,6 +4,7 @@ import { ArrowLeft, Archive } from 'lucide-react';
 import { MatchReport } from '@/components/MatchReport';
 import { Logo } from '@/components/ui';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { UserMenu } from '@/components/auth/chrome';
 
 /**
  * Standalone, deep-linkable report page.
@@ -29,6 +30,7 @@ export default function ReportPage({ params }: { params: { id: string } }) {
             <ArrowLeft size={13} /> Back to catalog
           </Link>
           <ThemeToggle />
+          <UserMenu />
         </div>
       </nav>
       <MatchReport productId={params.id} />

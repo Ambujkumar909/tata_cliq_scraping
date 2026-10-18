@@ -13,6 +13,7 @@ import { ctx } from './auth.mjs';
 import { store } from '../store.mjs';
 import { asSystem } from '../auth/context.mjs';
 import { CATEGORY_LABELS } from '../export/rows.mjs';
+import { GARMENT_RULES } from '../lib/taxonomy.mjs';
 
 const INVITE_MS = 72 * 3600_000;
 const fail = (reply, status, error, message) => reply.code(status).send({ error, message });
@@ -30,7 +31,9 @@ export default async function adminRoutes(fastify) {
   // What a scope can name: every brand and category in the data, unfiltered.
   fastify.get('/admin/scopes', async () => asSystem(() => ({
     brands: [...store.brands.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b)),
-    categories: [...Object.entries(CATEGORY_LABELS).map(([value, label]) => ({ value, label })), { value: 'unclassified', label: 'Uncategorised' }],
+    // Every product type the software recognises (taxonomy), labelled the way the export labels them.
+    categories: [...new Set(GARMENT_RULES.map(([type]) => type))].map((value) => ({ value, label: CATEGORY_LABELS[value] ?? value.replace(/w/g, (c) => c.toUpperCase()) }))
+      .sort((a, b) => a.label.localeCompare(b.label)).concat({ value: 'unclassified', label: 'Uncategorised' }),
   })));
 
   fastify.post('/admin/users', async (req, reply) => {
