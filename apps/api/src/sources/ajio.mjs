@@ -113,6 +113,49 @@ export async function searchAjio(query, opts = {}) {
   );
 }
 
+// ── Exact-MRP sweep ─────────────────────────────────────────────
+// Ajio's text search ORs its words ("u s polo assn men jeans" returns 4,113
+// listings, shirts included), so rank decides what a query reaches. Its facets
+// do filter: brand + category ("Men - Jeans", built from the segment and brick
+// every listing carries) gives the whole set (1,061 for that jean), and every
+// page of it can be read. Ajio has no custom price range, only fixed buckets;
+// a twin sells at or below its MRP, so buckets above MRP x (1 + spread) are
+// skipped. The matcher keeps the listings at CLIQ's MRP.
+const AJIO_BUCKETS = [ // as Ajio names them (2026-10-18), with each bucket's lowest price
+  ['Below Rs.500', 0], ['Rs.500-1000', 500], ['Rs.1001-1500', 1001], ['Rs.1501-2000', 1501],
+  ['Rs.2001-2500', 2001], ['Rs.2501-5000', 2501], ['Above Rs.5000', 5001],
+];
+const SWEEP_PAGE = 100, SWEEP_MAX_PAGES = Number(process.env.AJIO_SWEEP_MAX_PAGES || 15);
+const SWEEP_MRP_SPREAD = Number(process.env.SWEEP_MRP_SPREAD || 0.1);
+
+/** The filtered query: brand, the categories the twin can be in, the price buckets it can sell in. */
+export function ajioSweepQuery(query, { brand, categories, mrp }) {
+  const buckets = AJIO_BUCKETS.filter(([, low]) => low <= mrp * (1 + SWEEP_MRP_SPREAD));
+  const price = buckets.length < AJIO_BUCKETS.length ? buckets.map(([b]) => `:pricerange:${b}`).join('') : '';
+  return `${query}:relevance:brand:${brand}${categories.map((c) => `:l1l3nestedcategory:${c}`).join('')}${price}`;
+}
+
+export async function sweepAjio(query, { brand, categories, mrp }) {
+  const fq = ajioSweepQuery(query, { brand, categories, mrp });
+  const byId = new Map();
+  let complete = false;
+  for (let page = 0; page < SWEEP_MAX_PAGES; page++) {
+    const url = `${API}?fields=SITE&currentPage=${page}&pageSize=${SWEEP_PAGE}&format=json&query=${encodeURIComponent(fq)}&sortBy=relevance&platform=Desktop`;
+    let r;
+    try {
+      r = await cached(cacheKey.search('ajio', `${fq}|p${page}`), TTL.search, async () => {
+        const data = await fetchJson(url, { headers: HEADERS, retries: 2 });
+        return { pages: data.pagination?.totalPages ?? 0, candidates: (data.products || []).map(mapProduct) };
+      }, { estBytes: 350_000 });
+    } catch {
+      break;
+    }
+    for (const c of r.candidates) byId.set(c.id, c);
+    if (page + 1 >= r.pages || !r.candidates.length) { complete = true; break; }
+  }
+  return { q: `sweep:${fq}`, total: byId.size, candidates: [...byId.values()], fallback: !complete };
+}
+
 async function searchAjioLive(query, { limit = 40 } = {}) {
   const url =
     `${API}?fields=SITE&currentPage=0&pageSize=${limit}&format=json` +

@@ -297,6 +297,27 @@ export function buildQuery(anchor) {
     .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
 }
 
+// Title words a search learns nothing from: who it is for, packaging, joiners.
+const FILLER = new Set(['men', 'mens', 'man', 'women', 'womens', 'woman', 'boys', 'girls', 'kids', 'kid',
+  'unisex', 'fit', 'co', 'pack', 'set', 'pcs', 'pc', 'piece', 'pieces', 'size', 'free', 'team']);
+
+/**
+ * The words of a title that identify the product, most telling first: its fit,
+ * then what the title calls it ("overnighter", "slides", "trackpants" — our own
+ * category word is coarser), then everything else in title order (line and model
+ * names: "Connor", "Formington", "512"). Brand, gender, colour and filler are
+ * left out; the shared queries ask brand, gender and colour already.
+ */
+export function importantWords(anchor) {
+  const drop = new Set([...tokens(anchor.brand, { keepStop: true }), ...tokens(anchor.color, { keepStop: true }),
+    ...COLOR_WORDS, ...Object.keys(COLOR_FAMILY), ...FILLER]);
+  const words = [...new Set(tokens(anchor.title).filter((t) => !drop.has(t) && !/^\d$/.test(t)))];
+  const t = ` ${normalizeText(anchor.title)} `;
+  const fit = words.filter((w) => FIT_TOKENS.some((f) => f.split(' ').includes(w) && new RegExp(`\\b${f}\\b`).test(t)));
+  const product = words.filter((w) => !fit.includes(w) && GARMENT_RULES.some(([, re]) => re.test(` ${w} `)));
+  return [...fit, ...product, ...words.filter((w) => !fit.includes(w) && !product.includes(w))];
+}
+
 /**
  * Multiple complementary queries to lift recall. The competitor's HTML search
  * exposes only its top ~32 hits, so we cast several narrower nets and union the
@@ -315,7 +336,6 @@ export function buildQueries(anchor) {
   const gw = garment === 'tshirt' ? 't-shirt' : garment === 'polo' ? 'polo t-shirt' : garment || '';
   const color = anchor.color ? normalizeText(anchor.color).split(' ').pop() : '';
   const pattern = detectPattern(anchor.title) || '';
-  const dist = distinctiveTokens(anchor.title, anchor.brand);
 
   const join = (parts) => parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
 
@@ -330,10 +350,18 @@ export function buildQueries(anchor) {
     join([brand, g, gw]),        // brand + gender + garment — highly repeatable
     join([brand, g, gw, color]), // colour-narrowed; colour repeats across a line
   ];
-  const specific = [
-    join([brand, g, gw, dist.slice(0, 2).join(' ')]), // distinctive tokens
-    join([brand, g, gw, pattern, color]),             // pattern + colour
-  ];
+  // Every important title word is asked in SOME specific query, two at a time.
+  // These used to carry only the first two leftover words, so whatever came
+  // later was never searched: "Denim Co." took both slots of a "Connor
+  // Bootcut" jean, and its Myntra twin only surfaces when "bootcut" is asked.
+  // Not all at once: Myntra treats some words as filters ("connor bootcut"
+  // returns only listings titled Connor, and the twin is not), so words are
+  // spread over several queries and their results merged.
+  const asked = new Set(tokens(join(shared), { keepStop: true }));
+  const words = importantWords(anchor).filter((w) => !asked.has(w));
+  const specific = [];
+  for (let i = 0; i < words.length; i += 2) specific.push(join([brand, g, gw, ...words.slice(i, i + 2)]));
+  if (!specific.length) specific.push(join([brand, g, gw, pattern, color]));
 
   const dedup = (arr) => [...new Set(arr)].filter(Boolean);
   const all = dedup([...shared, ...specific]);

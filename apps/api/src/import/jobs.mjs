@@ -16,6 +16,9 @@
 import { store } from '../store.mjs';
 import { suggestDitto } from '../matching/registry.mjs';
 import { matchAnchor } from '../matching/matcher.mjs';
+import { gatewayReadyIn } from '../sources/myntra.mjs';
+
+const RETRY_BUDGET_MS = Number(process.env.SWEEP_RETRY_BUDGET_MIN || 20) * 60 * 1000;
 import { resolveOrFetchAnchor, anchorErrorMessage } from '../lib/anchor.mjs';
 import { persistence } from '../cache/persistence.mjs';
 import { config } from '../config.mjs';
@@ -186,9 +189,34 @@ class ImportJobs {
     await Promise.all(
       Array.from({ length: Math.min(job.concurrency, queue.length || 1) }, worker),
     );
+
+    // The exact-MRP sweep is what makes sure a twin near CLIQ's MRP is seen.
+    // Where Myntra throttled us mid-sweep, "no ditto" was not established, so
+    // those listings are compared again once the gateway has cooled down,
+    // before the job is called done. Only those listings, never the whole
+    // file, and again only the ones still failing, pass after pass. Each retry
+    // is patient (the sweep waits out a throttle and resumes) and runs one
+    // listing at a time. Bounded: when the platform keeps limiting us
+    // (measured: refused again at every cooldown for 45 minutes), waiting
+    // longer finds nothing; the rest stay marked "not fully checked".
+    const deadline = Date.now() + RETRY_BUDGET_MS;
+    let pending = queue.filter((i) => i.sweepIncomplete);
+    job.sweepRetried = 0;
+    while (pending.length && job.status !== 'cancelled' && Date.now() < deadline) {
+      const wait = gatewayReadyIn();
+      if (wait) await new Promise((r) => setTimeout(r, Math.min(wait + 1000, Math.max(0, deadline - Date.now()))));
+      for (const item of pending) {
+        if (job.status === 'cancelled' || Date.now() > deadline) break;
+        if (item.status === 'matched') job.matched--; else if (item.status === 'no_match') job.noMatch--;
+        await this._processItem(job, item, { fresh: true, patient: true });
+        job.sweepRetried++;
+      }
+      pending = pending.filter((i) => i.sweepIncomplete);
+    }
+    job.sweepIncomplete = queue.filter((i) => i.sweepIncomplete).length;
   }
 
-  async _processItem(job, item) {
+  async _processItem(job, item, { fresh = false, patient = false } = {}) {
     try {
       const res = await resolveOrFetchAnchor(item.id);
       if (!res.ok) {
@@ -203,7 +231,7 @@ class ImportJobs {
       item.title = anchor.title;
 
       // Cache first — a comparison still inside its TTL is a replay, not a scrape.
-      let cmp = await store.getFreshComparison(item.id);
+      let cmp = fresh ? null : await store.getFreshComparison(item.id);
       if (cmp) {
         item.cached = true;
         job.fromCache++;
@@ -216,6 +244,7 @@ class ImportJobs {
         cmp = await matchAnchor(anchor, {
           minScore: config.matchMinScore,
           strictSku: config.strictSku,
+          patient,
         });
         store.setComparison(item.id, cmp);
       }
@@ -226,6 +255,9 @@ class ImportJobs {
       store.markRecent(item.id);
 
       const matchedCount = cmp.summary?.matchedCount ?? 0;
+      // A platform with no proven twin whose sweep was cut short (see _run).
+      item.sweepIncomplete = Object.values(cmp.competitors || {}).some((m) => m?.timing?.sweepIncomplete
+        && !(m.status === 'matched' && ['verified', 'human'].includes(m.verification?.level))) || undefined;
       item.state = 'done';
       item.status = matchedCount > 0 ? 'matched' : 'no_match';
       item.matchedCount = matchedCount;

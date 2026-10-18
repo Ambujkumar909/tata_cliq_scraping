@@ -50,3 +50,40 @@ test('sizes split into in stock and out of stock, in wearing order', () => {
   assert.deepEqual(sizeAvailability(['32', '30']), { inStock: ['30', '32'], outOfStock: [] }, 'bare labels carry no stock flag');
   assert.equal(sizeAvailability([]), null);
 });
+
+test('only a proven twin is a price; a look-alike awaiting review and a cut-short sweep say so', async () => {
+  const { toExportRow } = await import('../src/export/rows.mjs');
+  const product = (id, price) => ({ id, title: 'Men Jeans', price, mrp: 2999, url: `https://x/${id}` });
+  const cmp = (myntra, ajio) => ({ anchor: { id: 'MP1', brand: 'U.S. Polo Assn.', title: 'Men Jeans', price: 2039, mrp: 2999 }, competitors: { myntra, ajio } });
+  const r = toExportRow(cmp(
+    { status: 'matched', product: product('1', 1999), verification: { level: 'verified' } },
+    { status: 'matched', product: product('2', 1500), verification: { level: 'review' } },
+  ));
+  assert.equal(r.competitors.myntra.price, 1999);
+  assert.equal(r.competitors.ajio.price, null, 'a review-band pair is no price');
+  assert.equal(r.competitors.ajio.statusLabel, 'Pending review');
+  assert.equal(r.matchedCount, 1);
+  assert.equal(r.position, 'Undercut', 'position reads the proven price only');
+  const cut = toExportRow(cmp({ status: 'no_match', timing: { sweepIncomplete: true } }, { status: 'no_match' }));
+  assert.equal(cut.competitors.myntra.statusLabel, 'Not fully checked');
+  assert.equal(cut.competitors.ajio.statusLabel, 'No match');
+  assert.equal(cut.matchedCount, 0);
+});
+
+test('Size Charts: proven platforms only, one block per style, difference over what is shown', async () => {
+  const chart = { platforms: ['tatacliq', 'myntra', 'ajio'], tolerance: { matchIn: 0.4, majorIn: 1 },
+    axes: [{ key: 'Chest|garment', axis: 'Chest', basis: 'garment' }],
+    rows: [{ size: 'M', cells: { 'Chest|garment': { values: { tatacliq: { inch: 40 }, myntra: { inch: 40.2 }, ajio: { inch: 44 } } } } }] };
+  const sized = (id, sourceRow) => ({ ...row(id, sourceRow), sizeChart: chart,
+    competitors: { myntra: { status: 'matched', price: 1799, sizes: null }, ajio: { status: 'pending_review', price: null, sizes: null } } });
+  const buffer = await buildWorkbook([], { sheets: [{ name: 'Fashion', rows: [sized('MP1', 2), sized('MP2', 3)] }] });
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buffer);
+  const s = wb.getWorksheet('Size Charts');
+  assert.ok(s, 'sheet written');
+  assert.equal(s.rowCount, 2, 'two size listings of one style: one block');
+  const v = s.getRow(2).values.slice(1);
+  assert.deepEqual(v.slice(0, 6), ['MP1, MP2', 'Allen Solly', 'Men Trousers', 'M', 'Chest', 'Garment']);
+  assert.deepEqual([v[6], v[7], v[8] ?? null], [40, 40.2, null], 'the look-alike awaiting review has no values here');
+  assert.deepEqual(v.slice(9), [0.2, 'Same']);
+});

@@ -22,8 +22,8 @@
  *
  * Tata CLIQ is always the anchor; competitors are matched against it.
  */
-import { searchMyntra, fetchMyntraDetail, probeMyntraListing } from '../sources/myntra.mjs';
-import { searchAjio, fetchAjioDetail, probeAjioListing } from '../sources/ajio.mjs';
+import { searchMyntra, fetchMyntraDetail, probeMyntraListing, sweepMyntra } from '../sources/myntra.mjs';
+import { searchAjio, fetchAjioDetail, probeAjioListing, sweepAjio } from '../sources/ajio.mjs';
 import { getRegistry, rememberDitto, recentNoDitto, rememberNoDitto, forgetNoDitto } from './registry.mjs';
 import { fetchCliqDetail } from '../sources/tatacliq.mjs';
 import { compareSizeCharts } from './sizechart.mjs';
@@ -119,6 +119,20 @@ const PHOTO_SWEEP_N = Number(process.env.PHOTO_SWEEP_N || 40);
 // 38–82 of the full list. Only unproven products pay for it.
 const DEEP_SEARCH = process.env.DEEP_SEARCH !== 'false';
 const DEEP_OPTS = { myntra: { limit: 200, pages: 2 }, ajio: { limit: 100 } };
+// Exact-MRP sweep: replaces the deep search wherever CLIQ's MRP is known. Deep
+// search read further down the same ranking; the sweep reads EVERY listing of
+// the brand and type near CLIQ's MRP, whatever its rank (sweepMyntra/sweepAjio).
+const MRP_SWEEP = process.env.MRP_SWEEP !== 'false';
+
+const mostCommon = (xs) => { const n = new Map(); for (const x of xs) n.set(x, (n.get(x) || 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null; };
+/** Ajio's filters name the brand and categories as Ajio spells them: read them off this search's own listings of the same brand, gender and type. */
+function sweepPlatform(sourceName, anchor, query, pool, { patient = false } = {}) {
+  if (sourceName === 'myntra') return sweepMyntra(query, anchor.mrp, { patient });
+  const same = pool.map((c) => ({ c, r: hardGates(anchor, c).reasons })).filter(({ r }) => r.brand.ok && r.gender.ok && r.garment.ok).map(({ c }) => c);
+  const brand = mostCommon(same.map((c) => c.brand).filter(Boolean));
+  const categories = [...new Set(same.map((c) => c.category?.segment && c.category?.brick && `${c.category.segment} - ${c.category.brick}`).filter(Boolean))];
+  return brand && categories.length ? sweepAjio(query, { brand, categories, mrp: anchor.mrp }) : null;
+}
 const PHOTO_SWEEP_TOP = Number(process.env.PHOTO_SWEEP_TOP || 5);
 // Overruling the text needs near-certain pixels. Every true rescue measured
 // sat at 0.943–0.98; the wrong ones at 0.907 (slim vs relaxed plain chinos)
@@ -425,7 +439,7 @@ async function matchOneListing(anchorCtx, sourceName, opts) {
   return out;
 }
 
-async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku }) {
+async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, patient = false }) {
   const anchor = anchorCtx.product;
   const { search, detail: fetchDetail } = SOURCES[sourceName];
   const queries = buildQueries(anchor);
@@ -437,8 +451,10 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku }) 
   // answer came from the storefront's top slices) only until the next day, when
   // the search API usually answers again. Skipping it outright would re-search
   // every such pair on every run of the same day.
+  // A sweep cut short (Myntra throttled us) did not see every listing near the
+  // MRP, so its "no ditto" is not remembered at all.
   const searchOk = () => (queries.typed !== false && pages.length > 0
-    && pages.every((p) => !p.error && !p.blocked && Array.isArray(p.candidates))
+    && pages.every((p) => !p.error && !p.blocked && Array.isArray(p.candidates) && !(p.sweep && p.fallback))
     ? (pages.some((p) => p.fallback) ? 'fallback' : 'api') : false);
   const tSearch = Date.now();
 
@@ -691,7 +707,14 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku }) 
       }
     }
   }
-  if (DEEP_SEARCH && !proven(result?.verification) && DEEP_OPTS[sourceName]) {
+  if (MRP_SWEEP && anchor.mrp && !proven(result?.verification)) {
+    const before = byId.size;
+    const swept = await sweepPlatform(sourceName, anchor, sharedQs[0], [...byId.values()], { patient });
+    if (swept) { pages = pages.concat({ ...swept, sweep: true }); collect([swept]); }
+    timing.sweepAdded = byId.size - before;
+    if (swept?.fallback) timing.sweepIncomplete = true;
+    tracePool('mrp_sweep');
+  } else if (DEEP_SEARCH && !proven(result?.verification) && DEEP_OPTS[sourceName]) {
     const before = byId.size;
     const deep = await runQueries(sharedQs, DEEP_OPTS[sourceName]);
     pages = pages.concat(deep);
@@ -711,7 +734,12 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku }) 
       .filter((x) => x.g.pass && getVerdict(anchor.id, sourceName, x.c, anchor.image)?.verdict !== 'different');
     if (rest.length) {
       const t0 = Date.now();
-      const pre = (await rank(rest)).slice(0, PHOTO_SWEEP_N);
+      // Every listing at CLIQ's MRP gets a fingerprint, not only the best by
+      // text: that is where the twin is (93% of proven twins share the MRP),
+      // and the sweep can bring dozens of them. The rest by text rank as before.
+      const ranked = await rank(rest);
+      const atMrp = ranked.filter((x) => mrpGapOf(anchor, x.c) <= MRP_SAME);
+      const pre = [...new Set([...atMrp, ...ranked.slice(0, PHOTO_SWEEP_N)])];
       const sigs = await Promise.all(pre.map((x) => fetchImageSignature(x.c.image, { region: anchorCtx.imageRegion })));
       const top = pre.map((x, i) => ({ x, s: imageSimilarity(anchorCtx.imageSig, sigs[i]).score ?? 0 }))
         .sort((a, b) => b.s - a.s).slice(0, PHOTO_SWEEP_TOP).map((y) => y.x);
@@ -976,7 +1004,7 @@ export function summarize(anchorPrice, competitors) {
   };
 }
 
-export async function matchAnchor(anchorRaw, { minScore = 0.58, strictSku = true } = {}) {
+export async function matchAnchor(anchorRaw, { minScore = 0.58, strictSku = true, patient = false } = {}) {
   const tStart = Date.now();
   const anchor = enrichAnchor(anchorRaw);
 
@@ -1017,7 +1045,7 @@ export async function matchAnchor(anchorRaw, { minScore = 0.58, strictSku = true
   const settled = await Promise.all(
     names.map(async (n) => {
       const t0 = Date.now();
-      const m = await matchOne(anchorCtx, n, { minScore, strictSku }).catch((err) => ({ status: 'error', reason: err.message }));
+      const m = await matchOne(anchorCtx, n, { minScore, strictSku, patient }).catch((err) => ({ status: 'error', reason: err.message }));
       m.tookMs = Date.now() - t0;
       return m;
     }),

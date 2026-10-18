@@ -26,14 +26,18 @@ const COOKIE_TTL = 10 * 60 * 1000;
  */
 async function fetchWithTimeout(url, init = {}, timeoutMs) {
   const timeout = timeoutMs || Number(process.env.HTTP_TIMEOUT_MS || 20000);
+  // Respect PROXY_HOSTS scoping (datacenter deploys need myntra.com routed
+  // through the residential proxy — Akamai walls it just like Ajio).
+  const dispatcher = await getProxyDispatcher(url);
+  // Human pacing: every Myntra call goes through the bucket + jitter. The
+  // deadline starts AFTER it: waiting our turn is not the network being slow.
+  // It used to start before, so a queue of paced calls outlasted the gateway's
+  // 4 s deadline, aborted unsent, and read as an Akamai tarpit (41 false
+  // 5-minute fallbacks in one 334-listing run).
+  await pace(url);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeout);
   try {
-    // Respect PROXY_HOSTS scoping (datacenter deploys need myntra.com routed
-    // through the residential proxy — Akamai walls it just like Ajio).
-    const dispatcher = await getProxyDispatcher(url);
-    // Human pacing: every Myntra call goes through the bucket + jitter.
-    await pace(url);
     const res = await fetch(url, { ...init, signal: ctrl.signal, ...(dispatcher ? { dispatcher } : {}) });
     if (res.status === 403 || res.status === 429) penalize(url, `HTTP ${res.status}`);
     else if (res.ok) reward(url);
@@ -143,10 +147,12 @@ const GATEWAY_COOLDOWN_MS = 5 * 60 * 1000;
 const GATEWAY_TIMEOUT_MS = 4000;
 
 export const gatewayTarpitted = () => Date.now() < gatewayCoolUntil;
+/** Milliseconds until the gateway is tried again (0 = now). */
+export const gatewayReadyIn = () => Math.max(0, gatewayCoolUntil - Date.now());
 
-async function gatewayPage(query, offset, rows, attempt = 1) {
+async function gatewayPage(query, offset, rows, attempt = 1, rf = '') {
   const cookie = await warmCookies(attempt > 1);
-  const url = `https://www.myntra.com/gateway/v2/search/${encodeURIComponent(query)}?rows=${rows}&o=${offset}`;
+  const url = `https://www.myntra.com/gateway/v2/search/${encodeURIComponent(query)}?rows=${rows}&o=${offset}${rf ? `&rf=${encodeURIComponent(rf)}` : ''}`;
   let res;
   try {
     res = await fetchWithTimeout(url, {
@@ -168,7 +174,7 @@ async function gatewayPage(query, offset, rows, attempt = 1) {
     throw err;
   }
   if ((res.status === 401 || res.status === 403) && attempt < 2) {
-    return gatewayPage(query, offset, rows, attempt + 1);
+    return gatewayPage(query, offset, rows, attempt + 1, rf);
   }
   if (!res.ok) throw new Error(`gateway HTTP ${res.status}`);
   return res.json();
@@ -436,6 +442,74 @@ export async function searchMyntra(query, opts = {}) {
     () => searchMyntraLive(query, opts),
     { estBytes: 1_376_000, skip: (r) => !r?.candidates?.length },
   );
+}
+
+// ── Exact-MRP sweep ─────────────────────────────────────────────
+// Ranked search reaches only the top of a large set: U.S. Polo has 1,270 men's
+// jeans on Myntra and the twin of a CLIQ "Connor Bootcut" was not in the top
+// 260 for any query we asked. Myntra cannot filter on MRP, but it filters on
+// price AND discount together, and a listing with MRP m at discount d sells at
+// m(1 - d). So one band per 10% of discount, each with the price window that
+// band implies for an MRP near CLIQ's, returns EVERY such listing whatever its
+// title or rank; the matcher keeps the ones at CLIQ's MRP (93% of 229 proven
+// twins share it exactly). Measured on that jean: 9 requests, 1.1 MB, all 43
+// listings at MRP 2999 including the twin.
+export const SWEEP_MRP_SPREAD = Number(process.env.SWEEP_MRP_SPREAD || 0.1);
+const SWEEP_MAX_OFFSET = 800; // the gateway answers 400 from o=900
+
+/** The rf filters covering every listing with MRP within ±spread of `mrp`, at any discount. */
+export function myntraBands(mrp, spread = SWEEP_MRP_SPREAD) {
+  const bands = [];
+  for (let d = 0; d < 100; d += 10) {
+    // ±1 point on the discount edges: Myntra rounds the percentage it filters on.
+    const dl = Math.max(0, d - 1), dh = Math.min(100, d + 11);
+    const lo = Math.max(0, Math.floor(mrp * (1 - spread) * (1 - dh / 100))), hi = Math.ceil(mrp * (1 + spread) * (1 - dl / 100));
+    bands.push(`Price:${lo}.0_${hi}.0_${lo}.0 TO ${hi}.0::Discount Range:${dl}.0_${dh}.0_${dl}.0 TO ${dh}.0`);
+  }
+  return bands;
+}
+
+// A patient sweep (the import's retry pass) sits out up to this many gateway
+// cooldowns and resumes where it stopped; an impatient one gives up at once,
+// so the main pass never stalls a worker for minutes.
+const PATIENT_WAITS = 1;
+
+export async function sweepMyntra(query, mrp, { patient = false } = {}) {
+  const q = `sweep:${query}@${mrp}`;
+  if (!mrp) return { q, candidates: [], fallback: true };
+  const byId = new Map();
+  let complete = true, waits = 0;
+  const ready = async () => {
+    while (gatewayTarpitted()) {
+      if (!patient || waits >= PATIENT_WAITS) return false;
+      waits++;
+      await new Promise((r) => setTimeout(r, gatewayReadyIn() + 1000));
+    }
+    return true;
+  };
+  sweep: for (const rf of myntraBands(mrp)) {
+    for (let o = 0; ; o += 100) {
+      if (o > SWEEP_MAX_OFFSET) { complete = false; break; }
+      let page = null;
+      while (!page) {
+        if (!(await ready())) { complete = false; break sweep; }
+        try {
+          page = await cached(cacheKey.search('myntra', `${query}|rf:${rf}|o:${o}`), TTL.search,
+            () => gatewayPage(query, o, 100, 1, rf).then((d) => ({ more: !!d.hasNextPage, candidates: (d.products || []).map(mapProduct) })),
+            { estBytes: 150_000 });
+        } catch {
+          // A timeout arms the breaker: wait it out (if patient) and ask again.
+          // Any other failure ends the sweep, marked incomplete.
+          if (!gatewayTarpitted()) { complete = false; break sweep; }
+        }
+      }
+      for (const c of page.candidates) byId.set(c.id, c);
+      if (!page.more || !page.candidates.length) break;
+    }
+  }
+  // An incomplete sweep is graded like the storefront fallback: not proof enough
+  // to remember "no ditto" for long.
+  return { q, total: byId.size, candidates: [...byId.values()], fallback: !complete };
 }
 
 async function searchMyntraLive(query, { limit = 100, pages = 1 } = {}) {

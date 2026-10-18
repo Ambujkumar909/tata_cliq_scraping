@@ -247,6 +247,47 @@ export function describeFilters(filters = {}) {
   return bits.length ? bits.join('  ·  ') : 'No filters — every saved comparison';
 }
 
+/**
+ * Size Charts: one row per style, size and measurement, CLIQ beside each
+ * proven twin. Sizes of one style are separate CLIQ listings with one chart,
+ * so they share a block (their listing ids listed together). Only proven
+ * platforms speak: a look-alike awaiting review has no chart here, as it has
+ * no price. The difference is recomputed over exactly the values shown.
+ */
+const CHART_PLATFORMS = [['tatacliq', 'Tata CLIQ'], ...PLATFORMS.map(({ key, label }) => [key, label])];
+function writeSizeChartSheet(wb, rows) {
+  const blocks = new Map();
+  for (const r of rows) {
+    const sc = r.sizeChart;
+    if (r.duplicateOf || r.unavailable || !sc?.rows?.length) continue;
+    const shown = CHART_PLATFORMS.filter(([k]) => (k === 'tatacliq' || r.competitors?.[k]?.status === 'matched') && (sc.platforms || []).includes(k));
+    if (!shown.length) continue;
+    const key = `${r.brand}|${r.title}|${shown.map(([k]) => k)}|${JSON.stringify(sc.rows)}`;
+    const b = blocks.get(key) || blocks.set(key, { r, sc, shown, ids: [] }).get(key);
+    b.ids.push(r.id);
+  }
+  if (!blocks.size) return;
+  const sheet = wb.addWorksheet('Size Charts', { views: [{ state: 'frozen', ySplit: 1 }] });
+  const head = ['Listing IDs', 'Brand', 'Product', 'Size', 'Measurement', 'Measures', ...CHART_PLATFORMS.map(([, l]) => `${l} (in)`), 'Difference (in)', 'Status'];
+  sheet.addRow(head);
+  styleHeader(sheet, 1, head.length);
+  for (const { r, sc, shown, ids } of blocks.values()) {
+    const tol = sc.tolerance || { matchIn: 0.4, majorIn: 1 };
+    for (const row of sc.rows) for (const axis of sc.axes || []) {
+      const cell = row.cells?.[axis.key];
+      const vals = Object.fromEntries(shown.map(([k]) => [k, cell?.values?.[k]?.inch ?? null]));
+      const present = Object.values(vals).filter((v) => typeof v === 'number');
+      if (!present.length) continue;
+      const delta = present.length > 1 ? Number((Math.max(...present) - Math.min(...present)).toFixed(2)) : null;
+      const status = present.length < 2 ? 'Only one site publishes it' : delta <= tol.matchIn ? 'Same' : delta >= tol.majorIn ? 'Differs (major)' : 'Differs (minor)';
+      sheet.addRow([ids.join(', '), r.brand, r.title, row.size, axis.axis, axis.basis === 'body' ? 'Body (to fit)' : 'Garment',
+        ...CHART_PLATFORMS.map(([k]) => (shown.some(([s]) => s === k) ? vals[k] : null)), delta, status]);
+    }
+  }
+  sheet.columns.forEach((c, i) => { c.width = [22, 16, 40, 8, 18, 14, 12, 12, 12, 14, 24][i] ?? 12; });
+  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: head.length } };
+}
+
 function writeSummarySheet(wb, rows, filters, meta) {
   const sheet = wb.addWorksheet('Summary', { views: [{ showGridLines: false }] });
   sheet.columns = [{ width: 34 }, { width: 18 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }];
@@ -364,6 +405,8 @@ function writeSummarySheet(wb, rows, filters, meta) {
     ['MIDDLE', 'Neither cheapest nor dearest', AMBER_BG, AMBER],
     ['DEAREST', 'Highest of the three prices for that product', RED_BG, RED],
     ['No match', 'No comparable listing was proven on that platform — not that the product is unavailable', null, null],
+    ['Pending review', 'A close look-alike was found but not proven the same product: no price until a reviewer confirms it', null, null],
+    ['Not fully checked', 'The platform limited our requests before every listing near this MRP was read: check again later', null, null],
     ['Sizes', 'Per platform: sizes in stock, then any listed but out of stock. Blank = no match; "Not available" = matched, size list not readable', null, null],
   ]) {
     const r = sheet.addRow([swatch, text]);
@@ -402,6 +445,7 @@ export async function buildWorkbook(rows, { filters = {}, ttlHours = 168, sheets
   if (sheets) {
     const cols = comparisonColumns({ source: true });
     for (const s of sheets) writeComparisonSheet(wb, s.rows, /^summary$/i.test(s.name) ? `${s.name} (input)` : s.name, cols);
+    writeSizeChartSheet(wb, sheets.flatMap((s) => s.rows));
     return wb.xlsx.writeBuffer();
   }
   const cols = comparisonColumns();
@@ -410,6 +454,7 @@ export async function buildWorkbook(rows, { filters = {}, ttlHours = 168, sheets
   // document — the Position column sorts to the same set in one click, and the
   // export dialog can select it outright.
   writeComparisonSheet(wb, rows, 'Comparison', cols);
+  writeSizeChartSheet(wb, rows);
 
   return wb.xlsx.writeBuffer();
 }

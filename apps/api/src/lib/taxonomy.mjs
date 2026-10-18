@@ -54,6 +54,8 @@ export const GARMENT_RULES = [
   ['lehenga', /\blehengas?\b/],
   ['playsuit', /\bplaysuits?\b|\brompers?\b/],
   ['jumpsuit', /\bjumpsuits?\b|\bdungarees?\b/],
+  // A watch line can be named like a garment: Fastrack "Tees Analog Watch".
+  ['watch', /\bwatch(es)?\b/],
   ['polo', /\bpolo\b/],
   ['tshirt', /\bt[\s-]?shirts?\b|\btees?\b/],
   ['sweatshirt', /\bsweat[\s-]?shirts?\b|\bhoodies?\b|\bsweaters?\b|\bpullovers?\b/],
@@ -79,7 +81,6 @@ export const GARMENT_RULES = [
   ['boots', /\bboots?\b/],
   ['loafers', /\bloafers?\b|\bmoccasins?\b|\bmules?\b/],
   ['shoes', /\bshoes?\b|\bsneakers?\b|\btrainers?\b|\boxfords?\b|\bderb(?:y|ies)\b/],
-  ['watch', /\bwatch(es)?\b/],
   ['belt', /\bbelts?\b/],
   ['bag', /\bhandbags?\b|\bbackpacks?\b|\bwallets?\b|\bbags?\b|\btrolleys?\b|\bluggage\b|\bduff(?:el|le)s?\b|\bsuitcases?\b|\bovernighters?\b/],
   // Last, so a garment's own word wins: "Cap Sleeves Top" is a top.

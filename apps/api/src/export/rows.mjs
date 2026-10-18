@@ -49,8 +49,24 @@ const STATUS_LABELS = {
   blocked: 'Blocked — retry',
   ambiguous: 'Ambiguous — verify',
   color_mismatch: 'Different colourway',
+  pending_review: 'Pending review',
+  not_fully_checked: 'Not fully checked',
   error: 'Error',
 };
+
+/**
+ * What the spreadsheet may state about one platform. Only a PROVEN twin
+ * (auto-verified, or a reviewer's SAME) is a price: a pair still waiting for a
+ * reviewer is a look-alike until someone says otherwise, and exported as a price
+ * it read as a match. A "no ditto" whose exact-MRP sweep Myntra cut short is
+ * not a finding either: it says so.
+ */
+const PROVEN = new Set(['verified', 'human']);
+function exportable(m) {
+  if (m?.status === 'matched' && !PROVEN.has(m.verification?.level)) return { ...m, status: 'pending_review', product: null };
+  if (m && m.status !== 'matched' && m.timing?.sweepIncomplete) return { ...m, status: 'not_fully_checked' };
+  return m;
+}
 
 const round = (v, dp = 0) => (typeof v === 'number' ? Number(v.toFixed(dp)) : null);
 
@@ -183,7 +199,8 @@ export function unavailableRow(item) {
 }
 
 /** Flatten one saved comparison into its export row. */
-export function toExportRow(cmp) {
+export function toExportRow(saved) {
+  const cmp = { ...saved, competitors: Object.fromEntries(Object.entries(saved.competitors || {}).map(([k, m]) => [k, exportable(m)])) };
   const a = cmp.anchor || {};
   const decision = buildReport(cmp).decision;
 
@@ -272,7 +289,8 @@ export function toExportRow(cmp) {
 
     competitors,
 
-    matchedCount: cmp.summary?.matchedCount ?? 0,
+    matchedCount: Object.values(cmp.competitors).filter((m) => m?.status === 'matched').length,
+    sizeChart: cmp.sizeChart ?? null,
     // Confidence of the best competitor match — the number that says how much
     // to trust the price comparison on this row.
     confidence: round(decision.confidence, 4),
