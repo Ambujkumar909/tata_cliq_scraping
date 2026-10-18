@@ -428,7 +428,9 @@ async function matchOneListing(anchorCtx, sourceName, opts) {
   const id = anchorCtx.product.id;
   // The memory answers the questions that were asked then. When the engine
   // would ask something else now (a better query), it has not been answered.
-  const asked = [...buildQueries(anchorCtx.product)].join(' | ');
+  // The sweep is part of the question: a "no ditto" remembered from a search
+  // without it (before it existed) has not been answered.
+  const asked = [...buildQueries(anchorCtx.product), ...(MRP_SWEEP && anchorCtx.product.mrp ? ['sweep'] : [])].join(' | ');
   if (!getRegistry(id, sourceName, anchorCtx.product.image)) {
     const neg = recentNoDitto(id, sourceName, Date.now(), anchorCtx.product.image);
     if (neg && String(neg.asked ?? neg.outcome?.query ?? '').startsWith(asked)) return { ...neg.outcome, fromMemory: true, checkedAt: neg.checkedAt };

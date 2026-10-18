@@ -66,7 +66,7 @@ function applyToSaved(cliqId, platform, verdict) {
   const next = verdict === 'same'
     ? { ...m, matchType: 'DITTO SKU', verification: { ...m.verification, level: 'human' },
         why: ['Confirmed same product by a reviewer', ...(m.why || [])] }
-    : { status: 'no_match', rejectedBy: 'human_rejected', query: m.query, scanned: m.scanned,
+    : { status: 'no_match', rejectedBy: 'human_rejected', query: m.query, scanned: m.scanned, timing: m.timing,
         nearest: { brand: m.product.brand, title: m.product.title, price: m.product.price, mrp: m.product.mrp,
           url: m.product.url, image: m.product.image, garmentScore: m.verification?.score ?? null } };
   const competitors = { ...cmp.competitors, [platform]: next };
