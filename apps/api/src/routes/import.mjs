@@ -10,6 +10,7 @@ import { importJobs } from '../import/jobs.mjs';
 import { buildTemplate } from '../import/template.mjs';
 import { store } from '../store.mjs';
 import { buildWorkbook } from '../export/workbook.mjs';
+import { buildCatalogue } from '../export/catalogue.mjs';
 import { toExportRow, unavailableRow } from '../export/rows.mjs';
 import { config } from '../config.mjs';
 
@@ -174,11 +175,18 @@ export default async function importRoutes(fastify) {
       });
     }
 
-    const buffer = await buildWorkbook([], {
-      sheets,
-      filters: { q: `Imported from ${job.filename}` },
-      ttlHours: config.reportTtlHours,
-    });
+    // A configured catalogue template: one product per uploaded product (a repeat
+    // would list the same SKUs twice), written in the template's own format.
+    const buffer = config.exportTemplate
+      ? await buildCatalogue(sheets.flatMap((s) => s.rows).filter((r) => !r.duplicateOf), {
+        template: config.exportTemplate,
+        anchorOf: (id) => store.getComparison(id)?.anchor ?? null,
+      })
+      : await buildWorkbook([], {
+        sheets,
+        filters: { q: `Imported from ${job.filename}` },
+        ttlHours: config.reportTtlHours,
+      });
     const safe = job.filename.replace(/\.[^.]+$/, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
     return reply
       .header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')

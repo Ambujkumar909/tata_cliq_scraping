@@ -255,7 +255,7 @@ export function describeFilters(filters = {}) {
  * no price. The difference is recomputed over exactly the values shown.
  */
 const CHART_PLATFORMS = [['tatacliq', 'Tata CLIQ'], ...PLATFORMS.map(({ key, label }) => [key, label])];
-function writeSizeChartSheet(wb, rows) {
+export function writeSizeChartSheet(wb, rows) {
   const blocks = new Map();
   for (const r of rows) {
     const sc = r.sizeChart;

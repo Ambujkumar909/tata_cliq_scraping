@@ -45,6 +45,8 @@ export const config = {
    * compromise; "Refresh live" always bypasses it.
    */
   reportTtlHours: Number(process.env.REPORT_TTL_HOURS || 168),
+  /** A seller catalogue template (.xlsx) that import downloads are written into, instead of the PriceLens workbook. Empty: the PriceLens workbook. */
+  exportTemplate: process.env.EXPORT_TEMPLATE || '',
 
   /**
    * How long a saved comparison's PRICES are reused before the next view or
