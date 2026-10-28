@@ -118,7 +118,8 @@ class ImportJobs {
     const jobs = mine
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
       .slice(0, limit)
-      .map(({ items, ...j }) => ({ ...j, pending: items.filter((i) => i.state === 'pending').length }));
+      // rechecking: listings whose sweep a platform cut short, queued for the retry pass.
+      .map(({ items, ...j }) => ({ ...j, pending: items.filter((i) => i.state === 'pending').length, rechecking: items.filter((i) => i.sweepIncomplete).length }));
     return { total: mine.length, jobs };
   }
 

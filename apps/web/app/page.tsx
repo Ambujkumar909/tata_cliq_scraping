@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { Archive, Zap, FileSpreadsheet, Upload, ShieldCheck } from 'lucide-react';
+import { Archive, Zap, FileSpreadsheet, Upload, ShieldCheck, History } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { Comparison, ProductListItem, Stats } from '@/lib/types';
 import { Logo } from '@/components/ui';
@@ -133,6 +133,14 @@ export default function Home() {
           </button>
           )}
           <ReviewLink />
+          {canDo(me, 'import:read') && (
+          <Link
+            href="/imports"
+            className="flex items-center gap-1.5 rounded-full bg-slate-100 px-3.5 py-2 font-medium text-slate-600 transition hover:bg-slate-200 hover:text-slate-900 dark:bg-white/[0.06] dark:text-white/70 dark:hover:bg-white/[0.12] dark:hover:text-white"
+          >
+            <History size={13} /> Imports
+          </Link>
+          )}
           <Link
             href="/reports"
             className="flex items-center gap-1.5 rounded-full bg-slate-100 px-3.5 py-2 font-medium text-slate-600 transition hover:bg-slate-200 hover:text-slate-900 dark:bg-white/[0.06] dark:text-white/70 dark:hover:bg-white/[0.12] dark:hover:text-white"

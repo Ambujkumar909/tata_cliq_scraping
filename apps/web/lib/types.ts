@@ -359,6 +359,13 @@ export interface ImportRow {
 export interface ImportJob {
   id: string;
   filename: string;
+  /** Who started it (only they and admins see the job). */
+  createdBy?: string | null;
+  createdByName?: string | null;
+  /** In the job list: listings not yet processed. */
+  pending?: number;
+  /** In the job list: listings a platform cut short, waiting for the re-check pass. */
+  rechecking?: number;
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;

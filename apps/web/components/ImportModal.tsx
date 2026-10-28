@@ -270,7 +270,8 @@ export function ImportModal({ onClose, onFinished }: { onClose: () => void; onFi
                 </a>
               ) : null}
 
-              <button onClick={onClose} className="ml-auto rounded-xl px-4 py-2.5 text-sm text-slate-500 hover:text-slate-900 dark:text-white/50 dark:hover:text-white">
+              <a href="/imports" className="ml-auto rounded-xl px-3 py-2.5 text-sm font-medium text-cliq hover:text-cliq/80 dark:text-cliq-soft">All imports</a>
+              <button onClick={onClose} className="rounded-xl px-4 py-2.5 text-sm text-slate-500 hover:text-slate-900 dark:text-white/50 dark:hover:text-white">
                 {finished ? 'Close' : 'Run in background'}
               </button>
             </div>
