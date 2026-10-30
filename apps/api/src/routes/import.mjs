@@ -81,7 +81,7 @@ export default async function importRoutes(fastify) {
       return { dryRun: true, ...summary, sample: items.slice(0, 10) };
     }
 
-    const job = importJobs.create({ filename, parsed });
+    const job = importJobs.create({ filename, parsed, fresh: req.query.fresh === '1' });
     importJobs.start(job.id);
     return reply.code(202).send(jobView(job, { items: false }));
   });

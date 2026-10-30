@@ -59,7 +59,7 @@ class ImportJobs {
     }
   }
 
-  create({ filename, parsed }) {
+  create({ filename, parsed, fresh = false }) {
     const by = currentUser();
     const job = {
       id: newId(),
@@ -83,6 +83,9 @@ class ImportJobs {
       hintAgreed: 0,
       hintDisagreed: 0,
       concurrency: config.importConcurrency,
+      // Re-check: run the engine again instead of replaying saved comparisons.
+      // Proven pairs are still found first (their fast lane); "different" verdicts still hold.
+      fresh: Boolean(fresh),
       items: parsed.items.map((i) => ({
         id: i.id,
         sheet: i.sheet,
@@ -195,7 +198,7 @@ class ImportJobs {
         // rather than at the end of the sheet.
         if (job.status === 'cancelled') return;
         const item = queue[cursor++];
-        await this._processItem(job, item);
+        await this._processItem(job, item, { fresh: job.fresh });
         job.done++;
         // Checkpoint periodically: often enough that a crash costs little,
         // rarely enough that a 10k job is not 10k cache writes.
