@@ -74,7 +74,7 @@ function comparisonColumns({ source = false } = {}) {
     ...(source ? [
       { header: 'Listing ID', key: 'id', width: 17, get: (r) => r.id },
       { header: 'Input row', key: 'sourceRow', width: 10, get: (r) => r.sourceRow },
-      { header: 'Duplicate', key: 'duplicateOf', width: 18, get: (r) => (r.duplicateOf ? `Duplicate of row ${r.duplicateOf}` : null) },
+      { header: 'Duplicate', key: 'duplicateOf', width: 18, get: (r) => (r.duplicateOf ? `Duplicate of ${r.duplicateOfSheet ? `${r.duplicateOfSheet.trim()} ` : ''}row ${r.duplicateOf}` : null) },
     ] : []),
     { header: 'Brand', key: 'brand', width: 18, get: (r) => r.brand },
     { header: 'Product', key: 'title', width: 44, get: (r) => r.title },

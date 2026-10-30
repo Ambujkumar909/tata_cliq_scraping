@@ -342,7 +342,7 @@ export interface ImportRow {
   id: string;
   sheet: string;
   row: number;
-  sourceRows: number[];
+  sourceRows: (number | { sheet: string; row: number })[];
   hints: Record<string, string>;
   state: 'pending' | 'done' | 'error';
   status: 'matched' | 'no_match' | 'error' | null;

@@ -163,9 +163,13 @@ export default async function importRoutes(fastify) {
       const hidden = compared && !cmp && store.comparisons.has(item.id);
       if (!cmp && !hidden && item.status !== 'error') continue; // still pending, or its report has expired
       const row = { ...(cmp ? toExportRow(cmp) : { ...unavailableRow(item), ...(hidden ? { title: 'Outside your access', brand: null } : {}) }), id: item.id };
-      const [first, ...repeats] = item.sourceRows?.length ? item.sourceRows : [item.row];
-      if (!bySheet.has(item.sheet)) bySheet.set(item.sheet, []);
-      bySheet.get(item.sheet).push({ ...row, sourceRow: first }, ...repeats.map((r) => ({ ...row, sourceRow: r, duplicateOf: first })));
+      // Each uploaded row goes back to its own sheet. Jobs saved before rows
+      // carried their sheet hold bare row numbers: those are the item's sheet.
+      const refs = (item.sourceRows?.length ? item.sourceRows : [item.row]).map((s) => (typeof s === 'object' ? s : { sheet: item.sheet, row: s }));
+      const [first, ...repeats] = refs;
+      const put = (sheet, r) => { if (!bySheet.has(sheet)) bySheet.set(sheet, []); bySheet.get(sheet).push(r); };
+      put(first.sheet, { ...row, sourceRow: first.row });
+      for (const r of repeats) put(r.sheet, { ...row, sourceRow: r.row, duplicateOf: first.row, duplicateOfSheet: r.sheet === first.sheet ? null : first.sheet });
     }
     const sheets = [...bySheet].map(([name, rows]) => ({ name: name || 'Comparison', rows: rows.sort((a, b) => a.sourceRow - b.sourceRow) }));
     if (!sheets.some((s) => s.rows.some((r) => !r.unavailable))) {

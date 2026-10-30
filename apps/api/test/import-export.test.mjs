@@ -98,3 +98,17 @@ test('a range is never read as a negative number', async () => {
   assert.deepEqual(parseMeasurement('56- 58.5'), { value: 57.25, lo: 56, hi: 58.5 });
   assert.deepEqual(parseMeasurement('36'), { value: 36, lo: 36, hi: 36 });
 });
+
+test('a product repeated on another sheet keeps that sheet, and its label names the first one', async () => {
+  const { parseSheet } = await import('../src/import/parse.mjs');
+  const wb = new ExcelJS.Workbook();
+  wb.addWorksheet('Data').addRows([['listing_id'], ['MP000000000000001']]);
+  wb.addWorksheet('Returns').addRows([['listing_id'], ['MP000000000000009'], ['MP000000000000001']]);
+  const parsed = await parseSheet(Buffer.from(await wb.xlsx.writeBuffer()), 'two.xlsx');
+  const item = parsed.items.find((i) => i.id === 'MP000000000000001');
+  assert.deepEqual(item.sourceRows, [{ sheet: 'Data', row: 2 }, { sheet: 'Returns', row: 3 }]);
+
+  const out = new ExcelJS.Workbook();
+  await out.xlsx.load(await buildWorkbook([], { sheets: [{ name: 'Returns', rows: [{ ...row('MP000000000000001', 3), duplicateOf: 2, duplicateOfSheet: 'Data' }] }] }));
+  assert.equal(out.getWorksheet('Returns').getCell('C2').value, 'Duplicate of Data row 2');
+});

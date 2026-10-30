@@ -137,12 +137,12 @@ export async function parseSheet(buffer, filename = '') {
     const hit = byId.get(r.id);
     if (hit) {
       duplicates++;
-      hit.sourceRows.push(r.row);
+      hit.sourceRows.push({ sheet: r.sheet, row: r.row }); // a repeat can sit on another sheet
       // Keep any hint the first occurrence lacked.
       for (const [k, v] of Object.entries(r.hints)) if (!hit.hints[k]) hit.hints[k] = v;
       continue;
     }
-    byId.set(r.id, { ...r, sourceRows: [r.row] });
+    byId.set(r.id, { ...r, sourceRows: [{ sheet: r.sheet, row: r.row }] });
   }
 
   const items = [...byId.values()];
