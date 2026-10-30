@@ -11,6 +11,7 @@
 import { store } from '../store.mjs';
 import { buildWorkbook, exportFilename, describeFilters } from '../export/workbook.mjs';
 import { buildPdf, pdfFilename } from '../export/pdf.mjs';
+import { buildCatalogue } from '../export/catalogue.mjs';
 import { normalizeSize } from '../export/rows.mjs';
 import { config } from '../config.mjs';
 
@@ -118,8 +119,12 @@ export default async function exportRoutes(fastify) {
     });
   }
 
+  // A configured catalogue template is the Excel format everywhere, as on import downloads.
+  const buildXlsx = (rows, opts) => (config.exportTemplate
+    ? buildCatalogue(rows, { template: config.exportTemplate, anchorOf: (id) => store.getComparison(id)?.anchor ?? null })
+    : buildWorkbook(rows, opts));
   fileRoute('/export/comparisons.xlsx',
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            buildWorkbook, exportFilename);
+            buildXlsx, exportFilename);
   fileRoute('/export/comparisons.pdf', 'application/pdf', buildPdf, pdfFilename);
 }

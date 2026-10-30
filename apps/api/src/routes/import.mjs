@@ -177,7 +177,8 @@ export default async function importRoutes(fastify) {
 
     // A configured catalogue template: one product per uploaded product (a repeat
     // would list the same SKUs twice), written in the template's own format.
-    const buffer = config.exportTemplate
+    // `?format=pricelens` asks for the PriceLens workbook even when a template is set.
+    const buffer = config.exportTemplate && req.query.format !== 'pricelens'
       ? await buildCatalogue(sheets.flatMap((s) => s.rows).filter((r) => !r.duplicateOf), {
         template: config.exportTemplate,
         anchorOf: (id) => store.getComparison(id)?.anchor ?? null,
