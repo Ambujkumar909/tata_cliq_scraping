@@ -17,3 +17,4 @@ apps/api/.cache/
 
 # results of npm run accuracy -- --rerun
 apps/api/accuracy-run/
+tsconfig.tsbuildinfo
