@@ -10,7 +10,7 @@ import { ArrowDownUp, ArrowRight, Bookmark, LayoutGrid, List, PackageSearch, Sli
 import { CATALOGUE_SORTS, chipsOf, EVERYTHING, filterCount, isEverything, SORT_WORDS, viewOf, writeLook, type Look, type SavedView } from '@/lib/browse';
 import type { Browsing } from '@/lib/useBrowse';
 import { ProductCard, ProductRow } from '@/components/ProductCard';
-import { Empty, Notice, Segments, ShopMark, Window } from '@/components/ui';
+import { Empty, Notice, Pick, Segments, ShopMark, Window } from '@/components/ui';
 import { FilterPanel } from './Filters';
 
 /** Some views end in work on another screen. This is the way there. */
@@ -67,12 +67,9 @@ export function Results({ list, title, onOpen, currentId, firstView, viewKey, sh
   const sorts = whole ? CATALOGUE_SORTS : (page?.sorts ?? []).map((s) => ({ ...s, label: SORT_WORDS[s.value] ?? s.label }));
   const sortNow = whole ? look.sort || 'relevance' : page?.sort ?? '';
   const sort = (className: string, icon?: ReactNode) => (
-    <span className={`relative inline-flex min-w-0 ${className}`}>
-      {icon}
-      <select value={sortNow} onChange={(e) => apply({ ...look, sort: e.target.value })} aria-label="Sort by" className={icon ? 'min-h-[48px] w-full min-w-0 appearance-none truncate bg-transparent pl-10 pr-4 text-[15px] font-semibold' : 'field !min-h-[44px] !w-auto !rounded-full !pl-5 text-[15px] font-semibold'}>
-        {sorts.map((s) => <option key={s.value} value={s.value} className="bg-surface text-ink">{s.label}</option>)}
-      </select>
-    </span>
+    <Pick icon={icon} className={className} value={sortNow} onChange={(e) => apply({ ...look, sort: e.target.value })} aria-label="Sort by" field={icon ? 'min-h-[48px] w-full min-w-0 appearance-none truncate rounded-full bg-transparent pl-10 text-[15px] font-semibold' : 'field !min-h-[44px] !w-auto !rounded-full !pl-5 text-[15px] font-semibold'}>
+      {sorts.map((s) => <option key={s.value} value={s.value} className="bg-surface text-ink">{s.label}</option>)}
+    </Pick>
   );
   const filterButton = (className: string) => (
     <button type="button" onClick={() => onSheet(true)} className={className}><SlidersHorizontal size={18} aria-hidden />Filters{applied > 0 && <span className="num grid h-5 min-w-5 place-items-center rounded-full bg-on-act px-1.5 text-[12px] font-bold text-act">{applied}<span className="sr"> applied</span></span>}</button>
@@ -146,7 +143,7 @@ export function Results({ list, title, onOpen, currentId, firstView, viewKey, sh
           <div className="sticky bottom-[calc(70px+env(safe-area-inset-bottom))] z-20 mt-6 flex justify-center md:hidden">
             <div className="flex max-w-full items-center rounded-full bg-act text-on-act shadow-float">
               {!whole && <>{filterButton('flex min-h-[48px] items-center gap-2 rounded-l-full pl-5 pr-4 text-[15px] font-semibold')}<span aria-hidden className="h-6 w-px bg-on-act opacity-30" /></>}
-              {sort('min-w-0 max-w-[210px] rounded-full', <ArrowDownUp size={17} aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2" />)}
+              {sort('min-w-0 max-w-[210px] rounded-full', <ArrowDownUp size={17} />)}
             </div>
           </div>
         )}

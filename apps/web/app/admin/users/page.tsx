@@ -6,7 +6,7 @@ import { errorFrom } from '@/lib/messages';
 import { canDo, useMe } from '@/lib/me';
 import { Avatar, SettingsShell, useDismiss, when } from '@/components/Shell';
 import { Field } from '@/components/auth/kit';
-import { Busy, Notice, Window } from '@/components/ui';
+import { Busy, Notice, Pick, Window } from '@/components/ui';
 
 type RoleInfo = { value: Role; label: string; rank: number; description: string; permissions: string[] };
 type Scopes = { brands: string[]; categories: { value: string; label: string }[] };
@@ -192,7 +192,7 @@ export default function UsersPage() {
       {said && <Notice tone="success">{said}</Notice>}
       <div className="mb-4 flex flex-wrap gap-2">
         <label className="field field-row !w-auto min-w-[220px] flex-1 !rounded-full !pl-5"><Search size={19} className="flex-none text-mute" aria-hidden /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or email" aria-label="Search people" /></label>
-        <select value={role} onChange={(e) => setRole(e.target.value as Role | '')} aria-label="Role" className="field !w-auto !rounded-full !pl-5 font-semibold"><option value="">Every role</option>{roles.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</select>
+        <Pick value={role} onChange={(e) => setRole(e.target.value as Role | '')} aria-label="Role" field="field !w-auto !rounded-full !pl-5 font-semibold"><option value="">Every role</option>{roles.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</Pick>
       </div>
 
       {!users && !error && <div className="grid gap-2">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-[76px] rounded-lg" />)}</div>}

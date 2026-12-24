@@ -1,4 +1,6 @@
 const dev = process.env.NODE_ENV !== 'production';
+// `next start` reads this file as it comes up; the Docker image loads the guard itself.
+if (!dev) require('./server-guard.cjs');
 // Product photos come straight from the retailers' CDNs; everything else is ours.
 const CSP = [
   "default-src 'self'",
@@ -29,14 +31,8 @@ const nextConfig = {
     return [{ source: '/:path*', headers: SECURITY_HEADERS }];
   },
   output: 'standalone',
-  images: {
-    remotePatterns: [
-      { protocol: 'https', hostname: '**.tatacliq.com' },
-      { protocol: 'https', hostname: '**.myntassets.com' },
-      { protocol: 'https', hostname: '**.myntra.com' },
-      { protocol: 'https', hostname: '**.ajio.com' },
-      { protocol: 'https', hostname: 'assets.ajio.com' },
-    ],
-  },
+  // Photos load straight from the retailers, so the server's own image resizer is
+  // never used. It answers without a sign-in and has had serious holes: keep it off.
+  images: { unoptimized: true },
 };
 module.exports = nextConfig;

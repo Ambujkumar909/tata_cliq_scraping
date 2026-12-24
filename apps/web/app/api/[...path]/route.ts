@@ -12,7 +12,9 @@ export const dynamic = 'force-dynamic';
 
 const UPSTREAM = process.env.API_INTERNAL_BASE || 'http://localhost:4010/api';
 const PASS_REQ = ['content-type', 'accept'];
-const PASS_RES = ['content-type', 'content-disposition', 'content-length', 'cache-control'];
+// Not content-length: fetch may have unpacked the body, and a length that no longer
+// matches lets one person's answer run into the next one's behind a shared proxy.
+const PASS_RES = ['content-type', 'content-disposition', 'cache-control'];
 // Calls whose answer carries a new session (moved into the cookie, never shown to the page).
 const ISSUES_SESSION = new Set(['auth/login', 'auth/mfa', 'auth/setup']);
 

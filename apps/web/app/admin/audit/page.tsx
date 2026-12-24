@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, Download, RefreshCw, Search, ShieldCheck, ShieldX } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Download, RefreshCw, Search, ShieldCheck, ShieldX, SlidersHorizontal } from 'lucide-react';
 import { admin, type AuditEntry } from '@/lib/auth';
 import { actionLabel, detailLabel, errorFrom } from '@/lib/messages';
 import { canDo, useMe } from '@/lib/me';
@@ -56,6 +56,8 @@ export default function AuditPage() {
   const [checking, setChecking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
+  const extra = [f.actor, f.since, f.until].filter(Boolean).length;
 
   const query = useCallback((p: number, pageSize = 50) => admin.audit({
     ...f, since: f.since ? new Date(`${f.since}T00:00:00`).toISOString() : '', until: f.until ? new Date(`${f.until}T23:59:59`).toISOString() : '', page: p, pageSize,
@@ -93,22 +95,25 @@ export default function AuditPage() {
       actions={<button type="button" className="btn btn-line" onClick={csv} disabled={busy || !data?.total}>{busy ? <Busy /> : <Download size={18} aria-hidden />}Download</button>}>
       <div className={`mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg p-4 md:px-5 ${chain && !chain.ok ? 'tone-lose' : 'bg-surface ring-1 ring-line'}`} role="status">
         <span className={!chain ? 'text-mute' : chain.ok ? 'text-win' : ''}>{chain && !chain.ok ? <ShieldX size={26} aria-hidden /> : <ShieldCheck size={26} aria-hidden />}</span>
-        <div className="min-w-0 flex-1 basis-[240px]">
+        <div className="min-w-0 flex-1 md:basis-[240px]">
           <p className="font-semibold">{!chain ? 'Checking the log' : chain.ok ? 'The log is complete and unaltered' : `The log was altered at entry ${n(chain.brokenAt ?? 0)}`}</p>
           <p className="num text-[14px] text-soft">{!chain ? 'Each entry is compared with the one before it.' : chain.ok ? `${n(chain.entries)} entries checked${chain.lastAt ? `, the latest ${whenIn(chain.lastAt)}` : ''}.` : 'Entries from there on cannot be relied on. Tell the workspace owner.'}</p>
         </div>
-        <button type="button" className="btn btn-bare" onClick={verify} disabled={checking}><RefreshCw size={16} className={checking ? 'spin' : ''} aria-hidden />Check again</button>
+        <button type="button" className="btn btn-bare max-md:!w-11 max-md:!px-0" onClick={verify} disabled={checking}><RefreshCw size={16} className={checking ? 'spin' : ''} aria-hidden /><span className="max-md:sr-only">Check again</span></button>
       </div>
 
       {error && <Notice>{error}</Notice>}
       <div className="scroll-x -mx-4 mb-4 flex gap-2 px-4 py-0.5 md:mx-0 md:flex-wrap md:px-0.5" role="group" aria-label="Views">
         {VIEWS.map(([label, part]) => { const on = same(f, { ...NONE, ...part }); return <button key={label} type="button" aria-pressed={on} onClick={() => { setF({ ...NONE, ...part }); setPage(1); }} className={`btn flex-none !px-4 ${on ? 'btn-main' : 'bg-surface ring-1 ring-inset ring-line hover:ring-edge'}`}>{label}</button>; })}
       </div>
-      <div className="mb-3 grid gap-2 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_170px_170px]">
-        <label className="field field-row"><Search size={18} className="flex-none text-mute" aria-hidden /><input value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Product, file or address" aria-label="Search the log" /></label>
-        <input value={f.actor} onChange={(e) => set({ actor: e.target.value })} placeholder="Person’s email" aria-label="Person’s email" className="field" />
-        <label className="field field-row !gap-2"><span className="text-[14px] text-mute">From</span><input type="date" value={f.since} max={f.until || undefined} onChange={(e) => set({ since: e.target.value })} /></label>
-        <label className="field field-row !gap-2"><span className="text-[14px] text-mute">To</span><input type="date" value={f.until} min={f.since || undefined} onChange={(e) => set({ until: e.target.value })} /></label>
+      <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] gap-2 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_170px_170px]">
+        <label className="field field-row"><Search size={18} className="flex-none text-mute" aria-hidden /><input value={f.q} onChange={(e) => set({ q: e.target.value })} placeholder="Product or file" aria-label="Search the log: product, file or address" /></label>
+        <button type="button" onClick={() => setMore(!more)} aria-expanded={more} aria-controls="log-filters" className="btn btn-line md:hidden"><SlidersHorizontal size={18} aria-hidden />Filters{extra > 0 && <span className="num grid h-5 min-w-5 place-items-center rounded-full bg-act px-1.5 text-[12px] font-bold text-on-act">{extra}<span className="sr"> applied</span></span>}</button>
+        <div id="log-filters" className={`grid gap-2 max-md:col-span-2 md:contents ${more ? '' : 'max-md:hidden'}`}>
+          <input value={f.actor} onChange={(e) => set({ actor: e.target.value })} placeholder="Person’s email" aria-label="Person’s email" className="field" />
+          <label className="field field-row !gap-2"><span className="text-[14px] text-mute">From</span><input type="date" value={f.since} max={f.until || undefined} onChange={(e) => set({ since: e.target.value })} /></label>
+          <label className="field field-row !gap-2"><span className="text-[14px] text-mute">To</span><input type="date" value={f.until} min={f.since || undefined} onChange={(e) => set({ until: e.target.value })} /></label>
+        </div>
       </div>
       <p className="num mb-3 flex min-h-[36px] items-center gap-3 text-[15px] text-soft" role="status">{data ? `${n(data.total)} ${data.total === 1 ? 'entry' : 'entries'}` : ''}{!same(f, NONE) && <button type="button" className="btn btn-sm btn-bare" onClick={() => { setF(NONE); setPage(1); }}>Clear all</button>}</p>
 

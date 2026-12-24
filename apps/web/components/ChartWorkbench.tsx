@@ -9,7 +9,7 @@ import { ArrowRight, Check, ClipboardPaste, ExternalLink, RotateCcw } from 'luci
 import { api } from '@/lib/api';
 import type { ChartPaste, MissingChart, ReadChart } from '@/lib/types';
 import { chartFor, errorFrom, plain } from '@/lib/messages';
-import { Busy, Notice, Photo } from './ui';
+import { Busy, Notice, Photo, Pick } from './ui';
 
 const ASK = {
   unit: { title: 'Which unit does the chart use?', options: [['inch', 'Inches'], ['cm', 'Centimetres']] },
@@ -140,7 +140,7 @@ export function ChartWorkbench({ target, onSaved }: { target: MissingChart | nul
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">{field('url', 'Ajio product address', 'https://www.ajio.com/')}</div>
               {field('brand', 'Brand')}
-              <label className="block text-[14px] font-semibold">Gender<select value={about.gender} onChange={(e) => setAbout((a) => ({ ...a, gender: e.target.value }))} className="field mt-1.5 font-normal"><option value="">Choose</option>{GENDERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+              <label className="block text-[14px] font-semibold">Gender<Pick value={about.gender} onChange={(e) => setAbout((a) => ({ ...a, gender: e.target.value }))} className="mt-1.5 flex w-full" field="field font-normal"><option value="">Choose</option>{GENDERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Pick></label>
               {field('category', 'Category', 'Shirt, jeans, dress')}
               {field('fit', 'Fit, if the page names one', 'Slim')}
             </div>

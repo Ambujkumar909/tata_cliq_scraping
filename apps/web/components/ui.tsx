@@ -1,7 +1,7 @@
 'use client';
 /** The small set of parts every screen is built from. */
-import { useEffect, useRef, type ReactNode } from 'react';
-import { AlertCircle, CheckCircle2, Info, Loader2, X } from 'lucide-react';
+import { useEffect, useRef, type ReactNode, type SelectHTMLAttributes } from 'react';
+import { AlertCircle, CheckCircle2, ChevronDown, Info, Loader2, X } from 'lucide-react';
 import type { Platform } from '@/lib/types';
 import { SHOP } from '@/lib/price';
 import { img } from '@/lib/format';
@@ -63,6 +63,17 @@ export function Empty({ icon, title, children, action }: { icon: ReactNode; titl
       {children && <p className="mt-2 max-w-md text-soft">{children}</p>}
       {action && <div className="mt-6">{action}</div>}
     </div>
+  );
+}
+
+/** A native list with a drawn arrow, so it reads as something that opens. `className` sizes the box. */
+export function Pick({ icon, className = '', field = '', ...rest }: { icon?: ReactNode; field?: string } & SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <span className={`relative inline-flex min-w-0 ${className}`}>
+      {icon && <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2" aria-hidden>{icon}</span>}
+      <select {...rest} className={`${field} !pr-10`} />
+      <ChevronDown size={18} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" aria-hidden />
+    </span>
   );
 }
 
