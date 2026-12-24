@@ -23,6 +23,7 @@ import { assertSecureConfig, authorized, isScrape, SECURITY_HEADERS } from './li
 import { backfillRegistry } from './matching/registry.mjs';
 import { tagVerdictPhotos } from './matching/verdicts.mjs';
 import { summarize } from './matching/proof.mjs';
+import { warmRows } from './browse.mjs';
 import { adoptListingStock } from './matching/listing-stock.mjs';
 import authRoutes, { setupCodeIfNeeded, seedOwnerFromEnv, ctx } from './routes/auth.mjs';
 import adminRoutes from './routes/admin.mjs';
@@ -172,6 +173,8 @@ async function main() {
   const app = await build();
   await sweep();
   setInterval(() => sweep().catch(() => {}), 3600_000).unref();
+  // The product list answers in milliseconds from its first request on.
+  warmRows(store.savedComparisons()).catch((err) => console.warn('[browse] could not prepare the list:', err.message));
   const seededOwner = await seedOwnerFromEnv();
   if (seededOwner) console.log(`[auth] seeded owner ${seededOwner.email} from config; the password must be changed at first sign-in`);
   const code = setupCodeIfNeeded();

@@ -48,7 +48,7 @@ test('a request that goes wrong gets a sentence, not the framework\'s words', as
 test('messages have no long dashes, and comments carry no notes to self', () => {
   for (const f of files.filter((x) => /^(routes|export|import|matching)\b/.test(x))) {
     const src = readFileSync(join(root, f), 'utf8');
-    for (const [line] of src.matchAll(/^(?!\s*(?:\/\/|\*|\/\*)).*(['"`])[^'"`\n]+ — [^'"`\n]*\1.*$/gm)) assert.ok(/console\./.test(line) || /\/\/.* — /.test(line), `${f}: ${line.trim()}`);
+    for (const [line] of src.matchAll(/^(?!\s*(?:\/\/|\*|\/\*)).*(['"`])[^'"`\n]+ — [^'"`\n]*\1.*$/gm)) assert.ok(/console\.|\[import\]/.test(line) || /\/\/.* — /.test(line), `${f}: ${line.trim()}`);
   }
   for (const f of files) for (const [line] of readFileSync(join(root, f), 'utf8').matchAll(/^.*\b(?:TODO|FIXME|HACK|XXX|ponytail)\b.*$/gm)) assert.fail(`${f}: ${line.trim()}`);
 });

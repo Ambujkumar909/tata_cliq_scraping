@@ -121,6 +121,11 @@ class Store {
   }
 
   visibleComparisons() { return this._visibleComparisons(); }
+  /** The same as saved, without the supplied files worked in (browse.mjs does that itself, and keeps the result). */
+  savedComparisons() {
+    const all = [...this.comparisons.values()].filter((c) => c?.anchor?.id);
+    return scoped() ? all.filter((c) => inScope(c.anchor)) : all;
+  }
 
   /** Brand facet counts over what the current user may see. */
   visibleBrands() {

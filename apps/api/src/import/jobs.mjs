@@ -147,6 +147,15 @@ class ImportJobs {
     return { total: mine.length, jobs };
   }
 
+  /** The products of a job, for filtering by upload. */
+  productsOf(id) {
+    const job = this.jobs.get(id);
+    if (!job) return new Set();
+    if (!this._products) this._products = new WeakMap();
+    if (!this._products.has(job)) this._products.set(job, new Set(job.items.map((i) => i.id)));
+    return this._products.get(job);
+  }
+
   cancel(id) {
     const job = this.get(id);
     if (!job) return null;

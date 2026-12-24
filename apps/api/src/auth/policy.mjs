@@ -81,6 +81,7 @@ export const ROUTE_PERMISSIONS = {
   'POST /api/size-charts': 'catalog:compare',
   'DELETE /api/size-charts/:id': 'catalog:compare',
   'GET /api/reports': 'catalog:read',
+  'GET /api/browse': 'catalog:read',
   'GET /api/brands': 'catalog:read',
   'GET /api/stats': 'catalog:read',
   'GET /api/insights': 'catalog:read',

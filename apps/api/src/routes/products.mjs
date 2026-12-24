@@ -8,6 +8,8 @@ import { readFresh } from '../cache/fetch-cache.mjs';
 import { setListingStock } from '../matching/listing-stock.mjs';
 import { listingKey } from '../matching/verdicts.mjs';
 import { suggestDitto } from '../matching/registry.mjs';
+import { browse } from '../browse.mjs';
+import { importJobs } from '../import/jobs.mjs';
 import { anchorErrorMessage } from '../lib/anchor.mjs';
 import { inScope, scoped } from '../auth/scope.mjs';
 
@@ -237,6 +239,16 @@ export default async function productRoutes(fastify) {
       pageSize: Math.min(100, Math.max(1, Number(pageSize))),
       freshOnly: freshOnly === 'true',
     });
+  });
+
+  /**
+   * The compared products, filtered, sorted and paged, with a count beside
+   * every option (browse.mjs). Every filter takes several values, separated by
+   * commas or repeated.
+   */
+  fastify.get('/browse', async (req) => {
+    const batches = importJobs.list({ limit: 50 }).jobs.map((j) => ({ id: j.id, label: `${j.filename}, ${String(j.createdAt).slice(0, 10)}`, products: importJobs.productsOf(j.id) }));
+    return browse(store.savedComparisons(), req.query, batches);
   });
 
   // Brand facet list.
