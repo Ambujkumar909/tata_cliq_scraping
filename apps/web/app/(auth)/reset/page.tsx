@@ -28,14 +28,14 @@ function Reset() {
   if (dead) {
     return (
       <AuthPage title={dead === 'expired' ? 'Link expired' : 'Incomplete link'} lead={dead === 'expired' ? 'Each link works once, and only for a limited time. This one has been used or has run out.' : 'Part of the address is missing, so it cannot be opened. Copy the whole link from the message and open it again.'}
-        notes={[{ title: 'Need a new one?', text: 'Ask the person who sent it. Making another takes them a few seconds.' }]}>
+        foot="To get a new one, ask the person who sent it. Making another takes them a few seconds.">
         <Link href="/login" className="btn btn-main !min-h-[52px] w-full text-[16px]">Go to sign in</Link>
       </AuthPage>
     );
   }
   return (
-    <AuthPage title={invited ? 'Join PriceLens' : 'New password'} lead={invited ? 'You have been invited. Choose a password and your account is ready.' : 'Choose a new password. Saving it signs you out everywhere else.'}
-      notes={invited ? [{ title: 'What is PriceLens?', text: 'It finds the same product on Tata CLiQ, Myntra and Ajio, and shows who sells it for less.' }, { title: 'What happens next', text: 'You sign in with the email this invitation was sent for.' }] : [{ title: 'Did not ask for this?', text: 'Leave this page and tell your admin. Your old password still works until a new one is saved.' }]}>
+    <AuthPage title={invited ? 'Join PriceLens' : 'New password'} lead={invited ? 'You have been invited to see who sells a product for less: Tata CLiQ, Myntra or Ajio. Choose a password and your account is ready.' : 'Choose a new password. Saving it signs you out everywhere else.'}
+      foot={invited ? 'You then sign in with the email this invitation was sent for.' : 'Did not ask for this? Leave this page and tell your admin. Your old password still works until a new one is saved.'}>
       {error && <Notice>{error}</Notice>}
       <form onSubmit={submit} noValidate>
         <PasswordField label="Password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" required autoFocus />

@@ -18,13 +18,13 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    // suppressHydrationWarning: the theme script may add .dark before React hydrates.
+    // suppressHydrationWarning: the theme script may add .dark or .light before React hydrates.
     <html lang="en-IN" className={anek.variable} suppressHydrationWarning>
       <body>
         {/* The saved theme is applied before first paint, so it never flashes. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: "try{if(localStorage.getItem('pl-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}",
+            __html: "try{var t=localStorage.getItem('pl-theme');if(t==='dark'||t==='light')document.documentElement.classList.add(t)}catch(e){}",
           }}
         />
         {children}

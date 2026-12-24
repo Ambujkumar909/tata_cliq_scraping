@@ -52,6 +52,19 @@ A click is a press or a choice from a list. Typing is counted as one.
 - **The heading is the answer**: everything is up to date, or something is paused. Detail follows for those who want it.
 - **A pause says who it waits for, when it tries again, and that nothing needs doing.**
 
+## Before sign-in
+
+One length of silk is behind sign-in, first setup, an invitation, a new
+password, the two-step code, a paused sign-in and an expired link.
+
+- **Plum for everyone.** Ivory is shown only to someone who has chosen the light theme, on these pages or inside.
+- **The cloth is busy on one side and calm on the other**, so the eye lands on the fold and then rests on the form. On phones the form sits at the foot, within reach of the thumb.
+- **Text never stands on bare cloth.** The panel brings its own shade. Measured on the pictures at eleven screen sizes, with the light at both ends of its path: text at least 5.7 to 1 on wide screens and never under 4.5 to 1, field lines at least 3 to 1.
+- **One closing line answers the question people get stuck on**: what to do about a forgotten password, a refused code, a paused sign-in or an expired link.
+- **A phone loads one picture of about 34 kB**, a desktop one of 42 or 81 kB. A 200-byte blur stands in until it arrives.
+- **The light that passes over the cloth stands still** for anyone who has asked for less motion.
+- Cormorant is used for the titles of these pages and nowhere else.
+
 ## Type, colour, space
 
 One family, Anek Latin, on every working screen: wide for headings, tabular

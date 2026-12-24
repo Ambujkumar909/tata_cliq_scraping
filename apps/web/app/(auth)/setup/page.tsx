@@ -22,11 +22,10 @@ export default function SetupPage() {
     try { await auth.setup(f); router.replace('/'); router.refresh(); } catch (err) { setError(errorFrom(err)); } finally { setBusy(false); }
   }
   return (
-    <AuthPage title="Set up PriceLens" lead="You are the first one in. Make the owner’s account, then invite everyone else."
-      notes={[{ title: 'Where is the setup code?', text: 'In the server’s log. It is printed there the first time PriceLens starts, so only someone who runs the server can do this.' }, { title: 'What the owner does', text: 'Invites people, and decides which brands and categories each of them sees.' }]}>
+    <AuthPage title="Set up PriceLens" lead="You are the first one in. Make the owner’s account, then invite everyone else and decide which brands and categories each of them sees.">
       {error && <Notice>{error}</Notice>}
       <form onSubmit={submit} noValidate>
-        <Field label="Setup code" value={f.code} onChange={set('code')} autoComplete="off" autoFocus required className="num uppercase tracking-[.12em]" />
+        <Field label="Setup code" hint="It is in the server’s log, printed the first time PriceLens starts." value={f.code} onChange={set('code')} autoComplete="off" autoFocus required className="num uppercase tracking-[.12em]" />
         <Field label="Your name" value={f.name} onChange={set('name')} autoComplete="name" required />
         <Field label="Work email" type="email" value={f.email} onChange={set('email')} autoComplete="username" required />
         <PasswordField label="Password" value={f.password} onChange={set('password')} autoComplete="new-password" required />

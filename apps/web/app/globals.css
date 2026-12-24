@@ -194,6 +194,86 @@ html.dark {
 }
 @media (forced-colors: active) { .shop, .chip, .btn, .rail-gap { forced-color-adjust: none; } }
 
+/* ── Silk ───────────────────────────────────────────────────────
+   The pages before sign-in. Plum for everyone; ivory for someone who has chosen
+   the light theme (html.light). Text never stands on bare cloth: on phones the
+   panel brings its own shade, on wide screens the calm side of the cloth is
+   deepened. DESIGN.md has the measured contrast. */
+.silk {
+  color-scheme: dark; --cloth: #2a0d20; --veil: 38 11 29; --shade: .64;
+  --ink: #fbf1eb; --soft: #e7d8d8; --mute: #dccaca; --edge: #ab959e; --line: #6b4c5e; --surface: transparent;
+  --act: #f1ddd0; --on-act: #23101d; --act-over: #fff0e6; --focus: #fbf1eb;
+  --lose: #ffbcae; --lose-bg: rgb(20 5 14 / .5); --win: #9be3c3; --win-bg: rgb(20 5 14 / .5); --warn: #f6d28e; --warn-bg: rgb(20 5 14 / .5);
+  position: relative; isolation: isolate; min-height: 100vh; min-height: 100svh; overflow: clip; color: var(--ink); background: var(--cloth);
+}
+html.light .silk {
+  color-scheme: light; --cloth: #e6dccf; --veil: 236 227 216; --shade: .66;
+  --ink: #24101c; --soft: #42303a; --mute: #4b3843; --edge: #6d5963; --line: #b9a9a0;
+  --act: #33162a; --on-act: #fbf3ec; --act-over: #4a2540; --focus: #33162a;
+  --lose: #8c1c13; --lose-bg: rgb(255 250 245 / .6); --win: #0a5239; --win-bg: rgb(255 250 245 / .6); --warn: #5f3e00; --warn-bg: rgb(255 250 245 / .6);
+}
+body:has(.silk) { background: #2a0d20; }
+html.light body:has(.silk) { background: #e6dccf; }
+
+/* The first, tiny picture is in this file, so there is cloth on screen at once. */
+.silk-cloth { position: absolute; inset: 0 0 auto; z-index: -1; height: 100vh; height: 100svh; overflow: hidden; background: center top / cover no-repeat; background-image: url('./silk/plum-phone.webp'), url(data:image/webp;base64,UklGRnoAAABXRUJQVlA4IG4AAABwAwCdASoOAB4APtFUo0uoJKMhsAgBABoJY1TAABXeyNfQQAAA/uyCiXFSlxjWeI3lQZF3Y+iHlES5w2Gtgq0PJ5TBCZg11GP4Hm+soVT4Jlrns1/gy22KjsmI4xyq+IRr3tlFykNMHpU5VmQAAA==); }
+html.light .silk-cloth { background-image: url('./silk/ivory-phone.webp'), url(data:image/webp;base64,UklGRkoAAABXRUJQVlA4ID4AAADwAgCdASoOAB4APtFUo0uoJKMlMAgBABoJZwC06C0kAAD+7PvXLt4Xyj56X6NP6vunCLG2MiZIEntItJUwAA==); }
+.silk-cloth::before { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(var(--veil) / 0) 66%, var(--cloth)); }
+/* A lamp passing slowly over the cloth. */
+.silk-cloth::after { content: ''; position: absolute; left: -45%; top: -30%; width: 110%; height: 120%; background: radial-gradient(closest-side, rgb(255 232 222 / .34), rgb(255 232 222 / 0)); mix-blend-mode: soft-light; animation: lamp 24s ease-in-out infinite alternate; }
+@keyframes lamp { to { transform: translate(52%, 34%); } }
+@media (orientation: landscape) {
+  .silk-cloth { background-image: url('./silk/plum-desk.webp'), url(data:image/webp;base64,UklGRpoAAABXRUJQVlA4II4AAADwAwCdASogABQAPtFgqU+oJSOiKAgBABoJZQAAJasH1coFWDpr6TCAAP5EJYa+XG1o6GHyKYzbouOG8emYGZY1ic9oX6CHnyZUzZ+uoHKz0fMSPtfuSZAp3r1SONCXSCBS0bm/gy22Kjg/nlU5+EOhWKrzm3rpfg5O6MovwDwGMVwAw5sQqNlsf0YvcAAA); }
+  html.light .silk-cloth { background-image: url('./silk/ivory-desk.webp'), url(data:image/webp;base64,UklGRmIAAABXRUJQVlA4IFYAAACQAwCdASogABQAPtFgqE+oJSOjKAgBABoJaQDM0BakETifJ+AAAP7s9A8g/1e+XhbIDNaq+Rhq7juo0PnUuuBP4ABWtp/aJfD7RmEWT4s+GLd1oAAAAA==); }
+}
+@media (orientation: landscape) and (min-width: 1500px), (orientation: landscape) and (min-width: 760px) and (min-resolution: 1.5dppx) {
+  .silk-cloth { background-image: url('./silk/plum-wide.webp'), url(data:image/webp;base64,UklGRpoAAABXRUJQVlA4II4AAADwAwCdASogABQAPtFgqU+oJSOiKAgBABoJZQAAJasH1coFWDpr6TCAAP5EJYa+XG1o6GHyKYzbouOG8emYGZY1ic9oX6CHnyZUzZ+uoHKz0fMSPtfuSZAp3r1SONCXSCBS0bm/gy22Kjg/nlU5+EOhWKrzm3rpfg5O6MovwDwGMVwAw5sQqNlsf0YvcAAA); }
+  html.light .silk-cloth { background-image: url('./silk/ivory-wide.webp'), url(data:image/webp;base64,UklGRmIAAABXRUJQVlA4IFYAAACQAwCdASogABQAPtFgqE+oJSOjKAgBABoJaQDM0BakETifJ+AAAP7s9A8g/1e+XhbIDNaq+Rhq7juo0PnUuuBP4ABWtp/aJfD7RmEWT4s+GLd1oAAAAA==); }
+}
+
+/* Phones: the form rests at the foot, where the thumb is, and a longer page runs on into plain cloth. */
+.silk-page { display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; padding-top: min(150px, 18vh); }
+.silk-panel { width: 100%; margin-top: auto; padding: 76px max(28px, calc(50vw - 200px)) max(30px, env(safe-area-inset-bottom)); background: linear-gradient(rgb(var(--veil) / 0), rgb(var(--veil) / var(--shade)) 96px, rgb(var(--veil) / .8)); }
+.silk-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-right: -12px; }
+.silk-name, .silk-title { font-family: var(--font-serif), 'Cormorant Garamond', Garamond, 'Times New Roman', serif; font-weight: 400; }
+.silk-name { font-size: 25px; line-height: 1; }
+.silk-title { margin: 22px 0 18px; font-size: 40px; line-height: 1.08; }
+.silk form > div { margin-bottom: 14px; }
+@media (min-width: 760px) and (orientation: landscape) {
+  .silk-cloth { position: fixed; inset: 0; height: auto; }
+  .silk { --side: clamp(32px, 7.8vw, 220px); }
+  .silk-cloth::before { background: linear-gradient(90deg, rgb(var(--veil) / 0) calc(100% - 340px - var(--side) - 26vw), rgb(var(--veil) / var(--shade)) calc(100% - 340px - var(--side)), rgb(var(--veil) / .76)); }
+  .silk-page { padding-top: 0; }
+  .silk-panel { display: flex; flex-direction: column; flex: 1; width: 340px; margin: 0 var(--side) 0 auto; padding: 38px 0 44px; background: none; }
+  .silk-name { font-size: 28px; }
+  .silk-body { margin: auto 0; padding: 24px 0; }
+  .silk-title { margin: 0 0 26px; font-size: 46px; }
+  .silk form > div { margin-bottom: 20px; }
+}
+
+.silk label { font-size: 15px; font-weight: 400; color: var(--soft); }
+.silk .field { min-height: 46px; padding-inline: 0; border-radius: 0; background: none; box-shadow: inset 0 -1px 0 var(--edge); font-size: 17px; caret-color: var(--ink); }
+.silk .field + .btn-icon { right: -12px; }
+.silk .field:focus { box-shadow: inset 0 -2px 0 var(--ink); }
+.silk .field[aria-invalid='true'] { box-shadow: inset 0 -2px 0 var(--lose); }
+/* A filled-in login would otherwise turn the field into a pale box. */
+.silk .field:-webkit-autofill { -webkit-text-fill-color: var(--ink); transition: background-color 99999s; }
+.silk .btn-main { min-height: 52px; border-radius: 2px; font-weight: 500; }
+.silk .btn-main:disabled { opacity: 1; background: color-mix(in srgb, var(--act) 30%, transparent); color: var(--ink); }
+.silk .tone-lose, .silk .tone-win, .silk .tone-warn { border-radius: 2px; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 42%, transparent); }
+.silk summary::-webkit-details-marker { display: none; }
+.silk .tick { appearance: none; display: grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 1px; box-shadow: inset 0 0 0 1px var(--edge); cursor: pointer; }
+.silk .tick:checked { background: var(--act); box-shadow: none; }
+.silk .tick:checked::before { content: ''; width: 11px; height: 11px; background: var(--on-act); clip-path: polygon(12% 48%, 0 60%, 38% 94%, 100% 18%, 88% 6%, 37% 70%); }
+@media (prefers-reduced-motion: reduce) { .silk-cloth::after { animation: none; } }
+@media (prefers-contrast: more) { .silk { --shade: .92; } }
+@media (forced-colors: active) {
+  .silk-cloth { display: none; }
+  .field, .silk .tick { border: 1px solid; }
+  .field:focus, .field:focus-within { outline: 2px solid Highlight; }
+  .silk .tick:checked { forced-color-adjust: none; }
+}
+
 /* ── Paper ──────────────────────────────────────────────────────
    A printed report is always the light theme (ThemeToggle lifts .dark while
    printing), and only the report: .print-root and what is inside it. */

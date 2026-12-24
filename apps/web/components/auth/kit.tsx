@@ -5,23 +5,33 @@
  */
 import { forwardRef, useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Check, Eye, EyeOff } from 'lucide-react';
-import { Busy, Logo } from '../ui';
+import { Busy } from '../ui';
 import { ThemeToggle } from '../ThemeToggle';
 
-export interface Note { title: string; text: ReactNode }
-
-/** One page: what this is, the form, and under it the answers to what people get stuck on. */
-export function AuthPage({ title, lead, notes = [], children }: { title: string; lead?: ReactNode; notes?: Note[]; children?: ReactNode }) {
+/** One page on the silk: what this is, the form, and one closing line for whoever is stuck. */
+export function AuthPage({ title, lead, foot, children }: { title: string; lead?: ReactNode; foot?: ReactNode; children?: ReactNode }) {
   return (
-    <main className="mx-auto flex min-h-[100dvh] w-full max-w-[408px] flex-col px-6 pb-10">
-      <header className="flex items-center justify-between pt-5 md:pt-8"><Logo /><ThemeToggle /></header>
-      <div className="my-auto py-10">
-        <h1 className="display title-1 mb-7">{title}</h1>
-        {lead && <p className="mb-6 text-soft">{lead}</p>}
-        {children}
-        {notes.length > 0 && <dl className="mt-10 grid gap-5 border-t border-line pt-7 text-[15px]">{notes.map((n) => <div key={n.title}><dt className="font-semibold">{n.title}</dt><dd className="mt-0.5 text-soft">{n.text}</dd></div>)}</dl>}
+    <main className="silk-page">
+      <div className="silk-panel">
+        <header className="silk-head"><span className="silk-name">PriceLens<span className="sr"> for Tata CLiQ</span></span><ThemeToggle before /></header>
+        <div className="silk-body">
+          <h1 className="silk-title">{title}</h1>
+          {lead && <p className="mb-7 text-pretty text-[15px] text-soft">{lead}</p>}
+          {children}
+          {foot && <div className="mt-5 text-pretty text-[15px] text-soft">{foot}</div>}
+        </div>
       </div>
     </main>
+  );
+}
+
+/** A question and, on request, its answer. The page scrolls so the answer is in view. */
+export function Help({ ask, act, children }: { ask: string; act: string; children: ReactNode }) {
+  return (
+    <details onToggle={(e) => { if (e.currentTarget.open) e.currentTarget.scrollIntoView({ block: 'nearest' }); }}>
+      <summary className="inline-flex min-h-[44px] cursor-pointer list-none flex-wrap items-center gap-x-1.5">{ask} <span className="font-medium text-ink underline decoration-edge underline-offset-4">{act}</span></summary>
+      <div className="grid gap-3 pb-1 pt-1">{children}</div>
+    </details>
   );
 }
 
@@ -60,7 +70,7 @@ export const PasswordField = forwardRef<HTMLInputElement, Omit<FieldProps, 'type
 export function passwordChecks(pw: string, { email = '', name = '' } = {}) {
   const parts = [email.split('@')[0], ...name.split(/\s+/)].map((s) => s.toLowerCase()).filter((s) => s.length >= 4);
   return [
-    { ok: pw.length >= 12, label: '12 characters or more. A short sentence works well.' },
+    { ok: pw.length >= 12, label: 'At least 12 characters. A sentence works well.' },
     { ok: pw.length > 0 && !parts.some((p) => pw.toLowerCase().includes(p)), label: 'Without your name or email' },
     { ok: pw.length >= 12 && !/^(.)\1+$/.test(pw) && !/^(password|qwerty|123456|admin|welcome|letmein|changeme)/i.test(pw), label: 'Not one that is easy to guess' },
   ];
@@ -68,7 +78,7 @@ export function passwordChecks(pw: string, { email = '', name = '' } = {}) {
 export function PasswordRules({ password, email, name }: { password: string; email?: string; name?: string }) {
   return (
     <ul className="-mt-2 mb-6 grid gap-1 text-[15px]" aria-live="polite">
-      {passwordChecks(password, { email, name }).map((c) => <li key={c.label} className={`flex items-center gap-2 ${c.ok ? 'text-win' : 'text-soft'}`}><span className="grid w-4 place-items-center" aria-hidden>{c.ok ? <Check size={16} /> : <span className="h-px w-2.5 bg-edge" />}</span>{c.label}<span className="sr">{c.ok ? ', done' : ', not yet'}</span></li>)}
+      {passwordChecks(password, { email, name }).map((c) => <li key={c.label} className={`flex items-center gap-2 ${c.ok ? 'text-win' : 'text-soft'}`}><span className="grid w-4 flex-none place-items-center" aria-hidden>{c.ok ? <Check size={16} /> : <span className="h-px w-2.5 bg-edge" />}</span>{c.label}<span className="sr">{c.ok ? ', done' : ', not yet'}</span></li>)}
     </ul>
   );
 }

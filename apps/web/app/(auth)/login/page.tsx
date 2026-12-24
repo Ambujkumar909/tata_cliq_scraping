@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { auth, type AuthError } from '@/lib/auth';
 import { forgetMe } from '@/lib/me';
 import { errorFrom } from '@/lib/messages';
-import { AuthPage, CodeInput, Field, PasswordField, SubmitButton, TextButton } from '@/components/auth/kit';
+import { AuthPage, CodeInput, Field, Help, PasswordField, SubmitButton, TextButton } from '@/components/auth/kit';
 import { Busy, Notice } from '@/components/ui';
 
 /** Only same-site paths: a crafted ?next= must never send someone to another site. */
@@ -84,7 +84,7 @@ function Login() {
   if (step === 'code') {
     return (
       <AuthPage title={recovering ? 'Recovery code' : 'Your code'} lead={recovering ? 'Enter one of the ten codes you saved when you turned on two-step verification. Each works once.' : <>Open your authenticator app and enter the six digits for <b className="break-words font-semibold text-ink">{email}</b>.</>}
-        notes={[recovering ? { title: 'No codes left?', text: 'An admin can turn off two-step verification for you after checking it is really you.' } : { title: 'The code changes', text: 'A new one appears every 30 seconds. If one is refused, use the next.' }]}>
+        foot={recovering ? 'No codes left? An admin can turn off two-step verification for you after checking it is really you.' : 'A new code appears every 30 seconds. If one is refused, use the next.'}>
         {error && <Notice>{error}</Notice>}
         {recovering ? (
           <form onSubmit={(e) => { e.preventDefault(); submitCode({ recoveryCode: recovery }); }}>
@@ -106,8 +106,12 @@ function Login() {
   }
   return (
     <AuthPage title="Sign in"
-      notes={locked ? [{ title: 'Why is it paused?', text: 'Several wrong tries in a row pause sign-in for any email address. If that was not you, tell your admin.' }, { title: 'In a hurry?', text: 'An admin can end the pause for you.' }]
-        : [{ title: 'Forgot your password?', text: 'Ask the person who invited you. They can send a link that sets a new one.' }, { title: 'New here?', text: 'Accounts are by invitation. Open the link you were sent and choose a password.' }]}>
+      foot={locked ? 'Several wrong tries in a row pause sign-in for any email address. If that was not you, tell your admin, who can also end the pause.' : (
+        <Help ask="Forgot your password?" act="Get help">
+          <p>Ask the person who invited you. They can send a link that sets a new one.</p>
+          <p>New here? Accounts are by invitation. Open the link you were sent and choose a password.</p>
+        </Help>
+      )}>
       {params.get('reset') === '1' && !error && <Notice tone="success">Your password is saved. Sign in with it now.</Notice>}
       {error && !wrong && !locked && <Notice>{error}</Notice>}
       {locked && <Notice tone="warn">Sign-in is paused after too many tries. <span aria-hidden>Try again in <b className="num">{clock}</b>.</span><span className="sr">Try again at {new Date(lockedUntil!).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}.</span></Notice>}
