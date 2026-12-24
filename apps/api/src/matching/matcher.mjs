@@ -88,13 +88,16 @@ const FRAME_VERIFY_MIN = Number(process.env.FRAME_VERIFY_MIN || 0.95);
 // missed. Off by default.
 const trace = process.env.MATCH_TRACE ? (o) => console.error(`TRACE ${JSON.stringify(o)}`) : null;
 const failedGates = (g) => Object.entries(g.reasons || {}).filter(([, r]) => r?.ok === false).map(([k]) => k);
-// Text-gate rescue: how many garment/fit-gate rejects get a pixel check when
-// nothing else proved a ditto.
 // Refresh lane: a product with a remembered ditto first re-checks just that
 // listing (live price, same garment check) and skips search when it proves;
 // otherwise the full discovery below runs as if nothing were remembered.
 const REFRESH_LANE = process.env.REFRESH_LANE !== 'false';
+// Text-gate rescue: how many garment/fit-gate rejects get a pixel check when
+// nothing else proved a ditto. 13% of the labelled dittos (21 of 157) are
+// worded so differently that a text gate refuses them, and such a title also
+// ranks low, so the most photo-alike at CLIQ's own MRP are checked as well.
 const GATE_RESCUE_N = Number(process.env.GATE_RESCUE_N || 6);
+const GATE_RESCUE_PHOTO_N = Number(process.env.GATE_RESCUE_PHOTO_N ?? 6);
 // Photo prefilter: a candidate whose cheap photo similarity (colour +
 // structure, already computed) is below this is never parsed by the garment
 // model. Measured on 132 eye-confirmed dittos: the lowest scored 0.327, while
@@ -135,10 +138,20 @@ function sweepPlatform(sourceName, anchor, query, pool, { patient = false } = {}
   return brand && categories.length ? sweepAjio(query, { brand, categories, mrp: anchor.mrp }) : null;
 }
 const PHOTO_SWEEP_TOP = Number(process.env.PHOTO_SWEEP_TOP || 5);
+// Two shoots of one garment (a model on one site, flat on the other) can look
+// less alike than two garments in one pose. When the first few prove nothing,
+// this many more at CLIQ's own MRP are checked. Looking at more candidates is
+// more chances to be wrong, so these need WIDE_MIN below; what only clears the
+// ordinary bar goes to a reviewer.
+const PHOTO_SWEEP_MORE = Number(process.env.PHOTO_SWEEP_MORE ?? 15);
 // Overruling the text needs near-certain pixels. Every true rescue measured
 // sat at 0.943–0.98; the wrong ones at 0.907 (slim vs relaxed plain chinos)
 // and 0.9307 (bootcut vs straight jeans, same brand and list price).
 const GATE_RESCUE_MIN = Number(process.env.GATE_RESCUE_MIN || 0.94);
+// Where the engine looks further than the labelled products were measured with
+// (more candidates, more frames), shape alone approves only at the strictest
+// bar measured: all audited wrong shape matches sat under it.
+const WIDE_MIN = Number(process.env.WIDE_MIN || 0.96);
 // The same product carries the same list price on every site. A different one
 // (beyond rounding) demands near-certain shape: eye-checked on 71 auto-matched
 // styles of a mixed-category file, all 6 wrong shape matches had a different
@@ -224,6 +237,12 @@ function samePhotoProves(g, aSig, cSig, mrpGap = 0) {
     && h != null && h <= SAME_PHOTO_HAMMING && !(mrpGap > MRP_SAME);
 }
 
+/** The best `textN` by text rank, and the `photoN` most photo-alike among those at the anchor's own list price. */
+export function rescueShortlist(ranked, { photo, sameMrp, textN = GATE_RESCUE_N, photoN = GATE_RESCUE_PHOTO_N }) {
+  const alike = ranked.filter((x) => sameMrp(x)).sort((a, b) => (photo.get(b) ?? 0) - (photo.get(a) ?? 0)).slice(0, photoN);
+  return [...new Set([...ranked.slice(0, textN), ...alike])].filter((x) => photoPasses(photo.get(x) ?? null));
+}
+
 async function pickDitto(anchorCtx, sourceName, viable) {
   // A reviewer's SAME on any size of this style (same hero photo) pins it here too.
   const pinned = viable.find((v) => getVerdict(anchorCtx.product.id, sourceName, v.c, anchorCtx.product.image)?.verdict === 'same');
@@ -267,6 +286,16 @@ async function pickDitto(anchorCtx, sourceName, viable) {
     const viaFrame = Boolean(v.garment.frame);
     const { ok, need } = garmentProves(v.garment, threshold, { mrpGap: mrpGapOf(anchorCtx.product, v.c), floor: viaFrame ? FRAME_VERIFY_MIN : 0 });
     if (ok && !(viaFrame && dE > GARMENT_DE_SHIFT)) return { best: v, verification: { level: 'verified', ...v.garment, threshold: need } };
+    // The shape check stops at the first frame over the ordinary threshold. A
+    // different list price or a colour shift asks for more than that, so read
+    // the rest of CLIQ's frames before calling the pair doubtful.
+    if (!ok && !viaFrame && score != null && score >= threshold && need > threshold) {
+      const full = await garmentScore(gallery, v.c.image);
+      if (garmentProves(full, threshold, { mrpGap: mrpGapOf(anchorCtx.product, v.c), floor: WIDE_MIN }).ok) {
+        v.garment = { ...full, labelConflict, threshold };
+        return { best: v, verification: { level: 'verified', ...v.garment, threshold: Math.max(need, WIDE_MIN) } };
+      }
+    }
     // The photo fingerprint is the HERO's, so it can only back a hero-frame score.
     if (!viaFrame && samePhotoProves(v.garment, anchorCtx.imageSig, v.candCtx?.imageSig, mrpGapOf(anchorCtx.product, v.c))) {
       return { best: v, verification: { level: 'verified', ...v.garment, via: 'same_photo', photoHamming: v.ev.detail?.image?.hamming ?? null } };
@@ -769,15 +798,26 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
       const atMrp = ranked.filter((x) => mrpGapOf(anchor, x.c) <= MRP_SAME);
       const pre = [...new Set([...atMrp, ...ranked.slice(0, PHOTO_SWEEP_N)])];
       const sigs = await Promise.all(pre.map((x) => fetchImageSignature(x.c.image, { region: anchorCtx.imageRegion })));
-      const top = pre.map((x, i) => ({ x, s: imageSimilarity(anchorCtx.imageSig, sigs[i]).score ?? 0 }))
-        .sort((a, b) => b.s - a.s).slice(0, PHOTO_SWEEP_TOP).map((y) => y.x);
+      const byPhoto = pre.map((x, i) => ({ x, s: imageSimilarity(anchorCtx.imageSig, sigs[i]).score ?? 0 }))
+        .sort((a, b) => b.s - a.s).map((y) => y.x);
+      const top = byPhoto.slice(0, PHOTO_SWEEP_TOP);
       timing.photoSwept = pre.length; timing.photoSweepMs = Date.now() - t0;
       trace?.({ a: anchor.id, src: sourceName, stage: 'sweep', rest: rest.length, photo: pre.map((x, i) => [x.c.id, Number((imageSimilarity(anchorCtx.imageSig, sigs[i]).score ?? 0).toFixed(3))]), top: top.map((x) => x.c.id) });
-      const third = await decide(top);
-      if (third && (!result || RANK[third.verification.level] > RANK[result.verification.level]
-        || (RANK[third.verification.level] === RANK[result.verification.level]
-          && (third.verification.score ?? 0) > (result.verification.score ?? 0)))) {
-        result = { ...third, viable: [...third.viable, ...(result?.viable || [])] };
+      const take = (next) => {
+        if (next && (!result || RANK[next.verification.level] > RANK[result.verification.level]
+          || (RANK[next.verification.level] === RANK[result.verification.level]
+            && (next.verification.score ?? 0) > (result.verification.score ?? 0)))) {
+          result = { ...next, viable: [...next.viable, ...(result?.viable || [])] };
+        }
+      };
+      take(await decide(top));
+      const more = anchor.mrp ? byPhoto.slice(PHOTO_SWEEP_TOP).filter((x) => x.c.mrp && mrpGapOf(anchor, x.c) <= MRP_SAME).slice(0, PHOTO_SWEEP_MORE) : [];
+      for (let i = 0; i < more.length && !proven(result?.verification); i += MAX_ENRICH) {
+        const next = await decide(more.slice(i, i + MAX_ENRICH));
+        const v = next?.verification;
+        if (v?.level === 'verified' && !v.via && v.score < WIDE_MIN) next.verification = { ...v, level: 'review' };
+        take(next);
+        timing.photoSweepMore = Math.min(i + MAX_ENRICH, more.length);
       }
     }
   }
@@ -796,31 +836,46 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
     if (soft.length) {
       const t0 = Date.now();
       const th = learnedThresholds();
-      const ranked = (await rank(soft)).slice(0, GATE_RESCUE_N);
+      const sameMrp = (x) => Boolean(anchor.mrp && x.c.mrp) && mrpGapOf(anchor, x.c) <= MRP_SAME;
+      const ranked = (await rank(soft)).filter((x, i) => i < GATE_RESCUE_N || sameMrp(x));
       const sigs = await Promise.all(ranked.map((x) => fetchImageSignature(x.c.image, { region: anchorCtx.imageRegion })));
-      const shortlist = ranked.filter((x, i) => photoPasses(imageSimilarity(anchorCtx.imageSig, sigs[i]).score));
+      const photo = new Map(ranked.map((x, i) => [x, imageSimilarity(anchorCtx.imageSig, sigs[i]).score]));
+      const shortlist = rescueShortlist(ranked, { photo, sameMrp });
       for (const x of shortlist) garmentVector(x.c.image, anchorCtx.garment.region);
-      let win = null;
+      const textTop = new Set(ranked.slice(0, GATE_RESCUE_N));
+      let win = null, doubtful = null; // the best of each: the text already disagrees with all of them
       for (const x of shortlist) {
         const labelConflict = Boolean(x.g.colorConflict);
         const threshold = labelConflict ? th.conflict : th.agree;
-        const g = await garmentScore(anchorCtx.garment, x.c.image, threshold);
-        const { ok, need } = garmentProves(g, threshold, { mrpGap: mrpGapOf(anchor, x.c), floor: GATE_RESCUE_MIN });
-        if (ok) { win = { x, g, labelConflict, need }; break; }
+        const mrpGap = mrpGapOf(anchor, x.c);
+        let g = await garmentScore(anchorCtx.garment, x.c.image, threshold);
+        let floor = textTop.has(x) ? GATE_RESCUE_MIN : WIDE_MIN;
+        if (g?.score >= threshold && !garmentProves(g, threshold, { mrpGap, floor }).ok) {
+          // Stopped at the first frame over the ordinary threshold: read the rest.
+          const full = await garmentScore(anchorCtx.garment, x.c.image);
+          if (full && full.score > g.score) { g = full; floor = WIDE_MIN; }
+        }
+        const { ok, need } = garmentProves(g, threshold, { mrpGap, floor });
+        const found = { x, g, labelConflict, need };
+        if (ok) { if (!win || g.score > win.g.score) win = found; continue; }
+        if (!(g?.score >= GATE_RESCUE_MIN)) continue;
         // Same studio pose + a plain garment can fake a photo match (navy chinos
         // vs navy checked trousers: fingerprint 3, shape 0.915), so overruling
         // the text through the same-photo proof still needs the rescue floor.
-        if (g?.score >= GATE_RESCUE_MIN
-          && samePhotoProves(g, anchorCtx.imageSig, await fetchImageSignature(x.c.image, { region: anchorCtx.imageRegion }), mrpGapOf(anchor, x.c))) {
-          win = { x, g, labelConflict, need, via: 'gate_rescue_same_photo' }; break;
-        }
+        if (samePhotoProves(g, anchorCtx.imageSig, await fetchImageSignature(x.c.image, { region: anchorCtx.imageRegion }), mrpGap)) {
+          if (!win || g.score > win.g.score) win = { ...found, via: 'gate_rescue_same_photo' };
+        } else if (garmentProves(g, threshold, { mrpGap, floor: GATE_RESCUE_MIN }).ok && (!doubtful || g.score > doubtful.g.score)) doubtful = found;
       }
+      // Strong, but only seen by looking further than was measured: a person decides.
+      const level = win ? 'verified' : 'review';
+      if (!win && doubtful && RANK[result?.verification?.level ?? 'unchecked'] <= RANK.review
+        && !(result?.verification?.level === 'review' && (result.verification.score ?? 0) >= doubtful.g.score)) win = doubtful;
       timing.garmentMs += Date.now() - t0;
       timing.rescued = soft.length;
       trace?.({ a: anchor.id, src: sourceName, stage: 'rescue', soft: soft.length, shortlist: shortlist.map((x) => x.c.id), win: win?.x.c.id ?? null });
       if (win) {
         const full = await evaluateOne(win.x); // PDP + attributes for the report; its old colour veto is superseded by pixels
-        const verification = { level: 'verified', via: win.via || 'gate_rescue', score: win.g.score, dE: win.g.dE,
+        const verification = { level, via: win.via || 'gate_rescue', score: win.g.score, dE: win.g.dE,
           labelConflict: win.labelConflict, threshold: win.need,
           overruled: Object.entries(win.x.g.reasons).filter(([, r]) => r?.ok === false).map(([k]) => k) };
         full.garment = { score: win.g.score, dE: win.g.dE, labelConflict: win.labelConflict, threshold: win.need };

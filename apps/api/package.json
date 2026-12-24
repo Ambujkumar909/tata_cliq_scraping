@@ -11,6 +11,7 @@
     "ingest": "node scripts/ingest-cliq.mjs",
     "match": "node scripts/match-competitors.mjs",
     "models": "node scripts/fetch-models.mjs",
+    "accuracy": "node scripts/accuracy.mjs",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
