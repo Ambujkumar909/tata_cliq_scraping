@@ -147,7 +147,7 @@ npm run accuracy -- --rerun                        # match the held-out products
 
 ## Set up
 
-Needs Node 20 or later. The photo check needs two models, about 52 MB, downloaded once. The running server never downloads them.
+Needs Node 20.9 or later. Use Node 22, as the Docker images do: Node 20 stopped getting security fixes in April 2026, and Node itself makes the calls to the shops. The photo check needs two models, about 52 MB, downloaded once. The running server never downloads them.
 
 ### Local
 

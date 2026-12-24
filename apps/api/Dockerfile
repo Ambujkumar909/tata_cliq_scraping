@@ -3,6 +3,8 @@
 # which ships glibc builds only — on musl the ditto check cannot load.
 FROM node:22-bookworm-slim AS deps
 WORKDIR /app
+# The models run on the processor; skip the graphics-card libraries.
+ENV ONNXRUNTIME_NODE_INSTALL_CUDA=skip
 COPY package.json package-lock.json* ./
 RUN npm ci --omit=dev || npm install --omit=dev
 

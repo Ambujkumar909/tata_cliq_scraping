@@ -2,7 +2,7 @@
   "name": "pricelens",
   "version": "1.0.0",
   "private": true,
-  "description": "PriceLens — competitive price intelligence for Tata CLIQ (CLIQ vs Myntra vs Ajio)",
+  "description": "PriceLens \u2014 competitive price intelligence for Tata CLIQ (CLIQ vs Myntra vs Ajio)",
   "workspaces": [
     "apps/*"
   ],
@@ -15,9 +15,12 @@
     "docker:down": "docker compose down"
   },
   "overrides": {
-    "sharp": "0.35.3",
+    "sharp": "0.35.6",
     "next": {
       "postcss": "^8.5.23"
-    }
+    },
+    "tar": "^7.5.24",
+    "unzipper": "^0.12.5",
+    "uuid": "^11.1.1"
   }
 }
