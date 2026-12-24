@@ -122,7 +122,7 @@ async function rerun(count) {
       row.charts = { matchedAt: cmp.matchedAt, anchor: chartFacts(cmp.anchor), competitors: Object.fromEntries(Object.entries(cmp.competitors).map(([k, m]) => [k, { status: m.status, verification: m.verification, attributes: { fit: m.attributes?.fit ?? null }, product: chartFacts(m.product) }])) };
       for (const k of ['myntra', 'ajio']) {
         const m = cmp.competitors[k], x = m.product || m.nearest || {};
-        row[k] = { level: m.verification?.level ?? null, status: m.status, rejectedBy: m.rejectedBy ?? null, score: m.verification?.score ?? null, dE: m.verification?.dE ?? null, via: m.verification?.via ?? null, title: x.title ?? null, mrp: x.mrp ?? null, url: x.url ?? null, image: x.image ?? null };
+        row[k] = { level: m.verification?.level ?? null, status: m.status, rejectedBy: m.rejectedBy ?? null, score: m.verification?.score ?? null, dE: m.verification?.dE ?? null, via: m.verification?.via ?? null, foundThrough: m.foundThrough ?? null, title: x.title ?? null, mrp: x.mrp ?? null, url: x.url ?? null, image: x.image ?? null };
         silent[k] = ['error', 'blocked'].includes(m.status) ? silent[k] + 1 : 0;
       }
     }
@@ -137,6 +137,7 @@ async function rerun(count) {
   // Only products still on sale at Tata CLiQ, and only shops that answered, can be scored.
   const asked = new Set(done.filter((r) => !r.error).flatMap((r) => ['myntra', 'ajio'].filter((k) => !['error', 'blocked'].includes(r[k].status)).map((k) => `${r.id}|${k}`)));
   const only = (xs) => (xs ?? []).filter((t) => asked.has(`${t.id}|${t.k}`));
+  const through = done.flatMap((r) => ['myntra', 'ajio'].filter((k) => r[k]?.level === 'verified' && r[k].foundThrough).map((k) => `${r.brand} on ${k === 'ajio' ? 'Ajio' : 'Myntra'}: ${r[k].url}`));
   const inSet = new Set(heldOut.map((r) => r.id)), held = done.filter((r) => inSet.has(r.id)), extra = done.filter((r) => !inSet.has(r.id));
   printRun(`${held.length} held-out products, matched again today`, held, { ...truth, dittos: only(truth.dittos), extra: only(truth.extra) });
   if (extra.length) {
@@ -144,6 +145,8 @@ async function rerun(count) {
     printObjects(done, { dittos: only([...truth.dittos, ...shoes.dittos]), extra: only(truth.extra), different: only(shoes.different) });
     for (const r of extra.filter((x) => !x.error)) for (const k of ['myntra', 'ajio']) if (r[k].level === 'verified') console.log(`    ${r.title}: ${r[k].url}`);
   }
+  console.log(`\nApproved only because the other shop's match was used to search: ${through.length}`);
+  for (const line of through) console.log(`    ${line}`);
   console.log(`  Left out: ${done.filter((r) => r.error).length} products no longer on Tata CLiQ. A listing the shop has since removed still counts as missed.`);
   console.log(`  "Not confirmed by the labels" means a person should look: open the links in ${out}.`);
   printCharts(done.map((r) => r.charts).filter(Boolean), await import('../src/matching/brand-charts.mjs'));

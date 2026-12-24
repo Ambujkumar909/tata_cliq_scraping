@@ -198,3 +198,11 @@ export async function forgetNoDitto(cliqId, platform) {
   if (e.photo && negByPhoto.get(`${e.photo}|${platform}`) === e) negByPhoto.delete(`${e.photo}|${platform}`);
   await flushNeg();
 }
+
+/** This "no match" has also been asked with the other shop's listing `from`, so it is not asked with it again. */
+export async function noteAcross(cliqId, platform, photo, from) {
+  const e = recentNoDitto(cliqId, platform, Date.now(), photo);
+  if (!e || e.across === from) return;
+  e.across = from;
+  await flushNeg();
+}

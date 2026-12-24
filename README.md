@@ -47,6 +47,7 @@ Prices and matching work without Ajio's product pages. A missing value is shown 
 5. **Garment photos.** The garment is cut out of each photo and compared on shape and colour, using two small models that run on the server.
 6. **Gate rescue.** A listing that failed only on garment type or fit wording can still pass, but only on near-certain photo proof.
 7. **A wider look.** When nothing is proven, more listings at the same MRP are photo-checked. These are approved only at the strictest limit, and otherwise go to a reviewer.
+8. **The other shop's match.** When only one shop has a proven listing, the other is searched with that listing's brand, title words, style code and photo: up to three more searches. What it finds must pass the same proof against Tata CLiQ's own product. `CROSS_SEARCH=false` turns it off.
 
 **Shoes and bags** have stricter rules, because one brand's shoes share a price and a shape and differ by a swoosh or a number in the title:
 
@@ -126,6 +127,7 @@ These figures come from the saved runs of September 29 and 30, 2026, scored agai
 - The share of matches found is an upper estimate, because matches nobody has found are not in the list.
 
 - **Shoes and bags:** no shoe was approved in the September runs. The rules for them have been tested on drawn near-twins only. `--rerun` measures them on 16 real shoe products and prints them on their own line. No bags are labelled yet: `--sheet` and `--check` cover them once saved results have some.
+- **Searching one shop with the other's match:** in the two September runs, 19 of the 45 known matches missed were already proven on the other shop, so 19 is the most it can add there. `--rerun` prints how many it really adds.
 - There is no labelled data for prices, stock, fabric or size charts, so their accuracy has not been measured.
 
 ### Measure it yourself

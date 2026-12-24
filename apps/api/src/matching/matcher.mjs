@@ -24,19 +24,19 @@
  */
 import { searchMyntra, fetchMyntraDetail, probeMyntraListing, sweepMyntra } from '../sources/myntra.mjs';
 import { searchAjio, fetchAjioDetail, probeAjioListing, sweepAjio } from '../sources/ajio.mjs';
-import { getRegistry, rememberDitto, recentNoDitto, rememberNoDitto, forgetNoDitto } from './registry.mjs';
+import { getRegistry, rememberDitto, recentNoDitto, rememberNoDitto, forgetNoDitto, noteAcross } from './registry.mjs';
 import { fetchCliqDetail } from '../sources/tatacliq.mjs';
 import { sizeChartOf } from './chart-store.mjs';
 import {
-  buildQueries, detectGender, detectGarment, stripBrand, normalizeText, genderCompatible, genderSpecificity,
+  buildQueries, guideQueries, detectGender, detectGarment, stripBrand, normalizeText, genderCompatible, genderSpecificity,
 } from '../lib/normalize.mjs';
 import { hardGates, cheapEvidence, fullEvidence, classify, explain } from './evidence.mjs';
 import { fetchImageSignature, regionForGarment, hamming, imageSimilarity } from '../lib/imagesim.mjs';
 import { canonicalAttributes, contentQuality } from '../lib/attributes.mjs';
-import { summarize } from './proof.mjs';
+import { isProven, summarize } from './proof.mjs';
 import { anchorGallery, garmentScore, garmentScoreFrames, garmentVector, isObject, sharedPhotos, sharedProductPhotos } from '../lib/garmentsim.mjs';
 import { modelMatch, otherShade } from './objects.mjs';
-import { getVerdict, learnedThresholds } from './verdicts.mjs';
+import { getVerdict, learnedThresholds, listingKey } from './verdicts.mjs';
 import { reasonOf } from '../lib/reasons.mjs';
 
 const SOURCES = {
@@ -530,7 +530,7 @@ async function matchOneListing(anchorCtx, sourceName, opts) {
   const asked = [...buildQueries(anchorCtx.product), ...(MRP_SWEEP && anchorCtx.product.mrp ? ['sweep'] : []), ...(isObject(anchorCtx.imageRegion) ? ['colours by place'] : [])].join(' | ');
   if (!getRegistry(id, sourceName, anchorCtx.product.image)) {
     const neg = recentNoDitto(id, sourceName, Date.now(), anchorCtx.product.image);
-    if (neg && String(neg.asked ?? neg.outcome?.query ?? '').startsWith(asked)) return { ...neg.outcome, fromMemory: true, checkedAt: neg.checkedAt };
+    if (neg && String(neg.asked ?? neg.outcome?.query ?? '').startsWith(asked)) return { ...neg.outcome, fromMemory: true, checkedAt: neg.checkedAt, across: neg.across };
   }
   const { searchOk, ...out } = await matchOnePlatform(anchorCtx, sourceName, opts);
   if (NO_DITTO_OUTCOMES.has(out.status) && searchOk) rememberNoDitto(id, sourceName, out, asked, anchorCtx.product.image, searchOk === 'fallback' ? 1 : null).catch(() => {});
@@ -538,10 +538,40 @@ async function matchOneListing(anchorCtx, sourceName, opts) {
   return out;
 }
 
-async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, patient = false }) {
+// Once one shop has a proven listing, the other is searched with that listing's
+// brand, title words, code and photo. Of 45 real pairs missed in the September
+// sets, 19 had the same product already proven on the other shop.
+const CROSS_SEARCH = process.env.CROSS_SEARCH !== 'false';
+const SHOP = { myntra: 'Myntra', ajio: 'Ajio' };
+/**
+ * `first` is what this shop's own search gave; `guide` the listing proven on
+ * `other`. The guide only decides what is asked and who is looked at first: a
+ * listing found this way is proven against Tata CLiQ's own product, by the same
+ * rules, or not at all. Returns the better of the two results.
+ */
+async function matchAcross(anchorCtx, sourceName, first, other, guide, opts) {
+  const anchor = anchorCtx.product, { across, ...own } = first, from = `${other}:${listingKey(other, guide)}`;
+  if (!CROSS_SEARCH || !guide?.title || isProven(own) || ['error', 'blocked'].includes(own.status)) return own;
+  if (across === from || !guideQueries(anchor, guide).length) return own;
+  // Another size of this style may be asking the same thing right now.
+  const key = `${anchor.image}|${sourceName}|${from}`;
+  if (anchor.image && inFlight.has(key)) {
+    const theirs = await inFlight.get(key).catch(() => null);
+    if (theirs && !isProven(theirs)) return own;
+  }
+  const run = matchOnePlatform(anchorCtx, sourceName, { ...opts, guide: { ...guide, shop: other } });
+  if (anchor.image) { inFlight.set(key, run); run.catch(() => {}).finally(() => { if (inFlight.get(key) === run) inFlight.delete(key); }); }
+  const { searchOk, ...found } = await run;
+  if (isProven(found)) forgetNoDitto(anchor.id, sourceName).catch(() => {});
+  else if (searchOk) noteAcross(anchor.id, sourceName, anchor.image, from).catch(() => {});
+  const better = isProven(found) || (found.status === 'matched' && own.status !== 'matched');
+  return better ? { ...found, foundThrough: other } : own;
+}
+
+async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, patient = false, guide = null }) {
   const anchor = anchorCtx.product;
   const { search, detail: fetchDetail } = SOURCES[sourceName];
-  const queries = buildQueries(anchor);
+  const queries = guide ? guideQueries(anchor, guide) : buildQueries(anchor);
   // A search worth remembering as "no ditto": every query answered, by the
   // search API (not the storefront fallback's top slices), and asking for a
   // product type. A Tommy Hilfiger trolley bag was "not on Myntra" for 7 days
@@ -573,7 +603,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
   const sharedQs = queries.shared?.length ? queries.shared : queries;
   const specificQs = queries.specific ?? [];
 
-  const known = REFRESH_LANE ? getRegistry(anchor.id, sourceName, anchor.image) : null;
+  const known = REFRESH_LANE && !guide ? getRegistry(anchor.id, sourceName, anchor.image) : null;
   const fastC = known && getVerdict(anchor.id, sourceName, known, anchor.image)?.verdict !== 'different'
     ? await SOURCES[sourceName].probe(known).catch(() => null) : null;
   let searched = !fastC;
@@ -613,7 +643,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
   // The exact-MRP sweep, at most once per search. Its outcome rides on EVERY
   // result, "no match" included: a cut-short sweep must never read as a finding.
   const sweepStats = {};
-  let swept = false;
+  let swept = Boolean(guide); // the shop's own search has swept already
   const runSweep = async () => {
     swept = true;
     const before = byId.size;
@@ -625,7 +655,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
   };
   // Nothing the ranked queries returned clears the text gates. The sweep is
   // still owed before "no ditto": the twin can sit outside every ranking.
-  if (!survivors.length && MRP_SWEEP && anchor.mrp) {
+  if (!survivors.length && MRP_SWEEP && anchor.mrp && !swept) {
     await runSweep();
     gated = [...byId.values()].map((c) => ({ c, g: hardGates(anchor, c) }));
     survivors = gated.filter((x) => x.g.pass);
@@ -665,6 +695,8 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
   // them: returning here lost each real pair whose title was the only one found.
   if (!survivors.length && !anchorCtx.garment?.size) return refusedByText();
 
+  const guideSig = guide?.image ? await fetchImageSignature(guide.image, { region: anchorCtx.imageRegion }) : null;
+  const photoLike = (sig) => Math.max(imageSimilarity(anchorCtx.imageSig, sig).score ?? 0, guideSig ? imageSimilarity(guideSig, sig).score ?? 0 : 0);
   // ── Layer 3a: cheap ranking (no network) ────────────────────
   // For shoes and bags the title names the model, so it decides who is looked at first.
   const modelNudge = (x) => {
@@ -672,13 +704,14 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
     const m = modelMatch(anchor, x.c);
     return (m.shared.length ? 0.15 : m.names.length ? 0.05 : 0) - (m.conflict === 'name' ? 0.05 : m.conflict ? 0.15 : 0) - (x.g.footwearWords ? 0.05 : 0);
   };
+  // The other shop's listing speaks for the product here too, in its own words.
+  const likeGuide = async (x, ev) => (guide ? Math.max(0, ((await cheapEvidence(guide, x.c, x.g)).score ?? 0) - (ev.score ?? 0)) : 0);
   const rank = async (list) => (
     await Promise.all(
-      list.map(async (x) => ({
-        ...x,
-        ev: await cheapEvidence(anchor, x.c, x.g),
-        nudge: 0.1 * colorAffinity(anchor, x.c) + modelNudge(x),
-      })),
+      list.map(async (x) => {
+        const ev = await cheapEvidence(anchor, x.c, x.g);
+        return { ...x, ev, nudge: 0.1 * colorAffinity(anchor, x.c) + modelNudge(x) + await likeGuide(x, ev) };
+      }),
     )
   ).sort((a, b) => (b.ev.score ?? 0) + b.nudge - ((a.ev.score ?? 0) + a.nudge));
 
@@ -802,7 +835,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
   // same products flip between runs on search noise alone). Re-fetch the
   // remembered listing live and put it through the same check; a reviewer's
   // SAME pins it, anything else must re-verify on today's photos.
-  const remembered = getRegistry(anchor.id, sourceName, anchor.image);
+  const remembered = guide ? null : getRegistry(anchor.id, sourceName, anchor.image);
   if (remembered && !proven(result?.verification)
     && getVerdict(anchor.id, sourceName, remembered, anchor.image)?.verdict !== 'different') {
     let c = byId.get(remembered.id);
@@ -847,7 +880,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
   }
   if (MRP_SWEEP && anchor.mrp && !proven(result?.verification)) {
     if (!swept) { await runSweep(); Object.assign(timing, sweepStats); }
-  } else if (DEEP_SEARCH && !proven(result?.verification) && DEEP_OPTS[sourceName]) {
+  } else if (DEEP_SEARCH && !guide && !proven(result?.verification) && DEEP_OPTS[sourceName]) {
     const before = byId.size;
     const deep = await runQueries(sharedQs, DEEP_OPTS[sourceName]);
     pages = pages.concat(deep);
@@ -874,7 +907,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
       const atMrp = ranked.filter((x) => mrpGapOf(anchor, x.c) <= MRP_SAME);
       const pre = [...new Set([...atMrp, ...ranked.slice(0, PHOTO_SWEEP_N)])];
       const sigs = await Promise.all(pre.map((x) => fetchImageSignature(x.c.image, { region: anchorCtx.imageRegion })));
-      const byPhoto = pre.map((x, i) => ({ x, s: imageSimilarity(anchorCtx.imageSig, sigs[i]).score ?? 0 }))
+      const byPhoto = pre.map((x, i) => ({ x, s: photoLike(sigs[i]) }))
         .sort((a, b) => b.s - a.s).map((y) => y.x);
       const top = byPhoto.slice(0, PHOTO_SWEEP_TOP);
       timing.photoSwept = pre.length; timing.photoSweepMs = Date.now() - t0;
@@ -915,7 +948,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
       const sameMrp = (x) => Boolean(anchor.mrp && x.c.mrp) && mrpGapOf(anchor, x.c) <= MRP_SAME;
       const ranked = (await rank(soft)).filter((x, i) => i < GATE_RESCUE_N || sameMrp(x));
       const sigs = await Promise.all(ranked.map((x) => fetchImageSignature(x.c.image, { region: anchorCtx.imageRegion })));
-      const photo = new Map(ranked.map((x, i) => [x, imageSimilarity(anchorCtx.imageSig, sigs[i]).score]));
+      const photo = new Map(ranked.map((x, i) => [x, guideSig ? photoLike(sigs[i]) : imageSimilarity(anchorCtx.imageSig, sigs[i]).score]));
       const shortlist = rescueShortlist(ranked, { photo, sameMrp });
       for (const x of shortlist) garmentVector(x.c.image, anchorCtx.garment.region);
       const textTop = new Set(ranked.slice(0, GATE_RESCUE_N));
@@ -1026,6 +1059,8 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
   if (verification.via === 'gate_rescue') {
     reason.differences.unshift(`The sites describe the ${verification.overruled.map((k) => (k === 'garment' ? 'product type' : k)).join(' and ')} differently; the photos ${dittoProven ? 'show the same garment' : 'look like the same garment'}`);
   }
+
+  if (guide) reason.why.push(`Found through the match on ${SHOP[guide.shop]}`);
 
   // A surviving colour-label conflict can never be an EXACT/CLOSE match. The
   // pixels agree but the retailers disagree about the colourway, so the SKU is
@@ -1220,7 +1255,13 @@ export async function matchAnchor(anchorRaw, { minScore = 0.58, strictSku = true
     }),
   );
   const competitors = {};
-  names.forEach((n, i) => (competitors[n] = settled[i]));
+  await Promise.all(names.map(async (n, i) => {
+    const o = names.findIndex((_, j) => j !== i && isProven(settled[j]));
+    const t0 = Date.now(), { across, ...own } = settled[i];
+    competitors[n] = o < 0 ? own : await matchAcross(anchorCtx, n, settled[i], names[o], settled[o].product, { minScore, strictSku, patient })
+      .catch((err) => { console.error(`[match] ${anchor.id} on ${n}, through ${names[o]}:`, err); return own; });
+    competitors[n].tookMs = own.tookMs + Date.now() - t0;
+  }));
 
   const comparison = {
     anchor: {

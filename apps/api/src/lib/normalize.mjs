@@ -371,3 +371,34 @@ export function buildQueries(anchor) {
   all.typed = Boolean(gw); // false: nothing says what the product is — a miss proves little
   return all;
 }
+
+const CODE = /^(?=.*\d)[a-z0-9]{5,20}$/;
+/**
+ * What to ask a shop once the other one has a proven listing of the product:
+ * that listing's words for it. Shops name the brand line, the type and the
+ * model differently, and the twin is usually titled like the listing already
+ * found. Only what buildQueries(anchor) has not asked, three at most, and none
+ * when the listing says nothing new.
+ */
+export function guideQueries(anchor, guide) {
+  const gender = anchor.gender || detectGender(`${guide.gender ?? ''} ${guide.title}`), g = !gender || gender === 'unisex' ? '' : gender;
+  const brand = normalizeText(guide.brand || anchor.brand);
+  const type = detectGarment(stripBrand(guide.title, guide.brand), guide.articleType) || anchor.garment || '';
+  const word = type === 'tshirt' ? 't-shirt' : type === 'polo' ? 'polo t-shirt' : type;
+  const color = normalizeText(guide.color || anchor.color).split(' ').pop();
+  const join = (parts) => [...new Set(parts.filter(Boolean).join(' ').split(/\s+/))].join(' ').trim();
+  const ours = new Set(tokens(anchor.title, { keepStop: true })), words = importantWords({ brand: guide.brand, title: guide.title, color: guide.color });
+  // The style code is Tata CLiQ's; a model code may stand in the other title.
+  const compact = String(anchor.styleCode ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const code = CODE.test(compact) && !/^mp\d/.test(compact) ? normalizeText(anchor.styleCode) : tokens(guide.title).find((t) => CODE.test(t) && /[a-z]/.test(t));
+  const said = words.filter((w) => !ours.has(w));
+  const all = [
+    words.length ? join([brand, g, word, ...(said.length ? said : words).slice(0, 2)]) : null,
+    code ? join([brand, code]) : null,
+    join([brand, g, word, color]),
+  ];
+  const same = (q) => q.split(' ').sort().join(' ');
+  const asked = new Set(buildQueries(anchor).map(same));
+  const out = [...new Set(all.filter(Boolean))].filter((q) => !asked.has(same(q))).slice(0, 3);
+  return Object.assign(out, { shared: [...out], specific: [], typed: true });
+}
