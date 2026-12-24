@@ -37,7 +37,7 @@ export default function ReviewPage() {
   const [error, setError] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [held, setHeld] = useState<{ task: Task; answer: string } | null>(null);
-  const waiting = useRef<typeof held>(null), timer = useRef<ReturnType<typeof setTimeout>>();
+  const waiting = useRef<typeof held>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const load = useCallback(async () => {
     try {

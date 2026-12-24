@@ -24,7 +24,7 @@ export function Finder({ look, facets, onLook, canCompare }: { look: Look; facet
   const [on, setOn] = useState(-1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const asked = useRef(look.q);
   // The counts of the last list that no words narrowed: what a filter alone would give.
   const plain = useRef(facets);

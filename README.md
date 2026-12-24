@@ -168,6 +168,17 @@ npm run dev
 
 Plain `npm start` does not read `.env`. Set variables in the shell, or run `node --env-file=../../.env src/server.mjs` from `apps/api`.
 
+`npm run dev` answers on this computer only. To open the app from a phone or another computer on the same network, run `npm run dev:network` instead and visit `http://<this computer's address>:3000`. Use it only on a network you trust, because the page is not encrypted.
+
+The web app uses Next.js 15.5 and React 19, which came in as one commit. To go back to Next.js 14.2 and React 18:
+
+```bash
+git revert $(git log -1 --format=%h --grep="^Next.js 15.5 and React 19")
+npm install
+```
+
+Next.js 14.2 gets no more security fixes, and one open hole lets anyone who can reach the web server run code on it when it runs directly on Windows. After going back, run the web app in Docker only.
+
 ### Docker
 
 1. Copy the settings file and fill in the secrets:

@@ -26,7 +26,8 @@ function crossSite(req: Request) {
   return Boolean(origin) && new URL(origin!).host !== (req.headers.get('x-forwarded-host') || req.headers.get('host'));
 }
 
-async function proxy(req: Request, { params }: { params: { path: string[] } }) {
+async function proxy(req: Request, ctx: { params: Promise<{ path: string[] }> }) {
+  const params = await ctx.params;
   const path = params.path.join('/');
   const hasBody = !['GET', 'HEAD'].includes(req.method);
   if (hasBody && crossSite(req)) return Response.json({ error: 'cross_site', message: 'Refused: this request did not come from PriceLens.' }, { status: 403 });
@@ -35,7 +36,7 @@ async function proxy(req: Request, { params }: { params: { path: string[] } }) {
   const headers = new Headers();
   for (const h of PASS_REQ) { const v = req.headers.get(h); if (v) headers.set(h, v); }
   if (process.env.API_TOKEN) headers.set('authorization', `Bearer ${process.env.API_TOKEN}`);
-  const jar = cookies();
+  const jar = await cookies();
   const session = jar.get(SESSION_COOKIE)?.value;
   if (session) headers.set('x-pricelens-session', session);
   const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || req.headers.get('x-real-ip') || '127.0.0.1';
