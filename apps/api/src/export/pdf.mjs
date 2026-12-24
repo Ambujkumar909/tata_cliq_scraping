@@ -59,19 +59,19 @@ const COLUMNS = [
   { key: 'category', head: 'Category', w: 50, get: (r) => r.categoryLabel },
   { key: 'gender', head: 'Gender', w: 40, get: (r) => r.genderLabel },
   { key: 'mrp', head: 'MRP', w: 42, align: 'right', get: (r) => money(r.cliqMrp) },
-  { key: 'cliq', head: 'Tata CLIQ', w: 52, align: 'right', price: true, get: (r) => money(r.cliqPrice), raw: (r) => r.cliqPrice },
+  { key: 'cliq', head: 'Tata CLiQ', w: 52, align: 'right', price: true, get: (r) => money(r.cliqPrice), raw: (r) => r.cliqPrice },
   { key: 'myntra', head: 'Myntra', w: 52, align: 'right', price: true, get: (r) => money(r.competitors.myntra.price), raw: (r) => r.competitors.myntra.price },
   { key: 'ajio', head: 'Ajio', w: 52, align: 'right', price: true, get: (r) => money(r.competitors.ajio.price), raw: (r) => r.competitors.ajio.price },
   { key: 'position', head: 'Position', w: 58, get: (r) => POSITION_SHORT[r.position] ?? r.position },
   { key: 'action', head: 'Recommendation', w: 150, get: (r) => r.recommendation ?? '—' },
-  { key: 'cliqDisc', head: 'CLIQ %', w: 32, align: 'right', get: (r) => pct(r.cliqDiscount) },
+  { key: 'cliqDisc', head: 'CLiQ %', w: 32, align: 'right', get: (r) => pct(r.cliqDiscount) },
   { key: 'myntraDisc', head: 'Myntra %', w: 40, align: 'right', get: (r) => pct(r.competitors.myntra.discountPercent) },
   { key: 'ajioDisc', head: 'Ajio %', w: 30, align: 'right', get: (r) => pct(r.competitors.ajio.discountPercent) },
 ];
 
 /** One line per row means the long-form position label has to shorten. */
 const POSITION_SHORT = {
-  'CLIQ cheapest': 'CLIQ cheapest',
+  'Tata CLiQ cheapest': 'Tata CLiQ cheapest',
   Undercut: 'Undercut',
   Parity: 'Parity',
   'No competitor data': 'No rival data',
@@ -119,7 +119,7 @@ function pageChrome(doc, meta, page) {
   doc.fontSize(7).fillColor(ROSE).text('PRICELENS', left, 22, { width: w, lineBreak: false });
   useFont(doc);
   doc.fontSize(7).fillColor(GREY)
-    .text('Competitive Price Intelligence for Tata CLIQ', left, 22, { width: w, align: 'right', lineBreak: false });
+    .text('Competitive Price Intelligence for Tata CLiQ', left, 22, { width: w, align: 'right', lineBreak: false });
   doc.moveTo(left, 34).lineTo(left + w, 34).lineWidth(0.5).strokeColor(RULE).stroke();
 
   const footY = doc.page.height - 26;
@@ -150,8 +150,8 @@ function kpiStrip(doc, rows, y) {
   const exposure = undercut.reduce((a, r) => a + (r.priceGap ?? 0), 0);
   const items = [
     [String(rows.length), 'products in this report', NAVY],
-    [String(rows.filter((r) => r.posture === 'winning').length), 'where Tata CLIQ is cheapest', GREEN],
-    [String(undercut.length), 'where a rival undercuts CLIQ', RED],
+    [String(rows.filter((r) => r.posture === 'winning').length), 'where Tata CLiQ is cheapest', GREEN],
+    [String(undercut.length), 'where a rival undercuts Tata CLiQ', RED],
     [money(exposure), 'total gap on undercut products', RED],
   ];
   const cw = w / items.length;
@@ -196,7 +196,7 @@ function platformSplit(doc, rows, y) {
   }
   useFont(doc);
   doc.fontSize(7.4).fillColor(GREY).text(
-    'Counted across every product in this report, Tata CLIQ included. A site that is '
+    'Counted across every product in this report, Tata CLiQ included. A site that is '
     + 'often cheapest and rarely dearest sets the market price.',
     left + 260, y - names.length * 13 - 12, { width: w - 260 });
   return y + 6;
@@ -287,7 +287,7 @@ export async function buildPdf(rows, { filters = {} } = {}) {
   doc.fontSize(20).fillColor(NAVY).text('Competitive Price Report', left, 52, { width });
   useFont(doc);
   doc.fontSize(10).fillColor(GREY)
-    .text('Tata CLIQ against Myntra and Ajio, product by product', left, 76, { width });
+    .text('Tata CLiQ against Myntra and Ajio, product by product', left, 76, { width });
   doc.moveTo(left, 94).lineTo(left + width, 94).lineWidth(1.4).strokeColor(ROSE).stroke();
   doc.fontSize(8.4).fillColor(INK).text(describeFilters(filters), left, 102, { width });
 

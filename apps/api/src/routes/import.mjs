@@ -65,8 +65,8 @@ export default async function importRoutes(fastify) {
       return reply.code(400).send({
         error: 'no_links_found',
         message:
-          `No Tata CLIQ product links were found in ${parsed.rowsScanned} rows. ` +
-          'Each product needs its Tata CLIQ link, or its ID, like MP000000024358256.',
+          `No Tata CLiQ product links were found in ${parsed.rowsScanned} rows. ` +
+          'Each product needs its Tata CLiQ link, or its ID, like MP000000024358256.',
         rowsScanned: parsed.rowsScanned,
       });
     }
@@ -150,7 +150,7 @@ export default async function importRoutes(fastify) {
    * One output sheet per uploaded sheet, one output row per uploaded row, in
    * the upload's own order, so the export reads against the input line by
    * line. A listing uploaded more than once is answered on every row, the
-   * repeats marked as duplicates of the first. A product Tata CLIQ could not
+   * repeats marked as duplicates of the first. A product Tata CLiQ could not
    * serve keeps its row, marked not available, rather than vanishing.
    */
   fastify.get('/import/:id/export.xlsx', async (req, reply) => {

@@ -75,7 +75,7 @@ const link = (u) => (u ? { text: 'open', hyperlink: u } : null);
 const pct = (m) => (m?.score != null && (m.level === 'verified' || m.level === 'review' || m.level === 'human') ? Math.round(m.score * 100) : null);
 const shown = (m) => m?.level === 'verified' || m?.level === 'review' || m?.level === 'human';
 res.forEach((r, idx) => {
-  const prices = [['Tata CLIQ', r.price], ['Myntra', r.myntra?.level === 'verified' ? r.myntra.price : null], ['Ajio', r.ajio?.level === 'verified' ? r.ajio.price : null]].filter(([, v]) => typeof v === 'number');
+  const prices = [['Tata CLiQ', r.price], ['Myntra', r.myntra?.level === 'verified' ? r.myntra.price : null], ['Ajio', r.ajio?.level === 'verified' ? r.ajio.price : null]].filter(([, v]) => typeof v === 'number');
   const cheap = prices.length > 1 ? prices.reduce((a, b) => (b[1] < a[1] ? b : a))[0] : null;
   const row = ws.addRow({
     n: idx + 1, brand: r.brand, title: r.title, price: r.price, mrp: r.mrp, url: link(r.url),

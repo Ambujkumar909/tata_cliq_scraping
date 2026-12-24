@@ -1,7 +1,7 @@
 /**
  * In-memory catalog + comparison store.
  *
- * Loads the ingested Tata CLIQ catalog and any precomputed comparisons from
+ * Loads the ingested Tata CLiQ catalog and any precomputed comparisons from
  * apps/api/data, builds fast lookup indexes, and caches live match results.
  * Kept deliberately simple and dependency-free (Redis can back this later).
  */
@@ -555,8 +555,8 @@ class Store {
       sizes: sizeVocab.map((value) => ({ value, label: value, count: sizesNow.get(value) ?? 0 })),
       brands: brandVocab.map((b) => ({ ...b, count: brandsNow.get(b.value) ?? 0 })),
       positions: [
-        { value: 'undercut', label: 'Competitor undercuts CLIQ', count: posture(positionRows, 'undercut') },
-        { value: 'winning', label: 'CLIQ is cheapest', count: posture(positionRows, 'winning') },
+        { value: 'undercut', label: 'Competitor undercuts Tata CLiQ', count: posture(positionRows, 'undercut') },
+        { value: 'winning', label: 'Tata CLiQ is cheapest', count: posture(positionRows, 'winning') },
         { value: 'parity', label: 'Price parity', count: posture(positionRows, 'parity') },
       ],
       matchedCount: rows.filter((r) => r.matchedCount > 0).length,

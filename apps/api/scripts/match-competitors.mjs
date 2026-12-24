@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Pilot / batch matcher: for the first N Tata CLIQ anchor products, find the
+ * Pilot / batch matcher: for the first N Tata CLiQ anchor products, find the
  * same item on Myntra + Ajio and write a price-comparison dataset.
  *
  *   node scripts/match-competitors.mjs [limit]
@@ -28,7 +28,7 @@ async function main() {
   // title/description scoring matches what the running API does.
   buildIdf(products.map((p) => `${p.brand} ${p.title}`));
 
-  console.log(`\n🔎 Matching ${anchors.length} Tata CLIQ products against Myntra + Ajio...`);
+  console.log(`\n🔎 Matching ${anchors.length} Tata CLiQ products against Myntra + Ajio...`);
   console.log(`   minScore=${config.matchMinScore}  ·  IDF trained on ${products.length} titles\n`);
 
   const t0 = Date.now();

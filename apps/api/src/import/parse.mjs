@@ -1,5 +1,5 @@
 /**
- * Spreadsheet → a list of Tata CLIQ products to compare.
+ * Spreadsheet → a list of Tata CLiQ products to compare.
  *
  * Deliberately layout-agnostic. Client sheets arrive with headers on row 2, a
  * numbering column, blank spacer rows, merged title cells and links spread

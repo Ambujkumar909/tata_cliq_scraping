@@ -17,7 +17,7 @@ import { readGrid } from '../import/grid.mjs';
 import { readTime } from '../import/supplied-read.mjs';
 
 const SITES = { myntra: 'Myntra', ajio: 'Ajio' };
-const RESULTS = { matched: 'Matched', review: 'Waiting for review', not_checked: 'Not checked', no_match: 'Not sold there' };
+const RESULTS = { matched: 'Matched', review: 'Waiting for review', not_checked: 'Not checked', no_match: 'No match found' };
 const NOT_SOLD = /^\s*not (?:sold|listed|available|there|on)\b/i;
 export const resultOf = (m) => (isProven(m) ? 'matched' : needsReview(m) ? 'review' : !m || notChecked(m) ? 'not_checked' : 'no_match');
 

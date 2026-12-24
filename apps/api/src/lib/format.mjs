@@ -13,7 +13,7 @@ export function pct(n) {
 /**
  * A size-chart measurement, which is not always a single number.
  *
- * Tata CLIQ publishes plenty of charts as ranges — `"36 - 38"`, `"66 - 68.6"` —
+ * Tata CLiQ publishes plenty of charts as ranges — `"36 - 38"`, `"66 - 68.6"` —
  * and Myntra ships explicit minValue/maxValue alongside value. Reading either
  * with Number() yields NaN and silently discards the whole chart, so every
  * measurement is normalised to an interval: a plain number becomes [v, v].

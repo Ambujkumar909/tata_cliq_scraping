@@ -70,14 +70,14 @@ test('body and garment measurements are never compared, and the reader is told',
   const sc = compareSizeCharts({ tatacliq: { guide: guide([['M', { Chest: 42 }]], 'garment') }, myntra: { guide: guide([['M', { Chest: 38 }]], 'body') } });
   assert.equal(sc.summary.comparedCells, 0);
   assert.equal(sc.summary.verdict, 'not_comparable');
-  assert.match(sc.summary.notes.join(' '), /Chest is not compared: Myntra gives the body, Tata CLIQ the garment\./);
+  assert.match(sc.summary.notes.join(' '), /Chest is not compared: Myntra gives the body, Tata CLiQ the garment\./);
 });
 
 test('impossible and contradictory values are left out and named', () => {
   const sc = compareSizeCharts({ tatacliq: { guide: guide([['M', { Chest: 380, Waist: { inch: 32, cm: 32 }, Hip: { inch: 40, cm: 46 } }]]) }, myntra: { guide: guide([['M', { Chest: 38, Waist: 32, Hip: 40 }]]) } });
   assert.equal(cell(sc, 'M', 'Chest|garment').status, 'single');
   assert.equal(sc.problems.length, 3, sc.problems.join(' | '));
-  assert.match(sc.problems[0], /Tata CLIQ gives an impossible value \(380"\) for chest in M/);
+  assert.match(sc.problems[0], /Tata CLiQ gives an impossible value \(380"\) for chest in M/);
 });
 
 test('a flat measure is explained, and does not stop the other two from being compared', () => {
@@ -90,7 +90,7 @@ test('a flat measure is explained, and does not stop the other two from being co
 
 test('a difference is stated in the numbers the shops printed', () => {
   const sc = compareSizeCharts({ tatacliq: { guide: guide([['M', { Chest: { inch: 37, inchRange: [36, 38] } }]]) }, myntra: { guide: guide([['M', { Chest: 41 }]]) } });
-  assert.equal(sc.flags[0].text, 'Myntra lists M chest at 41" vs Tata CLIQ 36–38" — 3" apart.');
+  assert.equal(sc.flags[0].text, 'Myntra lists M chest at 41" vs Tata CLiQ 36–38" — 3" apart.');
 });
 
 const HTML = '<div>Garment Measurements in Inches</div><table><tr><th>Size</th><th>Brand Size</th><th>Chest</th><th>Front&nbsp;Length</th></tr><tr><td>S</td><td>38</td><td>40</td><td>28.5</td></tr><tr><td>M</td><td>40</td><td>42</td><td>29</td></tr></table>';
@@ -174,7 +174,7 @@ test('the Excel shows each chart as one block, with its headline, source and gap
   await wb.xlsx.load(await buildWorkbook([toExportRow(cmp)]));
   const rows = wb.getWorksheet('Size Charts').getSheetValues().slice(1).map((r) => r.slice(1));
   const at = (h) => rows[0].indexOf(h);
-  assert.deepEqual([rows[1][at('Tata CLIQ (in)')], rows[1][at('Ajio (in)')], rows[1][at('Status')]], [40, 40, 'Same']);
+  assert.deepEqual([rows[1][at('Tata CLiQ (in)')], rows[1][at('Ajio (in)')], rows[1][at('Status')]], [40, 40, 'Same']);
   assert.match(rows[1][at('Note')], /All 2 shared measurements agree\. Ajio chart copied from the product page/);
   assert.match(rows[1][at('Note')], /Myntra|shared/);
 });

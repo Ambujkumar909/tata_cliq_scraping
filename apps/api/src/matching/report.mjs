@@ -12,7 +12,7 @@
  *      'na' (grey), never as a difference. Ajio's PDP is hard-403, so most of
  *      its Specifications legitimately have no value — reporting those as
  *      mismatches would invent differences that do not exist.
- *   2. Verdicts are computed against the SOURCE (Tata CLIQ) column, which is
+ *   2. Verdicts are computed against the SOURCE (Tata CLiQ) column, which is
  *      the anchor every comparison is defined against.
  */
 import { inr } from '../lib/format.mjs';
@@ -22,7 +22,7 @@ import { isProven, notChecked } from './proof.mjs';
 import { priceFreshness } from '../lib/freshness.mjs';
 import { reasonText, toReason } from '../lib/reasons.mjs';
 
-const PLATFORMS = { tatacliq: 'Tata CLIQ', myntra: 'Myntra', ajio: 'Ajio' };
+const PLATFORMS = { tatacliq: 'Tata CLiQ', myntra: 'Myntra', ajio: 'Ajio' };
 
 // Legend verdicts, matching the report key.
 const BEST = 'best';       // green  — best / higher
@@ -454,9 +454,6 @@ function decisionSummary(cols, cmp) {
   const insights = [];
   const src = cols[0];
 
-  if (best) {
-    insights.push(`${best.label} is the closest match (${Math.round(best.score * 100)}% overall similarity).`);
-  }
   for (const t of targets) {
     if (t.proven) continue;
     if (t.status === 'matched') {
@@ -487,12 +484,12 @@ function decisionSummary(cols, cmp) {
     const gap = srcPrice - cheapest.price;
     if (gap > 0) {
       posture = 'undercut';
-      insights.push(`${cheapest.label} undercuts Tata CLIQ by ${inr(gap)} on the same item.`);
+      insights.push(`${cheapest.label} undercuts Tata CLiQ by ${inr(gap)} on the same item.`);
       action = `${cheapest.label} is ${inr(gap)} cheaper. Review the price or promotion of this product.`;
     } else if (gap < 0) {
       posture = 'winning';
-      insights.push(`Tata CLIQ is ${inr(Math.abs(gap))} cheaper than the closest competitor.`);
-      action = `Tata CLIQ holds the best price by ${inr(Math.abs(gap))} and can be promoted on price.`;
+      insights.push(`Tata CLiQ is ${inr(Math.abs(gap))} cheaper than the closest competitor.`);
+      action = `Tata CLiQ holds the best price by ${inr(Math.abs(gap))} and can be promoted on price.`;
     } else {
       posture = 'parity';
       insights.push('The price is the same as the closest competitor.');
@@ -521,7 +518,7 @@ function decisionSummary(cols, cmp) {
   for (const t of matched) {
     const ti = t.content?.imageCount ?? 0;
     if (ti > srcImages) {
-      insights.push(`${t.label} shows ${ti} photos and Tata CLIQ shows ${srcImages}.`);
+      insights.push(`${t.label} shows ${ti} photos and Tata CLiQ shows ${srcImages}.`);
       break;
     }
   }

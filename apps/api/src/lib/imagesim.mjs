@@ -57,7 +57,7 @@ const _cache = new Map();
  * the original, so this can only make things faster, never blinder.
  */
 function smallVariant(u) {
-  // Tata CLIQ: request the listing's own rendition. The 158Wx198H this used to
+  // Tata CLiQ: request the listing's own rendition. The 158Wx198H this used to
   // ask for 404s on every image (40/40 measured), so each fetch paid a failed
   // round trip and then downloaded this same image anyway. A smaller served
   // size (252Wx374H) was measured and rejected: resampling shifts the photo

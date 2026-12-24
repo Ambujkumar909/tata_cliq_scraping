@@ -22,14 +22,14 @@ const EXAMPLES = [
     cliq: 'https://www.tatacliq.com/us-polo-assn-denim-co-brown-cotton-relaxed-fit-printed-polo-tshirt/p-mp000000030566080',
     myntra: 'https://www.myntra.com/tshirts/u.s.+polo+assn.+denim+co./us-polo-assn-denim-co-brand-logo-printed-polo-collar-pure-cotton-slim-fit-t-shirt/32409751/buy',
     ajio: '',
-    note: 'A Tata CLIQ link with a Myntra link. PriceLens says whether its own match is the same listing.',
+    note: 'A Tata CLiQ link with a Myntra link. PriceLens says whether its own match is the same listing.',
   },
   {
     n: 2,
     cliq: 'https://www.tatacliq.com/us-polo-assn-dark-blue-cotton-skinny-fit-jeans/p-mp000000015591452',
     myntra: '',
     ajio: '',
-    note: 'A Tata CLIQ link. PriceLens searches Myntra and Ajio.',
+    note: 'A Tata CLiQ link. PriceLens searches Myntra and Ajio.',
   },
   {
     n: 3,
@@ -49,7 +49,7 @@ export async function buildTemplate() {
   const ws = wb.addWorksheet('Products', { views: [{ state: 'frozen', ySplit: 1 }] });
   ws.columns = [
     { header: '#', key: 'n', width: 6 },
-    { header: 'Tata CLIQ URL or Listing ID', key: 'cliq', width: 62 },
+    { header: 'Tata CLiQ URL or Listing ID', key: 'cliq', width: 62 },
     { header: 'Myntra URL (optional)', key: 'myntra', width: 42 },
     { header: 'Ajio URL (optional)', key: 'ajio', width: 42 },
     { header: 'Notes (ignored by the importer)', key: 'note', width: 58 },
@@ -94,7 +94,7 @@ export async function buildTemplate() {
     ['', ''],
     ['h', 'What happens to your rows'],
     ['b', 'The same product listed twice is compared once; the original row numbers are kept.'],
-    ['b', 'Rows with no Tata CLIQ link are left out, so headings and notes are fine.'],
+    ['b', 'Rows with no Tata CLiQ link are left out, so headings and notes are fine.'],
     ['b', 'A product that cannot be read keeps its row, with the reason. The rest of the file continues.'],
     ['', ''],
     ['h', 'Limits and timing'],

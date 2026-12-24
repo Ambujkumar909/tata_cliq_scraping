@@ -1,4 +1,4 @@
-// Tata CLIQ Luxury listings are "not available" on the main product API and
+// Tata CLiQ Luxury listings are "not available" on the main product API and
 // live only on luxury.tatacliq.com, whose page embeds the PDP payload.
 // Run: npm test
 import test from 'node:test';

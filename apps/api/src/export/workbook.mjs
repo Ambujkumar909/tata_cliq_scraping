@@ -73,7 +73,7 @@ const plainValue = (v) => (v === true ? 'in stock' : v === false ? 'out of stock
 /** What a reader has to know before relying on this row: old prices, values from a file, and sources that disagree. */
 function dataNotes(r) {
   const out = [];
-  if (r.cliqPriceOutdated) out.push(`Tata CLIQ price is out of date (${readOn(r.cliqPriceAt)}).`);
+  if (r.cliqPriceOutdated) out.push(`Tata CLiQ price is out of date (${readOn(r.cliqPriceAt)}).`);
   for (const { key, label } of PLATFORMS) {
     const c = r.competitors[key];
     if (c.price != null && c.priceOutdated) out.push(`${label} price is out of date (${readOn(c.priceAt)}).`);
@@ -102,7 +102,7 @@ function comparisonColumns({ source = false } = {}) {
     // merged column could not say which site sells which size. A competitor
     // cell is blank when no match was proven, and says so when the match's
     // size list could not be read.
-    { header: 'CLIQ Sizes', key: 'cliqSizes', width: 24, get: (r) => sizesText(r.cliqSizes), sizes: true },
+    { header: 'Tata CLiQ Sizes', key: 'cliqSizes', width: 24, get: (r) => sizesText(r.cliqSizes), sizes: true },
   ];
   for (const { key, label } of PLATFORMS) {
     cols.push({
@@ -115,7 +115,7 @@ function comparisonColumns({ source = false } = {}) {
   // The three selling prices, side by side and in a fixed order — this block is
   // the heart of the sheet, so nothing separates the columns being compared.
   cols.push(
-    { header: 'Tata CLIQ', key: 'cliqPrice', width: 12, get: (r) => r.cliqPrice, fmt: MONEY, price: 'tatacliq' },
+    { header: 'Tata CLiQ', key: 'cliqPrice', width: 12, get: (r) => r.cliqPrice, fmt: MONEY, price: 'tatacliq' },
   );
   for (const { key, label } of PLATFORMS) {
     cols.push({
@@ -138,7 +138,7 @@ function comparisonColumns({ source = false } = {}) {
   // They sit immediately before the links so the sheet ends on the two things
   // you leave it for: the numbers, then the pages they came from.
   cols.push(
-    { header: 'CLIQ Disc.', key: 'cliqDiscount', width: 11, get: (r) => r.cliqDiscount, fmt: DISCOUNT },
+    { header: 'Tata CLiQ Disc.', key: 'cliqDiscount', width: 11, get: (r) => r.cliqDiscount, fmt: DISCOUNT },
   );
   for (const { key, label } of PLATFORMS) {
     cols.push({
@@ -148,7 +148,7 @@ function comparisonColumns({ source = false } = {}) {
   }
 
   cols.push({ header: 'Data Notes', key: 'dataNotes', width: 46, get: dataNotes, sizes: true });
-  cols.push({ header: 'CLIQ Link', key: 'cliqUrl', width: 11, get: (r) => r.cliqUrl, link: true });
+  cols.push({ header: 'Tata CLiQ Link', key: 'cliqUrl', width: 11, get: (r) => r.cliqUrl, link: true });
   for (const { key, label } of PLATFORMS) {
     cols.push({ header: `${label} Link`, key: `${key}Url`, width: 11, get: (r) => r.competitors[key].url, link: true });
   }
@@ -253,13 +253,13 @@ export function describeFilters(filters = {}) {
   if (filters.brands?.length) bits.push(`Brand: ${filters.brands.join(', ')}`);
   if (filters.sizes?.length) bits.push(`Size: ${filters.sizes.join(', ')}`);
   if (filters.position && filters.position !== 'all') {
-    bits.push(`Position: ${{ undercut: 'Competitor undercuts CLIQ', winning: 'CLIQ is cheapest', parity: 'Price parity' }[filters.position] || filters.position}`);
+    bits.push(`Position: ${{ undercut: 'Competitor undercuts Tata CLiQ', winning: 'Tata CLiQ is cheapest', parity: 'Price parity' }[filters.position] || filters.position}`);
   }
   if (filters.matched === 'matched') bits.push('Only products with a competitor match');
   if (filters.matched === 'unmatched') bits.push('Only products with no competitor match');
   if (filters.freshOnly) bits.push('Only reports still within the freshness window');
   if (filters.minPrice != null || filters.maxPrice != null) {
-    bits.push(`CLIQ price ₹${filters.minPrice ?? 0} – ₹${filters.maxPrice ?? '∞'}`);
+    bits.push(`Tata CLiQ price ₹${filters.minPrice ?? 0} – ₹${filters.maxPrice ?? '∞'}`);
   }
   if (filters.q) bits.push(`Search: "${filters.q}"`);
   return bits.length ? bits.join('  ·  ') : 'Every saved comparison';
@@ -272,7 +272,7 @@ export function describeFilters(filters = {}) {
  * platforms speak: a look-alike awaiting review has no chart here, as it has
  * no price. The difference is recomputed over exactly the values shown.
  */
-const CHART_PLATFORMS = [['tatacliq', 'Tata CLIQ'], ...PLATFORMS.map(({ key, label }) => [key, label])];
+const CHART_PLATFORMS = [['tatacliq', 'Tata CLiQ'], ...PLATFORMS.map(({ key, label }) => [key, label])];
 const CHART_STATUS = { match: 'Same', single: 'One site only', incomparable: 'Not comparable' };
 const CHART_WHY = {
   half_measure: 'One site looks measured flat, half the way round',
@@ -349,10 +349,10 @@ function writeSummarySheet(wb, rows, filters, meta) {
   const sheet = wb.addWorksheet('Summary', { views: [{ showGridLines: false }] });
   sheet.columns = [{ width: 34 }, { width: 18 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }];
 
-  const title = sheet.addRow(['Tata CLIQ price comparison']);
+  const title = sheet.addRow(['Tata CLiQ price comparison']);
   title.font = { bold: true, size: 18, color: { argb: `FF${CLIQ}` } };
   title.height = 28;
-  const sub = sheet.addRow([`Tata CLIQ vs Myntra vs Ajio  ·  generated ${new Date(meta.generatedAt).toLocaleString('en-IN')}`]);
+  const sub = sheet.addRow([`Tata CLiQ vs Myntra vs Ajio  ·  generated ${new Date(meta.generatedAt).toLocaleString('en-IN')}`]);
   sub.font = { size: 10, color: { argb: `FF${MUTED}` } };
   const filterRow = sheet.addRow([describeFilters(filters)]);
   filterRow.font = { size: 10, italic: true, color: { argb: `FF${INK}` } };
@@ -384,7 +384,7 @@ function writeSummarySheet(wb, rows, filters, meta) {
   kpi('With at least one competitor match', withMatch.length);
   kpi('Match rate', pct(withMatch.length, rows.length), PCT);
   kpi('Compared within the saved period', rows.filter((r) => r.fresh).length);
-  if (meta.unavailable) kpi('Not available on Tata CLIQ', meta.unavailable);
+  if (meta.unavailable) kpi('Not available on Tata CLiQ', meta.unavailable);
   if (meta.duplicates) kpi('Duplicate rows in the upload', meta.duplicates);
   sheet.addRow([]);
 
@@ -411,10 +411,10 @@ function writeSummarySheet(wb, rows, filters, meta) {
   sheet.addRow([]);
 
   section('Price position');
-  kpi('Tata CLIQ is cheapest', winning.length);
-  kpi('A competitor undercuts CLIQ', undercut.length);
+  kpi('Tata CLiQ is cheapest', winning.length);
+  kpi('A competitor undercuts Tata CLiQ', undercut.length);
   kpi('Price parity', parity.length);
-  kpi('CLIQ cheapest, share of matched products', pct(winning.length, withMatch.length), PCT);
+  kpi('Tata CLiQ cheapest, share of matched products', pct(winning.length, withMatch.length), PCT);
   sheet.addRow([]);
 
   section('Where a competitor is cheaper');
@@ -428,7 +428,7 @@ function writeSummarySheet(wb, rows, filters, meta) {
   // are actually organised.
   const breakdown = (label, keyFn) => {
     section(label);
-    const head = sheet.addRow(['', 'Products', 'Matched', 'CLIQ cheapest', 'Undercut', 'Avg gap']);
+    const head = sheet.addRow(['', 'Products', 'Matched', 'Tata CLiQ cheapest', 'Undercut', 'Avg gap']);
     head.font = { bold: true, size: 10, color: { argb: `FF${MUTED}` } };
     const groups = new Map();
     for (const r of rows) {
@@ -493,7 +493,7 @@ export async function buildWorkbook(rows, { filters = {}, sheets = null } = {}) 
   wb.created = new Date();
 
   // `sheets` (an import): one comparison sheet per uploaded sheet, in the
-  // input's own order, products Tata CLIQ could not serve included.
+  // input's own order, products Tata CLiQ could not serve included.
   // The summary counts products, not uploaded rows: repeats are left out.
   const listed = (sheets ? sheets.flatMap((s) => s.rows) : rows).filter((r) => !r.duplicateOf);
   const compared = listed.filter((r) => !r.unavailable);

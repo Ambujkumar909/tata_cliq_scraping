@@ -1,5 +1,5 @@
 /**
- * Tata CLIQ source adapter — the ANCHOR catalog.
+ * Tata CLiQ source adapter — the ANCHOR catalog.
  *
  * Two tiers, both pure HTTP and both open (no Akamai wall, unlike Ajio):
  *
@@ -113,7 +113,7 @@ export function parseCliqProductId(input) {
 }
 
 /**
- * Tata CLIQ Luxury is a separate storefront. Its listings answer "Product not
+ * Tata CLiQ Luxury is a separate storefront. Its listings answer "Product not
  * Available" on the main product API and exist only as
  * luxury.tatacliq.com/p-<id>, a page that embeds the same PDP payload
  * (window.initialData.productDescriptionData) with the gallery keyed

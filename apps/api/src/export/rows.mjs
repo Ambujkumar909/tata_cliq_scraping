@@ -48,8 +48,8 @@ export const PLATFORMS = [
  */
 const STATUS_LABELS = {
   matched: 'Matched',
-  no_match: 'No match',
-  no_results: 'Not listed',
+  no_match: 'No match found',
+  no_results: 'No match found',
   blocked: 'Not checked: the shop did not answer',
   ambiguous: 'Several look alike, not proven',
   color_mismatch: 'Only other colours found',
@@ -117,7 +117,7 @@ export function genderOf(anchor) {
 /**
  * Sizes carried by a comparison.
  *
- * Tata CLIQ's PDP payload does not publish a size list, so the only
+ * Tata CLiQ's PDP payload does not publish a size list, so the only
  * source is the listings we matched it to on Myntra and Ajio — those do carry
  * one. A size filter therefore means "this product is sold in that size on a
  * platform we matched", which is exactly the question a merchandiser asks
@@ -187,16 +187,16 @@ export function sizesOf(cmp) {
 }
 
 /**
- * Export row for an imported product Tata CLIQ did not serve (delisted, or
+ * Export row for an imported product Tata CLiQ did not serve (delisted, or
  * unreadable): listed so every input row is answered, with nothing to compare.
  */
-export function unavailableRow(item, why = 'Not available on Tata CLIQ') {
+export function unavailableRow(item, why = 'Not available on Tata CLiQ') {
   return {
     id: item.id,
     brand: item.brand ?? null,
     title: item.title ?? why,
     competitors: Object.fromEntries(PLATFORMS.map(({ key }) => [key, {}])),
-    position: why === 'Not available on Tata CLIQ' ? 'Not available' : why,
+    position: why === 'Not available on Tata CLiQ' ? 'Not available' : why,
     unavailable: true,
   };
 }
@@ -250,7 +250,7 @@ export function toExportRow(raw) {
   const gap = cliqPrice != null && cheapestRival ? cliqPrice - cheapestRival.price : null;
 
   let position = 'No competitor data';
-  if (gap != null) position = gap > 0 ? 'Undercut' : gap < 0 ? 'CLIQ cheapest' : 'Parity';
+  if (gap != null) position = gap > 0 ? 'Undercut' : gap < 0 ? 'Tata CLiQ cheapest' : 'Parity';
 
   /**
    * The whole market for this SKU, CLIQ included — which is what a reader of
@@ -259,12 +259,12 @@ export function toExportRow(raw) {
    * undercut us", and only the second one was being answered.
    */
   const market = [
-    ...(cliqPrice != null ? [{ key: 'tatacliq', label: 'Tata CLIQ', price: cliqPrice }] : []),
+    ...(cliqPrice != null ? [{ key: 'tatacliq', label: 'Tata CLiQ', price: cliqPrice }] : []),
     ...rivals,
   ];
   // "Cheapest" and "dearest" only mean something when there are at least two
   // DIFFERENT prices. With a single listing, or at parity, naming a winner
-  // reports Tata CLIQ as both the cheapest and the dearest on the same row —
+  // reports Tata CLiQ as both the cheapest and the dearest on the same row —
   // true arithmetically, and of no use to a reader.
   const lo = market.length ? Math.min(...market.map((m) => m.price)) : null;
   const hi = market.length ? Math.max(...market.map((m) => m.price)) : null;

@@ -23,7 +23,7 @@ for (const [label, c] of [['MEN→WOMEN', womenCand], ['MEN→BOYS', boysCand], 
 }
 console.log(`  gender-compatibility matrix: ${genderPass ? 'PASS ✅' : 'FAIL ❌'}`);
 
-console.log('\n=== 2. Category-code → gender inference (NOT used for Tata CLIQ) ===');
+console.log('\n=== 2. Category-code → gender inference (NOT used for Tata CLiQ) ===');
 for (const code of ['MSH1116', 'WSH1102', 'BSH11', 'GSH11', 'ACC99']) {
   console.log(`  ${code} → ${genderFromCategory(code) || 'unknown'}`);
 }

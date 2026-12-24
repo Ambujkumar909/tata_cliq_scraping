@@ -20,7 +20,7 @@
  * v3 gated on brand AND gender AND garment AND exact-MRP AND fit AND pattern,
  * which rejected ~50% of real matches. See evidence.mjs for that rationale.
  *
- * Tata CLIQ is always the anchor; competitors are matched against it.
+ * Tata CLiQ is always the anchor; competitors are matched against it.
  */
 import { searchMyntra, fetchMyntraDetail, probeMyntraListing, sweepMyntra } from '../sources/myntra.mjs';
 import { searchAjio, fetchAjioDetail, probeAjioListing, sweepAjio } from '../sources/ajio.mjs';

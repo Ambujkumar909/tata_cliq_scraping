@@ -18,7 +18,7 @@ import { priceFreshness } from './lib/freshness.mjs';
 
 const SITES = ['myntra', 'ajio'];
 const LABELS = {
-  result: { matched: 'Matched', review: 'Waiting for review', no_match: 'Not sold there', not_checked: 'Not checked' },
+  result: { matched: 'Matched', review: 'Waiting for review', no_match: 'No match found', not_checked: 'Not checked' },
   cheapest: { tatacliq: 'Tata CLiQ', myntra: 'Myntra', ajio: 'Ajio', same: 'Same price' },
   position: { undercut: 'A competitor is cheaper', winning: 'Tata CLiQ is cheapest', parity: 'Same price' },
   chart: { same: 'Charts agree', slightly_different: 'Slightly different', different: 'Different', not_comparable: 'Measured differently', missing: 'Chart to add', one_site: 'One site only', none: 'No chart' },
@@ -35,6 +35,8 @@ const GROUPS = ['category', 'subCategory', 'brand', 'gender', 'color', 'size', '
 const RANGES = { price: 'price', discount: 'discount', gap: 'gap', gapPercent: 'gapPercent' };
 const EMPTY = { category: ['unclassified', 'Not classified'], subCategory: ['none', 'Not known'], gender: ['unspecified', 'Not known'], color: ['none', 'Not known'], size: ['none', 'Not known'], cheapest: ['none', 'Nothing to compare'], position: ['none', 'Nothing to compare'], proof: ['none', 'No match yet'], batch: ['none', 'Added by link'], priceAge: ['none', 'No price'] };
 
+/** The product's result, and "waiting for review" beside it when either shop still has a pair to decide. */
+const resultsOf = (all) => [...new Set([outcomeOf(all), ...(SITES.some((k) => needsReview(all?.[k])) ? ['review'] : [])])];
 const siteResult = (m) => (isProven(m) ? 'matched' : needsReview(m) ? 'review' : !m || notChecked(m) ? 'not_checked' : 'no_match');
 function chartState(sc) {
   const s = sc?.summary;
@@ -70,7 +72,7 @@ function rowOf(raw) {
     id: a.id, brandKey: normalizeBrand(a.brand ?? ''), brand: a.brand ? [normalizeBrand(a.brand)] : [], brandName: a.brand ?? null,
     category: category ? [category] : [], subCategory: a.categoryPath?.length ? [String(a.categoryPath.at(-1))] : [], gender: genderOf(a) ? [genderOf(a)] : [],
     color: a.color || family ? [family ?? 'other'] : [], size: own ? own.inStock : e.sizes,
-    result: [outcomeOf(cmp.competitors)], myntra: [siteResult(cmp.competitors?.myntra)], ajio: [siteResult(cmp.competitors?.ajio)],
+    result: resultsOf(cmp.competitors), myntra: [siteResult(cmp.competitors?.myntra)], ajio: [siteResult(cmp.competitors?.ajio)],
     cheapest: lowest.length > 1 ? ['same'] : lowest, position: LABELS.position[e.posture] ? [e.posture] : [],
     chart: toAdd ? [chartIs, 'missing'] : [chartIs], stock: [a.inStock === true ? 'in_stock' : a.inStock === false ? 'out_of_stock' : 'unknown'], proof: [...new Set(proofs)],
     baseFlags: [...(disagree ? ['sources_disagree'] : []), ...(chartIs === 'different' ? ['chart_different'] : [])],
@@ -123,15 +125,16 @@ export const SORTS = {
   brand: { label: 'Brand, A to Z', by: (x, y) => byText((r) => r.brandKey || null)(x, y) || byText((r) => r.card.title)(x, y) },
 };
 
-const many = (v) => (v == null ? [] : (Array.isArray(v) ? v : [v]).flatMap((x) => String(x).split(',')).map((x) => x.trim()).filter(Boolean).slice(0, 200));
+/** Repeated keys are taken as they are. One value is a comma-separated list, unless it is itself an option with a comma in its name. */
+const many = (v, isOption) => (v == null ? [] : Array.isArray(v) ? v.map(String) : isOption(String(v).trim()) ? [String(v)] : String(v).split(',')).map((x) => x.trim()).filter(Boolean).slice(0, 200);
 const number = (v) => { const n = v == null || v === '' ? NaN : Number(v); return Number.isFinite(n) ? n : null; };
 
 /** A request's query as filters. Unknown names and values are left out, never an error. */
-export function parseBrowse(q = {}) {
+export function parseBrowse(q = {}, isOption = () => false) {
   const cap = (r) => r[0].toUpperCase() + r.slice(1);
   return {
     q: normalizeText(String(q.q ?? '')).split(' ').filter(Boolean).slice(0, 10),
-    groups: Object.fromEntries(GROUPS.map((g) => [g, new Set(many(q[g]).map((v) => (g === 'brand' ? normalizeBrand(v) : v)))]).filter(([, s]) => s.size)),
+    groups: Object.fromEntries(GROUPS.map((g) => [g, new Set(many(q[g], (v) => v.includes(',') && isOption(g, v)).map((v) => (g === 'brand' ? normalizeBrand(v) : v)))]).filter(([, s]) => s.size)),
     ranges: Object.fromEntries(Object.keys(RANGES).map((r) => [r, [number(q[`min${cap(r)}`]), number(q[`max${cap(r)}`])]]).filter(([, [lo, hi]]) => lo != null || hi != null)),
     sort: Object.hasOwn(SORTS, q.sort) ? q.sort : 'attention',
     page: Math.max(1, Math.floor(number(q.page) ?? 1)), pageSize: Math.min(200, Math.max(1, Math.floor(number(q.pageSize) ?? 48))),
@@ -150,7 +153,7 @@ const VIEWS = [
  * @param {{ id, label, products: Set<string> }[]} batches this user's imports
  */
 export function browse(comparisons, query, batches = [], now = Date.now()) {
-  const f = parseBrowse(query);
+  const f = parseBrowse(query, (g, v) => { for (const c of comparisons) if ([].concat(rowOf(c)[g] ?? []).includes(v)) return true; return false; });
   const inBatch = new Map();
   for (const b of batches) for (const id of b.products) inBatch.has(id) ? inBatch.get(id).push(b.id) : inBatch.set(id, [b.id]);
 

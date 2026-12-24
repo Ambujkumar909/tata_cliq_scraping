@@ -8,7 +8,7 @@
  *   docker run --rm -v "$PWD/apps/api:/w" -w /w node:22 node scripts/test-sources.mjs
  *
  * Datacenter/cloud IPs (AWS, GCP…) are routinely blocked by Akamai, which
- * fronts BOTH Myntra and Ajio. Tata CLIQ's searchbff is open. This prints a
+ * fronts BOTH Myntra and Ajio. Tata CLiQ's searchbff is open. This prints a
  * per-tier verdict so "everything says not found" becomes a specific cause.
  */
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
@@ -34,7 +34,7 @@ console.log('\n🔎 PriceLens source connectivity from this host\n');
 const ip = await get('https://api.ipify.org');
 console.log(`egress IPv4        : ${ip.body || ip.err || 'unknown'}`);
 
-// 1. Tata CLIQ searchbff
+// 1. Tata CLiQ searchbff
 {
   const r = await get(
     'https://searchbff.tatacliq.com/products/mpl/search?searchText=tshirt%3Arelevance&channel=WEB&page=0&pageSize=1&isKeywordRedirectEnabled=false&isTextSearch=true&isMDE=true',

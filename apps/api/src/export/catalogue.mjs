@@ -1,5 +1,5 @@
 /**
- * An import's results written into a seller catalogue template (the Tata CLIQ
+ * An import's results written into a seller catalogue template (the Tata CLiQ
  * "Product" upload sheet), for teams that want the answer in that format.
  *
  * The template decides the layout: its five header rows, its columns, its
@@ -123,9 +123,9 @@ const PRICELENS = [
     [`${label} Link`, `The identical product's page on ${label}`, (r) => link(r.competitors?.[key]?.url)],
   ]),
   ['Lowest Competitor Price', 'Cheapest proven competitor price', (r) => r.lowestCompetitorPrice],
-  ['Price Gap (Rs)', 'Tata CLIQ price minus the lowest competitor price (above 0: a competitor is cheaper)', (r) => r.priceGap],
-  ['Price Gap (%)', 'Price gap as a share of the Tata CLIQ price', (r) => r.priceGapPercent],
-  ['Price Position', 'CLIQ cheapest, Parity or Undercut', (r) => r.position],
+  ['Price Gap (Rs)', 'Tata CLiQ price minus the lowest competitor price (above 0: a competitor is cheaper)', (r) => r.priceGap],
+  ['Price Gap (%)', 'Price gap as a share of the Tata CLiQ price', (r) => r.priceGapPercent],
+  ['Price Position', 'Tata CLiQ cheapest, Parity or Undercut', (r) => r.position],
   ['Checked On', 'When the three sites were compared', (r) => (r.matchedAt ? r.matchedAt.slice(0, 10) : null)],
 ];
 

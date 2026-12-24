@@ -6,7 +6,7 @@
  *
  * Sampling
  * --------
- * Anchors are pulled LIVE from Tata CLIQ across ~26 categories at random page
+ * Anchors are pulled LIVE from Tata CLiQ across ~26 categories at random page
  * offsets, EXCLUDING everything in the ingested 2039-product catalog — so the
  * engine is tested on products it has never seen, the way a merchandiser will
  * actually use it.
@@ -115,7 +115,7 @@ async function main() {
   const knownIds = new Set(products.map((p) => p.id));
   buildIdf(products.map((p) => `${p.brand} ${p.title}`));
 
-  console.log(`\n🔬 EXACT-SKU AUDIT — ${TARGET} random LIVE Tata CLIQ products (catalog of ${knownIds.size} excluded)`);
+  console.log(`\n🔬 EXACT-SKU AUDIT — ${TARGET} random LIVE Tata CLiQ products (catalog of ${knownIds.size} excluded)`);
   console.log(`   strictSku=ON · ${TERMS.length} categories · random page offsets\n`);
 
   const picks = await pickAnchors(knownIds);

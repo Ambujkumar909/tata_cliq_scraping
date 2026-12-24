@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * PriceLens — Tata CLIQ anchor-catalog ingestion.
+ * PriceLens — Tata CLiQ anchor-catalog ingestion.
  *
- * Pages through the Tata CLIQ storefront search gateway (searchbff) across a set
+ * Pages through the Tata CLiQ storefront search gateway (searchbff) across a set
  * of seed terms, normalises each hit into the canonical anchor-product shape, and
  * writes a deduplicated catalog to apps/api/data/tatacliq.products.json.
  *
@@ -87,7 +87,7 @@ function toCanonical(p, term) {
 }
 
 async function main() {
-  console.log(`\n🛰️  PriceLens ingestion → target ${TARGET} unique Tata CLIQ products`);
+  console.log(`\n🛰️  PriceLens ingestion → target ${TARGET} unique Tata CLiQ products`);
   console.log(`    terms: ${TERMS.join(', ')}\n`);
   const byId = new Map();
 

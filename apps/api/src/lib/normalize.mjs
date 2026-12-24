@@ -1,7 +1,7 @@
 /**
  * Structured-fingerprint product matching (v3).
  *
- * A Tata CLIQ product is the anchor; we decide whether a competitor listing is
+ * A Tata CLiQ product is the anchor; we decide whether a competitor listing is
  * the DITTO-SAME product using a composite fingerprint rather than fuzzy title
  * text. Learned from a real verified pair (Louis Philippe orange polo — CLIQ
  * "Orange" vs Myntra "Yellow", both MRP ₹1899):
@@ -68,7 +68,7 @@ export function detectGender(text) {
 /**
  * Gender from a category code whose FIRST LETTER encodes it (M/W/B/G).
  *
- * ⚠ Not every retailer's codes work this way, and Tata CLIQ's do not. CLIQ
+ * ⚠ Not every retailer's codes work this way, and Tata CLiQ's do not. CLIQ
  * merchandise codes look like `MSH10` / `MSH11` / `MSH21`, where the prefix is
  * a hierarchy id, not a gender: `MSH10` holds "ADIDAS Women's Purple TR-ES CREW
  * T-Shirt" as well as menswear. Applying this to a CLIQ code answers "men" for

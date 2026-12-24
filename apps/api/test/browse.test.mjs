@@ -63,3 +63,19 @@ test('one-click views count everything; an upload is a filter; nonsense in the q
   assert.equal(r.views.find((v) => v.value === 'undercut').count, 2);
   assert.equal(r.views.find((v) => v.value === 'charts_to_add').count, 3);
 });
+
+test('a product matched on one shop and waiting on the other is in both lists', () => {
+  const mixed = product('M1');
+  mixed.competitors.myntra = { status: 'matched', matchType: 'DITTO SKU', score: 0.8, verification: { level: 'review' }, attributes: {}, product: { id: '9', url: 'https://www.myntra.com/9', price: 700 } };
+  const r = browse([mixed, product('M2')], {});
+  assert.equal(count(r, 'result', 'review'), 1);
+  assert.equal(count(r, 'result', 'matched'), 2);
+  assert.equal(r.views.find((v) => v.value === 'review').count, 1);
+});
+
+test('an option with a comma in its name can be picked, alone or with others', () => {
+  const tops = product('T1', { categoryPath: ['Women', 'Tops, Tees & Shirts'] }), other = product('T2', { categoryPath: ['Women', 'Tops'] });
+  assert.deepEqual(ids(browse([tops, other], { subCategory: 'Tops, Tees & Shirts' })), ['T1']);
+  assert.equal(browse([tops, other], { subCategory: ['Tops, Tees & Shirts', 'Tops'] }).total, 2);
+  assert.equal(browse([tops, other], { result: 'matched,review' }).total, 2, 'a plain comma-separated list still works');
+});

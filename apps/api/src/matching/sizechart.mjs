@@ -6,7 +6,7 @@
  *   { imageUrl, dimensions:[axis…], units:['inch','cm'], rows,
  *     table:[{ size, brandSize, available, measurements:{ axis:{inch,cm} } }] }
  *
- * This module aligns those charts across Tata CLIQ / Myntra / Ajio and decides,
+ * This module aligns those charts across Tata CLiQ / Myntra / Ajio and decides,
  * cell by cell, whether the platforms agree on the garment's measurements. A
  * disagreement here is a real merchandising defect — the same SKU listed with a
  * 41" chest on one platform and 40" on another means one of them will generate
@@ -33,7 +33,7 @@ const MAJOR_TOLERANCE_IN = Number(process.env.SIZECHART_MAJOR_IN || 1.0);
 const NOT_COMPARABLE_RATIO = 1.8;
 
 const PLATFORM_ORDER = ['tatacliq', 'myntra', 'ajio'];
-const PLATFORM_LABEL = { tatacliq: 'Tata CLIQ', myntra: 'Myntra', ajio: 'Ajio' };
+const PLATFORM_LABEL = { tatacliq: 'Tata CLiQ', myntra: 'Myntra', ajio: 'Ajio' };
 
 /**
  * Axis synonyms — STRICT equivalents only.

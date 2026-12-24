@@ -24,6 +24,6 @@ export async function resolveOrFetchAnchor(id) {
 /** Human-readable reason a product id could not be resolved. */
 export function anchorErrorMessage(id, reason) {
   return reason === 'not_found'
-    ? `Tata CLIQ has no product with the ID ${id}.`
-    : `Tata CLIQ did not give the details of ${id} just now. Try again in a few minutes.`;
+    ? `Tata CLiQ has no product with the ID ${id}.`
+    : `Tata CLiQ did not give the details of ${id} just now. Try again in a few minutes.`;
 }

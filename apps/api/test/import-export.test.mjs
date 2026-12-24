@@ -7,7 +7,7 @@ import { unavailableRow, sizeAvailability } from '../src/export/rows.mjs';
 const row = (id, sourceRow, duplicateOf) => ({
   id, sourceRow, duplicateOf, brand: 'Allen Solly', title: 'Men Trousers', cliqPrice: 1999, matchedCount: 1, posture: 'undercut', position: 'Undercut',
   cliqSizes: { inStock: ['S', 'M'], outOfStock: ['L'] },
-  competitors: { myntra: { price: 1799, url: 'https://www.myntra.com/1', sizes: null }, ajio: { price: null, statusLabel: 'No match', sizes: null } },
+  competitors: { myntra: { price: 1799, url: 'https://www.myntra.com/1', sizes: null }, ajio: { price: null, statusLabel: 'No match found', sizes: null } },
 });
 
 test('an import exports one sheet per uploaded sheet and one row per uploaded row', async () => {
@@ -24,11 +24,11 @@ test('an import exports one sheet per uploaded sheet and one row per uploaded ro
   assert.deepEqual([f.getCell('A1').value, f.getCell('B1').value, f.getCell('C1').value], ['Listing ID', 'Input row', 'Duplicate']);
   assert.deepEqual([f.getCell('A2').value, f.getCell('B2').value, f.getCell('C2').value], ['MP000000000000001', 2, null]);
   assert.deepEqual([f.getCell('A3').value, f.getCell('B3').value, f.getCell('C3').value], ['MP000000000000001', 3, 'Duplicate of row 2']);
-  assert.equal(f.getCell('E4').value, 'Not available on Tata CLIQ');
+  assert.equal(f.getCell('E4').value, 'Not available on Tata CLiQ');
   assert.equal(wb.getWorksheet('Luxury').rowCount, 2);
   const summary = wb.getWorksheet('Summary').getSheetValues().flat().join('|');
   assert.match(summary, /Products in this export\|2\|/);
-  assert.match(summary, /Not available on Tata CLIQ\|1/);
+  assert.match(summary, /Not available on Tata CLiQ\|1/);
   assert.match(summary, /Duplicate rows in the upload\|1/);
 });
 
@@ -38,7 +38,7 @@ test('the catalogue export is unchanged: Summary + Comparison', async () => {
   assert.deepEqual(wb.worksheets.map((w) => w.name), ['Summary', 'Comparison']);
   const c = wb.getWorksheet('Comparison');
   assert.equal(c.getCell('A1').value, 'Brand');
-  assert.deepEqual(['E1', 'F1', 'G1'].map((a) => c.getCell(a).value), ['CLIQ Sizes', 'Myntra Sizes', 'Ajio Sizes']);
+  assert.deepEqual(['E1', 'F1', 'G1'].map((a) => c.getCell(a).value), ['Tata CLiQ Sizes', 'Myntra Sizes', 'Ajio Sizes']);
   assert.equal(c.getCell('E2').value, 'S, M (out of stock: L)');
   assert.equal(c.getCell('F2').value, 'Not available', 'matched, but its size list was not read');
   assert.equal(c.getCell('G2').value, null, 'no match, no sizes');
@@ -66,7 +66,7 @@ test('only a proven twin is a price; a look-alike awaiting review and a cut-shor
   assert.equal(r.position, 'Undercut', 'position reads the proven price only');
   const cut = toExportRow(cmp({ status: 'no_match', timing: { sweepIncomplete: true } }, { status: 'no_match' }));
   assert.equal(cut.competitors.myntra.statusLabel, 'Not fully checked');
-  assert.equal(cut.competitors.ajio.statusLabel, 'No match');
+  assert.equal(cut.competitors.ajio.statusLabel, 'No match found');
   assert.equal(cut.matchedCount, 0);
 });
 

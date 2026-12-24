@@ -15,7 +15,7 @@ import { inScope, scoped } from '../auth/scope.mjs';
 
 export default async function productRoutes(fastify) {
   /**
-   * Resolve a pasted Tata CLIQ product link (or bare product id) to something
+   * Resolve a pasted Tata CLiQ product link (or bare product id) to something
    * the report routes can serve.
    *
    * Products outside the ingested catalog are fetched from their PDP and
@@ -25,14 +25,14 @@ export default async function productRoutes(fastify) {
   fastify.get('/resolve', async (req, reply) => {
     const raw = String(req.query.url || '').trim();
     if (!raw) {
-      return reply.code(400).send({ error: 'missing_url', message: 'Paste a Tata CLIQ product link first.' });
+      return reply.code(400).send({ error: 'missing_url', message: 'Paste a Tata CLiQ product link first.' });
     }
 
     const id = parseCliqProductId(raw);
     if (!id) {
       return reply.code(400).send({
         error: 'invalid_url',
-        message: 'That is not a Tata CLIQ product link. Its address should contain /p- and a product number.',
+        message: 'That is not a Tata CLiQ product link. Its address should contain /p- and a product number.',
       });
     }
 
