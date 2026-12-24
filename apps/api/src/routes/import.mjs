@@ -12,6 +12,7 @@ import { store } from '../store.mjs';
 import { buildWorkbook } from '../export/workbook.mjs';
 import { buildCatalogue } from '../export/catalogue.mjs';
 import { toExportRow, unavailableRow } from '../export/rows.mjs';
+import { completeness, fieldsOf } from '../export/fields.mjs';
 import { config } from '../config.mjs';
 
 export default async function importRoutes(fastify) {
@@ -166,7 +167,8 @@ export default async function importRoutes(fastify) {
       const hidden = compared && !cmp && store.comparisons.has(item.id);
       // Every uploaded row is answered, also one with nothing to show yet.
       const why = item.status === 'error' ? undefined : hidden ? 'Outside your access' : compared ? 'Result no longer saved, run it again' : 'Not checked yet';
-      const row = { ...(cmp ? toExportRow(cmp) : unavailableRow(hidden ? { id: item.id } : item, why)), id: item.id };
+      const flat = cmp && toExportRow(cmp);
+      const row = { ...(cmp ? { ...flat, fields: fieldsOf(cmp, flat) } : unavailableRow(hidden ? { id: item.id } : item, why)), id: item.id };
       // Each uploaded row goes back to its own sheet. Jobs saved before rows
       // carried their sheet hold bare row numbers: those are the item's sheet.
       const refs = (item.sourceRows?.length ? item.sourceRows : [item.row]).map((s) => (typeof s === 'object' ? s : { sheet: item.sheet, row: s }));
@@ -194,6 +196,7 @@ export default async function importRoutes(fastify) {
       : await buildWorkbook([], {
         sheets,
         filters: { q: `Imported from ${job.filename}` },
+        complete: completeness(job.items.map((i) => store.getComparison(i.id))),
       });
     const safe = job.filename.replace(/\.[^.]+$/, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
     return reply

@@ -6,6 +6,7 @@
  *   npm run accuracy -- --run <run.json> <truth.json>   score another run-batch result against a labelled set
  *   npm run accuracy -- --sheet 100 [file]   a sheet of 100 random saved products for a person to check
  *   npm run accuracy -- --check <file>       score the filled sheet, one kind of data at a time
+ *   npm run accuracy -- --charts             size charts for Ajio products: how many get one by each route, and how right the brand route is
  *   npm run accuracy -- --coverage           how much of the saved results is filled in and current
  *
  * Only --rerun asks the shops anything. It goes at the app's own pace, one
@@ -74,6 +75,9 @@ async function textRules(name, run, truth) {
   console.log(`\n${name}: real pairs the title rules refuse, left to the photo check: ${Object.values(d.why).reduce((a, b) => a + b, 0)} of ${d.n} ${JSON.stringify(d.why)}`);
 }
 
+/** What the size chart routes read of a product, so one run measures them too. */
+const chartFacts = (p) => p && { id: p.id, brand: p.brand, title: p.title, gender: p.gender, garment: p.garment, articleType: p.articleType, url: p.url, attributes: { fit: p.attributes?.fit ?? null }, sizeGuide: p.sizeGuide ?? null, priceAt: p.priceAt ?? null };
+
 async function rerun(count) {
   const dir = resolve(DATA, '..', 'accuracy-run'), out = resolve(dir, 'heldout.json');
   mkdirSync(dir, { recursive: true });
@@ -99,6 +103,7 @@ async function rerun(count) {
     if (!res.ok) row.error = res.reason;
     else {
       const cmp = await matchAnchor(res.anchor);
+      row.charts = { matchedAt: cmp.matchedAt, anchor: chartFacts(cmp.anchor), competitors: Object.fromEntries(Object.entries(cmp.competitors).map(([k, m]) => [k, { status: m.status, verification: m.verification, attributes: { fit: m.attributes?.fit ?? null }, product: chartFacts(m.product) }])) };
       for (const k of ['myntra', 'ajio']) {
         const m = cmp.competitors[k], x = m.product || m.nearest || {};
         row[k] = { level: m.verification?.level ?? null, status: m.status, rejectedBy: m.rejectedBy ?? null, score: m.verification?.score ?? null, dE: m.verification?.dE ?? null, via: m.verification?.via ?? null, title: x.title ?? null, mrp: x.mrp ?? null, url: x.url ?? null, image: x.image ?? null };
@@ -119,6 +124,23 @@ async function rerun(count) {
   printRun(`${done.length} held-out products, matched again today`, done, { ...truth, dittos: only(truth.dittos), extra: only(truth.extra) });
   console.log(`  Left out: ${done.filter((r) => r.error).length} products no longer on Tata CLiQ. A listing the shop has since removed still counts as missed.`);
   console.log(`  "Not confirmed by the labels" means a person should look: open the links in ${out}.`);
+  printCharts(done.map((r) => r.charts).filter(Boolean), await import('../src/matching/brand-charts.mjs'));
+}
+
+/** Size charts for Ajio listings, from the comparisons given (already learned by the store, or here). */
+function printCharts(comparisons, { chartRoutes, learnChart, measureBrandCharts }) {
+  for (const c of comparisons) learnChart(c);
+  const r = chartRoutes(comparisons), m = measureBrandCharts(), share = (n) => `${n} (${r.products ? Math.round((n / r.products) * 100) : 0}%)`;
+  console.log(`\nSize charts for the ${r.products} Ajio products proven in ${comparisons.length} saved comparisons`);
+  console.log(`  Ajio's own chart: ${share(r.own)}`);
+  console.log(`  Same product on Myntra: ${share(r.same_product)}`);
+  console.log(`  Brand chart, from three or more Myntra listings: ${share(r.brand)}`);
+  console.log(`  Missing, in the review list: ${share(r.missing)}`);
+  console.log(`\nThe brand route, tested by hiding each of the ${m.charts} Myntra charts held (${m.groups} groups of brand, gender, category and fit)`);
+  console.log(`  Could be worked out from the others: ${m.predicted} (${m.notPredicted.too_few} have too few others, ${m.notPredicted.differ} belong to groups that disagree)`);
+  console.log(`  Every measurement within 1 cm: ${pct(m.allRight, m.predicted)}`);
+  console.log(`  Single measurements within 1 cm: ${pct(m.cellsRight, m.cells)}`);
+  for (const w of m.wrong.slice(0, 20)) console.log(`    ${w.off} of ${w.of} off: ${w.listing}`);
 }
 
 async function savedComparisons() {
@@ -148,6 +170,8 @@ async function main() {
       console.log(`${label}: ${x.checked ? `right ${pct(x.right, x.checked)}; missing ${x.missing}; wrong ${x.wrong.length}${x.wrong.length ? `, rows ${x.wrong.map((w) => w.row).join(', ')}` : ''}` : 'nothing checked'}`);
     }
     if (notComparable) console.log(`${notComparable} rows were checked more than a day after the price was read, so their prices and sizes are not scored.`);
+  } else if (at('--charts') >= 0) {
+    printCharts(await savedComparisons(), await import('../src/matching/brand-charts.mjs'));
   } else if (at('--coverage') >= 0) {
     const { coverage } = await import('../src/accuracy/check.mjs');
     console.table(coverage(await savedComparisons()));

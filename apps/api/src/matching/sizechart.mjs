@@ -177,6 +177,9 @@ function sizeRank(size) {
   return 2000;
 }
 
+export const sizeOrder = (a, b) => sizeRank(a) - sizeRank(b) || a.localeCompare(b);
+export const axisOrder = (axis) => { const i = AXIS_ORDER.indexOf(axis); return i < 0 ? 999 : i; };
+
 /**
  * Both units where possible: CLIQ ships both, Myntra ships inches only.
  *
@@ -238,7 +241,7 @@ const round = (v, dp = 2) => (v == null ? null : Math.round(v * 10 ** dp) / 10 *
  * the axis metadata encountered. Which name lines up with the other charts is
  * decided for the chart as a whole, in alignSizes().
  */
-function readChart(guide, platform) {
+export function readChart(guide, platform) {
   const rows = [];
   const axes = new Map(); // axisKey → { key, axis, basis }
   const problems = [];

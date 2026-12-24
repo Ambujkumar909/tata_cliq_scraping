@@ -19,6 +19,8 @@
  */
 import ExcelJS from 'exceljs';
 import { CATEGORY_LABELS, GENDER_LABELS, PLATFORMS } from './rows.mjs';
+import { canonicalSize } from '../matching/sizechart.mjs';
+import { FIELDS, MISSING, SITE_NAMES } from './fields.mjs';
 
 const CLIQ = 'E11D48';
 const INK = '0F172A';
@@ -281,7 +283,7 @@ const CHART_WHY = {
 };
 /** Why a site has no chart here, in the reader's words. */
 export const CHART_MISSING = {
-  needs_chart: 'not added yet',
+  needs_chart: 'its own chart has not been added',
   charts_conflict: 'the saved charts disagree and need a decision',
   pending_review: 'waiting for the match to be reviewed',
   not_checked: 'the site could not be checked',
@@ -292,20 +294,27 @@ export const CHART_MISSING = {
   not_published: 'not published',
   one_size: 'not needed, it comes in one size',
 };
+/** The Ajio chart's value for one cell, taken out of the ones still to be written. */
+function ajioCells(used, key, forAjio) {
+  const m = used.get(key);
+  used.delete(key);
+  return m ? [m.inchRange ? `${m.inchRange[0]}–${m.inchRange[1]}` : m.inch, forAjio.source] : [null, null];
+}
 export function writeSizeChartSheet(wb, rows) {
   const blocks = new Map();
   for (const r of rows) {
     const sc = r.sizeChart;
-    if (r.duplicateOf || r.unavailable || !sc?.rows?.length) continue;
-    const shown = CHART_PLATFORMS.filter(([k]) => (sc.platforms || []).includes(k));
-    if (!shown.length) continue;
-    const key = `${r.brand}|${r.title}|${shown.map(([k]) => k)}|${JSON.stringify(sc.rows)}`;
-    const b = blocks.get(key) || blocks.set(key, { r, sc, shown, ids: [] }).get(key);
+    // The chart to use for the Ajio listing when it is not Ajio's own: its own
+    // two columns, so nobody reads it as what Ajio publishes.
+    const forAjio = r.ajioChart?.sizes?.length && !r.ajioChart.ajioOwn ? r.ajioChart : null;
+    if (r.duplicateOf || r.unavailable || (!sc?.rows?.length && !forAjio)) continue;
+    const key = `${r.brand}|${r.title}|${sc?.platforms}|${JSON.stringify(sc?.rows)}|${JSON.stringify(forAjio?.sizes)}`;
+    const b = blocks.get(key) || blocks.set(key, { r, sc: sc ?? { rows: [], axes: [] }, forAjio, ids: [] }).get(key);
     b.ids.push(r.id);
   }
   if (!blocks.size) return;
   const sheet = wb.addWorksheet('Size Charts', { views: [{ state: 'frozen', xSplit: 5, ySplit: 1 }] });
-  const head = ['Listing IDs', 'Brand', 'Product', 'Size', 'Measurement', 'Measures', ...CHART_PLATFORMS.map(([, l]) => `${l} (in)`), 'Difference (in)', 'Status', 'Note'];
+  const head = ['Listing IDs', 'Brand', 'Product', 'Size', 'Measurement', 'Measures', ...CHART_PLATFORMS.map(([, l]) => `${l} (in)`), 'Difference (in)', 'Status', 'For Ajio (in)', 'Source of the Ajio chart', 'Note'];
   sheet.addRow(head);
   styleHeader(sheet, 1, head.length);
   const statusAt = head.indexOf('Status') + 1;
@@ -313,7 +322,8 @@ export function writeSizeChartSheet(wb, rows) {
   // A range stays the range the site printed. A single value stays a number,
   // so the column still sorts and adds up.
   const shownValue = (v) => (v?.inchRange ? `${v.inchRange[0]}–${v.inchRange[1]}` : v?.inch ?? null);
-  for (const { r, sc, ids } of blocks.values()) {
+  for (const { r, sc, forAjio, ids } of blocks.values()) {
+    const used = new Map((forAjio?.sizes ?? []).flatMap((s) => s.measurements.map((m) => [`${canonicalSize(s.size)}|${m.name}|${m.measures}`, { ...m, size: s.size }])));
     // The products that share one Ajio chart say so, with the page it came from.
     const ajio = sc.sources?.ajio;
     const notes = [
@@ -328,7 +338,7 @@ export function writeSizeChartSheet(wb, rows) {
       if (!cell || cell.status === 'na') continue;
       const status = cell.status === 'mismatch' ? (cell.severity === 'major' ? 'Different' : 'Slightly different') : CHART_STATUS[cell.status] ?? cell.status;
       const line = sheet.addRow([ids.join(', '), r.brand, r.title, row.size, axis.axis, axis.basis === 'body' ? 'Body' : 'Garment',
-        ...CHART_PLATFORMS.map(([k]) => shownValue(cell.values?.[k])), cell.delta ?? null, status, first ? notes : CHART_WHY[cell.reason] ?? null]);
+        ...CHART_PLATFORMS.map(([k]) => shownValue(cell.values?.[k])), cell.delta ?? null, status, ...ajioCells(used, `${row.size}|${axis.key}`, forAjio), first ? notes : CHART_WHY[cell.reason] ?? null]);
       line.eachCell((c) => { c.alignment = { vertical: 'top' }; });
       line.getCell(head.length).alignment = { vertical: 'top', wrapText: true };
       const tone = TONE[cell.severity ?? cell.status];
@@ -340,9 +350,57 @@ export function writeSizeChartSheet(wb, rows) {
       if (first) line.eachCell({ includeEmpty: true }, (c) => { c.border = { top: { style: 'thin', color: { argb: 'FFCBD5E1' } } }; });
       first = false;
     }
+    // Sizes and measurements only the Ajio chart covers.
+    for (const m of used.values()) {
+      const line = sheet.addRow([ids.join(', '), r.brand, r.title, m.size, m.name, m.measures === 'body' ? 'Body' : 'Garment', ...CHART_PLATFORMS.map(() => null), null, null, shownValue(m), forAjio.source, first ? notes : null]);
+      line.eachCell((c) => { c.alignment = { vertical: 'top' }; });
+      line.getCell(head.length).alignment = { vertical: 'top', wrapText: true };
+      first = false;
+    }
   }
-  sheet.columns.forEach((c, i) => { c.width = [22, 16, 40, 8, 18, 10, 13, 13, 13, 14, 18, 70][i] ?? 12; });
+  sheet.columns.forEach((c, i) => { c.width = [22, 16, 40, 8, 18, 10, 13, 13, 13, 14, 18, 13, 30, 70][i] ?? 12; });
   sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: head.length } };
+}
+
+/**
+ * Every value about each product on each site, with its source where that is
+ * not the site itself, and the reason wherever there is none.
+ */
+export function writeDetailsSheet(wb, rows) {
+  const listed = rows.filter((r) => !r.duplicateOf && r.fields);
+  if (!listed.length) return;
+  const sheet = wb.addWorksheet('Details', { views: [{ state: 'frozen', xSplit: 4, ySplit: 1 }] });
+  const keys = Object.keys(FIELDS);
+  const head = ['Listing ID', 'Brand', 'Product', 'Site', ...Object.values(FIELDS), 'From another source'];
+  sheet.columns = head.map((_, i) => ({ width: [19, 16, 36, 11, 11, 13, 10, 22, 13, 24, 14, 26, 44, 16, 44][i] }));
+  sheet.addRow(head);
+  styleHeader(sheet, 1, head.length);
+  const quiet = { color: { argb: `FF${MUTED}` }, italic: true, size: 9 };
+  for (const r of listed) for (const [site, { result, cells }] of Object.entries(r.fields)) {
+    const elsewhere = keys.filter((k) => cells[k].source).map((k) => `${FIELDS[k]}: ${cells[k].source}`).join('; ');
+    // A site without a match has one reason for all of it: said once.
+    const line = sheet.addRow([r.id, r.brand, r.title, SITE_NAMES[site], ...(result === 'matched' ? keys.map((k) => cells[k].value ?? MISSING[cells[k].missing]) : [MISSING[result]]), result === 'matched' ? elsewhere || null : null]);
+    if (result !== 'matched') { line.getCell(5).font = quiet; continue; }
+    keys.forEach((k, i) => {
+      const c = line.getCell(5 + i);
+      if (cells[k].missing) c.font = quiet;
+      else if (k === 'mrp' || k === 'price') c.numFmt = MONEY;
+      else if (k === 'discount') c.numFmt = DISCOUNT;
+    });
+  }
+  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: head.length } };
+}
+
+/** What is filled in and what is missing, per site and field. */
+function writeCompletenessSheet(wb, { sites, reasons }) {
+  const sheet = wb.addWorksheet('Filled and missing', { views: [{ state: 'frozen', ySplit: 1 }] });
+  sheet.columns = [12, 18, 14, 16, 20, 10, 70].map((width) => ({ width }));
+  sheet.addRow(['Site', 'Data', 'Products', 'From the site', 'From another source', 'Missing', 'Why']);
+  styleHeader(sheet, 1, 7);
+  for (const s of Object.values(sites)) for (const f of Object.values(s.fields)) {
+    const why = Object.entries(f.reasons).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${reasons[k]}: ${n}`).join('. ');
+    sheet.addRow([s.label, f.label, s.products, f.filled, f.otherSource, f.missing, why || null]);
+  }
 }
 
 function writeSummarySheet(wb, rows, filters, meta) {
@@ -461,10 +519,11 @@ function writeSummarySheet(wb, rows, filters, meta) {
     ['CHEAPEST', 'Lowest of the three prices for that product', GREEN_BG, GREEN],
     ['MIDDLE', 'Neither cheapest nor dearest', AMBER_BG, AMBER],
     ['DEAREST', 'Highest of the three prices for that product', RED_BG, RED],
-    ['No match', 'No listing on that site was proven to be this product', null, null],
+    ['No match found', 'No listing on that site was proven to be this product', null, null],
     ['Waiting for review', 'A close listing was found but not proven to be the same product. Its price is shown once a reviewer confirms it', null, null],
     ['Not fully checked', 'The site did not answer for every listing near this MRP. Compare the product again later', null, null],
     ['Size Charts', 'Each site\'s chart in inches, for proven matches only. Same: the values or ranges agree within 0.4". Slightly different: under 1" apart. Different: 1" or more apart. Not comparable: the sites measured in different ways', null, null],
+    ['For Ajio', 'The chart to use for the Ajio listing when Ajio\'s own is not at hand: from the same product on Myntra, or from at least three Myntra listings of the same brand, gender, category and fit that agree. It is not what Ajio publishes, so it is never used to report a difference', null, null],
     ['Data Notes', 'Prices that are out of date, values that came from a file, and sites or files that disagree', null, null],
     ['Sizes', 'Sizes in stock on each site, then any listed but out of stock. Blank: no match. Not available: matched, but its size list could not be read', null, null],
   ]) {
@@ -487,7 +546,7 @@ function writeSummarySheet(wb, rows, filters, meta) {
  * Pure and synchronous apart from exceljs's own serialisation — every number
  * here comes from an already-saved comparison, so nothing touches the network.
  */
-export async function buildWorkbook(rows, { filters = {}, sheets = null } = {}) {
+export async function buildWorkbook(rows, { filters = {}, sheets = null, complete = null } = {}) {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'PriceLens';
   wb.created = new Date();
@@ -504,7 +563,10 @@ export async function buildWorkbook(rows, { filters = {}, sheets = null } = {}) 
   if (sheets) {
     const cols = comparisonColumns({ source: true });
     for (const s of sheets) writeComparisonSheet(wb, s.rows, /^summary$/i.test(s.name) ? `${s.name} (input)` : s.name, cols);
-    writeSizeChartSheet(wb, sheets.flatMap((s) => s.rows));
+    const all = sheets.flatMap((s) => s.rows);
+    writeDetailsSheet(wb, all);
+    writeSizeChartSheet(wb, all);
+    if (complete) writeCompletenessSheet(wb, complete);
     return wb.xlsx.writeBuffer();
   }
   const cols = comparisonColumns();

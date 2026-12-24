@@ -17,6 +17,7 @@
  */
 import { inr } from '../lib/format.mjs';
 import { sizeChartOf } from './chart-store.mjs';
+import { ajioChartOf } from './brand-charts.mjs';
 import { withSupplied } from './supplied.mjs';
 import { isProven, notChecked } from './proof.mjs';
 import { priceFreshness } from '../lib/freshness.mjs';
@@ -638,6 +639,8 @@ export function buildReport(raw) {
     // Cross-platform size-chart table. Null when no platform published a chart,
     // so the UI omits the section instead of rendering an empty grid.
     sizeChart: cmp.sizeChart ?? null,
+    // The chart to use for the Ajio listing, and where it comes from (brand-charts.mjs).
+    ajioChart: ajioChartOf(saved),
     decision: summary,
     legend: [
       { verdict: BEST, label: 'Best / Higher' },

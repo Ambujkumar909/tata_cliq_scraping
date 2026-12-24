@@ -18,6 +18,7 @@ import { inScope, scoped } from './auth/scope.mjs';
 import { isProven, outcomeOf } from './matching/proof.mjs';
 import { priceFreshness } from './lib/freshness.mjs';
 import { withSupplied } from './matching/supplied.mjs';
+import { learnChart } from './matching/brand-charts.mjs';
 
 /** The shops whose price in this comparison was read too long ago to be called today's. */
 const outdatedPrices = (cmp) => [
@@ -99,6 +100,7 @@ class Store {
     // it useless exactly when it matters.
     for (const [id, searchedAt] of await persistence.recentIds()) this.recent.set(id, searchedAt);
 
+    for (const cmp of this.comparisons.values()) learnChart(cmp);
     this.loadedAt = new Date().toISOString();
     console.log(
       `[store] loaded ${this.products.length} products, ${this.comparisons.size} comparisons ` +
@@ -218,6 +220,7 @@ class Store {
 
   setComparison(id, cmp) {
     this.comparisons.set(id, cmp);
+    learnChart(cmp);
     this._takePrice(id, cmp?.anchor);
     // Write-through, non-blocking: persisting is an optimisation for the *next*
     // request and must never delay or fail this one.

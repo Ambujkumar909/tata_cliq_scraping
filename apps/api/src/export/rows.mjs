@@ -16,6 +16,7 @@
 import { detectGarment, detectGender, stripBrand } from '../lib/normalize.mjs';
 import { getListingStock } from '../matching/listing-stock.mjs';
 import { sizeChartOf } from '../matching/chart-store.mjs';
+import { ajioChartOf } from '../matching/brand-charts.mjs';
 import { withSupplied } from '../matching/supplied.mjs';
 import { buildReport } from '../matching/report.mjs';
 import { isFresh, ageHours } from '../cache/persistence.mjs';
@@ -300,6 +301,7 @@ export function toExportRow(raw) {
     matchedCount: Object.values(cmp.competitors).filter((m) => m?.status === 'matched').length,
     // From the saved charts of CLIQ and the proven twins only.
     sizeChart: sizeChartOf(saved),
+    ajioChart: ajioChartOf(saved),
     // Confidence of the best competitor match — the number that says how much
     // to trust the price comparison on this row.
     confidence: round(decision.confidence, 4),

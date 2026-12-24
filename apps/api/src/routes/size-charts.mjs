@@ -11,6 +11,8 @@ import { inScope } from '../auth/scope.mjs';
 import { currentUser } from '../auth/context.mjs';
 import { readPastedChart } from '../matching/chart-paste.mjs';
 import { chartKeyOf, getChartById, listCharts, listingOf, missingCharts, pastedChartFor, publicChart, removeChart, saveChart, sizeChartOf } from '../matching/chart-store.mjs';
+import { ajioChartOf, chartIsMissing } from '../matching/brand-charts.mjs';
+import { withSupplied } from '../matching/supplied.mjs';
 import { listingKey } from '../matching/verdicts.mjs';
 
 const oneOf = (v, xs) => (xs.includes(v) ? v : null);
@@ -25,14 +27,14 @@ export default async function sizeChartRoutes(fastify) {
     const product = await store.resolve(req.params.id);
     const cmp = store.getComparison(req.params.id);
     if (!product && !cmp) return reply.code(404).send({ error: 'product_not_found', message: 'That product is not in PriceLens yet.' });
-    if (!cmp) return { status: 'not_compared', matchedAt: null, sizeChart: null };
-    const sizeChart = sizeChartOf(cmp);
-    return { status: sizeChart ? 'ready' : 'no_chart', matchedAt: cmp.matchedAt ?? null, sizeChart };
+    if (!cmp) return { status: 'not_compared', matchedAt: null, sizeChart: null, ajioChart: null };
+    const saved = withSupplied(cmp), sizeChart = sizeChartOf(saved), ajioChart = ajioChartOf(saved);
+    return { status: sizeChart || ajioChart?.sizes.length ? 'ready' : 'no_chart', matchedAt: cmp.matchedAt ?? null, sizeChart, ajioChart };
   });
 
   /** The charts to paste next, the one that completes the most products first. */
   fastify.get('/size-charts/missing', async (req) =>
-    missingCharts(visible(), { platform: 'ajio', limit: Math.min(500, Math.max(1, Number(req.query.limit) || 50)) }));
+    missingCharts(visible(), { stillMissing: chartIsMissing, platform: 'ajio', limit: Math.min(500, Math.max(1, Number(req.query.limit) || 50)) }));
 
   fastify.get('/size-charts', async () => {
     const items = listCharts('ajio').filter(chartInScope);

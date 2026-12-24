@@ -12,6 +12,7 @@
 import { toExportRow, compareSizes, categoryOf, genderOf, CATEGORY_LABELS, GENDER_LABELS, sizeAvailability } from './export/rows.mjs';
 import { withSupplied } from './matching/supplied.mjs';
 import { pastedChartFor, sizeChartOf } from './matching/chart-store.mjs';
+import { ajioChartOf, brandChartSeen } from './matching/brand-charts.mjs';
 import { isProven, needsReview, notChecked, outcomeOf } from './matching/proof.mjs';
 import { colorFamily, normalizeBrand, normalizeText } from './lib/normalize.mjs';
 import { priceFreshness } from './lib/freshness.mjs';
@@ -21,7 +22,8 @@ const LABELS = {
   result: { matched: 'Matched', review: 'Waiting for review', no_match: 'No match found', not_checked: 'Not checked' },
   cheapest: { tatacliq: 'Tata CLiQ', myntra: 'Myntra', ajio: 'Ajio', same: 'Same price' },
   position: { undercut: 'A competitor is cheaper', winning: 'Tata CLiQ is cheapest', parity: 'Same price' },
-  chart: { same: 'Charts agree', slightly_different: 'Slightly different', different: 'Different', not_comparable: 'Measured differently', missing: 'Chart to add', one_site: 'One site only', none: 'No chart' },
+  chart: { same: 'Charts agree', slightly_different: 'Slightly different', different: 'Different', not_comparable: 'Measured differently', missing: 'Ajio chart missing', one_site: 'One site only', none: 'No chart' },
+  ajioChart: { own: 'From Ajio', same_product: 'Same product on Myntra', brand: 'Brand chart from Myntra', missing: 'Missing' },
   stock: { in_stock: 'In stock', out_of_stock: 'Out of stock', unknown: 'Not known' },
   priceAge: { today: 'Read in the last 24 hours', week: 'Up to 7 days old', older: 'Older than 7 days' },
   proof: { reviewer: 'Confirmed by a reviewer', same_photos: 'Same photos on both sites', photos: 'Same garment in the photos' },
@@ -31,9 +33,9 @@ const LABELS = {
   category: CATEGORY_LABELS,
 };
 /** The groups a request may filter by, and which row field each reads. A field may hold several values. */
-const GROUPS = ['category', 'subCategory', 'brand', 'gender', 'color', 'size', 'result', 'myntra', 'ajio', 'cheapest', 'position', 'chart', 'stock', 'priceAge', 'proof', 'flag', 'batch'];
+const GROUPS = ['category', 'subCategory', 'brand', 'gender', 'color', 'size', 'result', 'myntra', 'ajio', 'cheapest', 'position', 'chart', 'ajioChart', 'stock', 'priceAge', 'proof', 'flag', 'batch'];
 const RANGES = { price: 'price', discount: 'discount', gap: 'gap', gapPercent: 'gapPercent' };
-const EMPTY = { category: ['unclassified', 'Not classified'], subCategory: ['none', 'Not known'], gender: ['unspecified', 'Not known'], color: ['none', 'Not known'], size: ['none', 'Not known'], cheapest: ['none', 'Nothing to compare'], position: ['none', 'Nothing to compare'], proof: ['none', 'No match yet'], batch: ['none', 'Added by link'], priceAge: ['none', 'No price'] };
+const EMPTY = { ajioChart: ['none', 'No Ajio match'], category: ['unclassified', 'Not classified'], subCategory: ['none', 'Not known'], gender: ['unspecified', 'Not known'], color: ['none', 'Not known'], size: ['none', 'Not known'], cheapest: ['none', 'Nothing to compare'], position: ['none', 'Nothing to compare'], proof: ['none', 'No match yet'], batch: ['none', 'Added by link'], priceAge: ['none', 'No price'] };
 
 /** The product's result, and "waiting for review" beside it when either shop still has a pair to decide. */
 const resultsOf = (all) => [...new Set([outcomeOf(all), ...(SITES.some((k) => needsReview(all?.[k])) ? ['review'] : [])])];
@@ -53,8 +55,8 @@ const kept = new WeakMap(); // comparison -> { seen, chart, row }
 function rowOf(raw) {
   const cmp = withSupplied(raw);
   const chart = pastedChartFor('ajio', cmp.competitors?.ajio?.product, cmp.anchor);
-  const hit = kept.get(raw);
-  if (hit && hit.cmp === cmp && hit.guide === (chart?.guide ?? null) && hit.conflict === Boolean(chart?.conflict)) return hit.row;
+  const learned = brandChartSeen(cmp), hit = kept.get(raw);
+  if (hit && hit.cmp === cmp && hit.learned === learned && hit.guide === (chart?.guide ?? null) && hit.conflict === Boolean(chart?.conflict)) return hit.row;
 
   const a = cmp.anchor, e = toExportRow(raw), sc = sizeChartOf(cmp);
   const category = categoryOf(a), family = colorFamily(a.color) ?? colorFamily(a.title);
@@ -66,7 +68,7 @@ function rowOf(raw) {
   // Tata CLiQ's own sizes; the matched listings' only where its page gave none.
   const own = sizeAvailability(a.inventory?.length ? a.inventory : a.sizes);
   const chartIs = chartState(sc);
-  const toAdd = sc?.unavailable?.ajio === 'needs_chart' && isProven(cmp.competitors?.ajio);
+  const forAjio = ajioChartOf(cmp), toAdd = forAjio?.route === 'missing';
   const disagree = cmp.competitors?.ajio?.conflicts?.length ?? 0;
   const row = {
     id: a.id, brandKey: normalizeBrand(a.brand ?? ''), brand: a.brand ? [normalizeBrand(a.brand)] : [], brandName: a.brand ?? null,
@@ -74,7 +76,7 @@ function rowOf(raw) {
     color: a.color || family ? [family ?? 'other'] : [], size: own ? own.inStock : e.sizes,
     result: resultsOf(cmp.competitors), myntra: [siteResult(cmp.competitors?.myntra)], ajio: [siteResult(cmp.competitors?.ajio)],
     cheapest: lowest.length > 1 ? ['same'] : lowest, position: LABELS.position[e.posture] ? [e.posture] : [],
-    chart: toAdd ? [chartIs, 'missing'] : [chartIs], stock: [a.inStock === true ? 'in_stock' : a.inStock === false ? 'out_of_stock' : 'unknown'], proof: [...new Set(proofs)],
+    chart: toAdd ? [chartIs, 'missing'] : [chartIs], ajioChart: forAjio ? [forAjio.route] : [], stock: [a.inStock === true ? 'in_stock' : a.inStock === false ? 'out_of_stock' : 'unknown'], proof: [...new Set(proofs)],
     baseFlags: [...(disagree ? ['sources_disagree'] : []), ...(chartIs === 'different' ? ['chart_different'] : [])],
     price: a.price ?? null, discount: a.discountPercent ?? null, gap: e.priceGap, gapPercent: e.priceGapPercent,
     readAt: [[a.price, a.priceAt], ...SITES.filter((k) => isProven(cmp.competitors?.[k])).map((k) => [cmp.competitors[k].product.price, cmp.competitors[k].product.priceAt])]
@@ -86,10 +88,10 @@ function rowOf(raw) {
       mrp: a.mrp ?? null, discountPercent: a.discountPercent ?? null, prices, cheapest: lowest.length > 1 ? 'same' : lowest[0] ?? null,
       gap: e.priceGap, gapPercent: e.priceGapPercent, position: LABELS.position[e.posture] ? e.posture : null, recommendation: e.recommendation,
       result: outcomeOf(cmp.competitors), sites: Object.fromEntries(SITES.map((k) => [k, { result: siteResult(cmp.competitors?.[k]), price: e.competitors[k].price, url: e.competitors[k].url }])),
-      chart: chartIs, chartToAdd: toAdd, stock: a.inStock ?? null, sizesInStock: own?.inStock ?? null, conflicts: disagree, matchedAt: cmp.matchedAt ?? null,
+      chart: chartIs, chartToAdd: toAdd, ajioChart: forAjio ? { route: forAjio.route, source: forAjio.source } : null, stock: a.inStock ?? null, sizesInStock: own?.inStock ?? null, conflicts: disagree, matchedAt: cmp.matchedAt ?? null,
     },
   };
-  kept.set(raw, { cmp, guide: chart?.guide ?? null, conflict: Boolean(chart?.conflict), row });
+  kept.set(raw, { cmp, learned, guide: chart?.guide ?? null, conflict: Boolean(chart?.conflict), row });
   return row;
 }
 
@@ -145,7 +147,7 @@ export function parseBrowse(q = {}, isOption = () => false) {
 const VIEWS = [
   ['undercut', 'A competitor is cheaper', { position: 'undercut' }], ['review', 'Waiting for review', { result: 'review' }],
   ['not_checked', 'Not checked', { result: 'not_checked' }], ['old_prices', 'Old prices', { flag: 'price_out_of_date' }],
-  ['charts_to_add', 'Size charts to add', { chart: 'missing' }], ['charts_differ', 'Size charts differ', { chart: 'different' }], ['disagree', 'Sources disagree', { flag: 'sources_disagree' }],
+  ['charts_to_add', 'Ajio size chart missing', { ajioChart: 'missing' }], ['charts_differ', 'Size charts differ', { chart: 'different' }], ['disagree', 'Sources disagree', { flag: 'sources_disagree' }],
 ];
 
 /**
