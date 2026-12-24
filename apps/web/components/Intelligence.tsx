@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { TrendingDown, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { api, PLATFORM_META } from '@/lib/api';
 import type { Insights, Stats, InsightRow, Platform } from '@/lib/types';
-import { inr } from '@/lib/format';
+import { inr, img } from '@/lib/format';
 
 function PositioningBar({ stats }: { stats: Stats }) {
   const { win, tie, lose, total, avgUndercut } = stats.positioning;
@@ -78,7 +78,7 @@ function InsightList({
               <div className="h-11 w-9 shrink-0 overflow-hidden rounded-md bg-slate-100 dark:bg-white/[0.06]">
                 {r.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={r.image} alt="" className="h-full w-full object-cover" />
+                  <img src={img(r.image)} alt="" className="h-full w-full object-cover" />
                 ) : null}
               </div>
               <div className="min-w-0 flex-1">

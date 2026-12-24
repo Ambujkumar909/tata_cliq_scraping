@@ -6,7 +6,7 @@ import { ArrowLeft, Archive, Link2, Search, RefreshCw, Clock, ExternalLink, File
 import { ExportModal } from '@/components/ExportModal';
 import { api, PLATFORM_META, DEFAULT_TTL_HOURS } from '@/lib/api';
 import type { SavedReport, SavedReportPage } from '@/lib/types';
-import { inr, since } from '@/lib/format';
+import { inr, since, img } from '@/lib/format';
 import { Logo } from '@/components/ui';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { UserMenu } from '@/components/auth/chrome';
@@ -69,7 +69,7 @@ function ReportRow({ r, ttlHours, index }: { r: SavedReport; ttlHours: number; i
         <div className="h-20 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100 dark:bg-white/[0.06]">
           {r.image ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={r.image} alt={r.title ?? ''} className="h-full w-full object-cover" />
+            <img src={img(r.image)} alt={r.title ?? ''} className="h-full w-full object-cover" />
           ) : null}
         </div>
 

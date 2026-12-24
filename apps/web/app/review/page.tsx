@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, Check, X, ExternalLink, ShieldCheck, Sparkles } from 'lucide-react';
 import { api, PLATFORM_META } from '@/lib/api';
 import type { ReviewItem, ReviewQueue } from '@/lib/types';
-import { inr } from '@/lib/format';
+import { inr, img } from '@/lib/format';
 import { Logo } from '@/components/ui';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { UserMenu, useMe, canDo } from '@/components/auth/chrome';
@@ -16,7 +16,7 @@ function Photo({ src, label }: { src?: string | null; label: string }) {
       <div className="h-64 w-full overflow-hidden rounded-xl bg-slate-100 dark:bg-white/[0.06] sm:h-72">
         {src ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={src} alt={label} className="h-full w-full object-contain" />
+          <img src={img(src)} alt={label} className="h-full w-full object-contain" />
         ) : null}
       </div>
     </div>
@@ -82,7 +82,7 @@ function Card({ item, onDecide, canDecide }: { item: ReviewItem; onDecide: (v: '
             {gallery.map((u) => (
               <div key={u} className="h-24 overflow-hidden rounded-lg bg-slate-100 dark:bg-white/[0.06]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={u} alt="" className="h-full w-full object-contain" />
+                <img src={img(u)} alt="" className="h-full w-full object-contain" />
               </div>
             ))}
           </div>

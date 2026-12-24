@@ -5,6 +5,7 @@ import {
   Tag, IndianRupee, FileText, Layers, Brain, CheckCircle2, AlertTriangle,
   Lightbulb, ExternalLink, RefreshCw, Ban, Info, Printer, ShieldCheck, Archive, Zap, Ruler,
 } from 'lucide-react';
+import { img } from '@/lib/format';
 import type { MatchReport as Report, ReportGroup, ReportRow, ReportCell, Verdict, ReportColumn } from '@/lib/types';
 import { api, PLATFORM_META, DEFAULT_TTL_HOURS } from '@/lib/api';
 import SizeChartTable from './SizeChartTable';
@@ -153,7 +154,7 @@ function GroupBand({ group, columns }: { group: ReportGroup; columns: ReportColu
                 <td key={c.column} className="border-t border-slate-200 dark:border-white/[0.08] px-3 py-2.5">
                   {c.value ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={c.value} alt="" className="h-28 w-24 rounded-lg object-cover" />
+                    <img src={img(c.value)} alt="" className="h-28 w-24 rounded-lg object-cover" />
                   ) : (
                     <div className="grid h-28 w-24 place-items-center rounded-lg bg-white dark:bg-white/[0.04] text-[10px] text-slate-400 dark:text-white/40">
                       No image

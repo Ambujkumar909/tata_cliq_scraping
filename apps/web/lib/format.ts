@@ -29,9 +29,13 @@ export function since(iso: string | null | undefined): string {
   return `${Math.floor(hours / 24)} d ago`;
 }
 
-/** Normalise possibly-protocol-relative image URLs. */
+/**
+ * Normalise image URLs to https. Protocol-relative and http:// URLs (Myntra's
+ * API returns http://) would be blocked by the CSP's `img-src https:`.
+ */
 export function img(url: string | null | undefined): string {
   if (!url) return '';
   if (url.startsWith('//')) return 'https:' + url;
+  if (url.startsWith('http://')) return 'https://' + url.slice(7);
   return url;
 }

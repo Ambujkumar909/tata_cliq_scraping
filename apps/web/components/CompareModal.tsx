@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, ExternalLink, RefreshCw, Crown, Ban, SearchX, Sparkles, BadgeCheck, Palette, Tag, FileBarChart } from 'lucide-react';
 import type { Comparison, Platform, CompetitorMatch } from '@/lib/types';
 import { api, PLATFORM_META } from '@/lib/api';
-import { inr } from '@/lib/format';
+import { inr, img } from '@/lib/format';
 import { MatchReport } from './MatchReport';
 
 const PLATFORM_ORDER: Platform[] = ['tatacliq', 'myntra', 'ajio'];
@@ -286,7 +286,7 @@ export function CompareModal({
                 <div className="h-40 w-32 shrink-0 overflow-hidden rounded-2xl bg-slate-100 dark:bg-white/[0.06]">
                   {anchor.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={anchor.image} alt={anchor.title} className="h-full w-full object-cover" />
+                    <img src={img(anchor.image)} alt={anchor.title} className="h-full w-full object-cover" />
                   ) : null}
                 </div>
                 <div className="flex flex-col gap-2 pr-8">

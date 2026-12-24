@@ -2,7 +2,7 @@
 import { motion } from 'framer-motion';
 import { TrendingDown, TrendingUp, Minus, ArrowRight } from 'lucide-react';
 import type { ProductListItem, Platform } from '@/lib/types';
-import { inr } from '@/lib/format';
+import { inr, img } from '@/lib/format';
 import { api, PLATFORM_META } from '@/lib/api';
 
 // Hover = intent. Prefetch each uncompared product once per session so the
@@ -63,7 +63,7 @@ export function ProductCard({
         {p.image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={p.image}
+            src={img(p.image)}
             alt={p.title}
             loading="lazy"
             className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
