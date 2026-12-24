@@ -21,7 +21,8 @@ globalThis.fetch = async (u) => {
   if (host.includes('tatacliq')) return json(page(u));
   if (down) throw new Error('network down');
   if (host.includes('ajio')) return json({ pagination: { totalCount: 1, totalPages: 1 }, products: [{ code: '460000001001', brandName: 'Acme', name: 'Men Slim Fit Jeans', segmentNameText: 'Men', brickNameText: 'Jeans',
-    wasPriceData: { value: 2000 }, price: { value: ajio }, url: '/acme/p/460000001_blue', fnlColorVariantData: { colorGroup: '460000001_blue' } }] });
+    wasPriceData: { value: 2000 }, price: { value: ajio }, url: '/acme/p/460000001_blue', fnlColorVariantData: { colorGroup: '460000001_blue' },
+    extraImages: [{ images: [{ format: 'product', url: 'https://assets.ajio.com/1.jpg' }] }] }] });
   if (host.includes('myntra')) return new Response('<script>window.__myx = {"searchData":{"results":{"totalCount":0,"products":[]}}}</script>', { status: 200 });
   return new Response('', { status: 404 });
 };
@@ -50,6 +51,9 @@ test('a refresh shows the price each shop asks now', async () => {
   const first = await run('MP000000000000001');
   assert.equal(first.anchor.price, 1000);
   assert.equal(first.competitors.ajio.product.price, 900);
+  const { categoryPath, gender, images, discountPercent } = first.competitors.ajio.product;
+  assert.deepEqual([categoryPath, gender, images, discountPercent], [['Men', 'Jeans'], 'men', ['https://assets.ajio.com/1.jpg'], 55], 'what the search listing carries reaches the comparison');
+  assert.equal(first.competitors.ajio.content.imageCount, 1);
   cliq = 700; ajio = 650;
   const next = await run('MP000000000000001', true);
   assert.equal(next.anchor.price, 700, "Tata CLiQ's own price");

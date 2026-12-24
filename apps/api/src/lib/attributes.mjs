@@ -232,7 +232,8 @@ export function contentQuality(product = {}, detail = {}) {
       descriptionWords: null,
       bulletPoints: null,
       specificationsListed: null,
-      imageCount: null,
+      // The search listing carries the photos even when the page can't be read.
+      imageCount: product.images?.length || null,
       videoAvailable: null,
       available: false,
     };

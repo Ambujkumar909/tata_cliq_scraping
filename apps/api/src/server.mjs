@@ -15,6 +15,7 @@ import productRoutes from './routes/products.mjs';
 import exportRoutes from './routes/export.mjs';
 import importRoutes from './routes/import.mjs';
 import reviewRoutes from './routes/review.mjs';
+import sizeChartRoutes from './routes/size-charts.mjs';
 import { importJobs } from './import/jobs.mjs';
 import { prewarmMyntra } from './sources/myntra.mjs';
 import { assertSecureConfig, authorized, isScrape, SECURITY_HEADERS } from './lib/security.mjs';
@@ -126,6 +127,7 @@ export async function build() {
   app.register(exportRoutes, { prefix: '/api' });
   app.register(importRoutes, { prefix: '/api' });
   app.register(reviewRoutes, { prefix: '/api' });
+  app.register(sizeChartRoutes, { prefix: '/api' });
   app.register(authRoutes, { prefix: '/api' });
   app.register(adminRoutes, { prefix: '/api' });
 

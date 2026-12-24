@@ -26,7 +26,7 @@ import { searchMyntra, fetchMyntraDetail, probeMyntraListing, sweepMyntra } from
 import { searchAjio, fetchAjioDetail, probeAjioListing, sweepAjio } from '../sources/ajio.mjs';
 import { getRegistry, rememberDitto, recentNoDitto, rememberNoDitto, forgetNoDitto } from './registry.mjs';
 import { fetchCliqDetail } from '../sources/tatacliq.mjs';
-import { compareSizeCharts } from './sizechart.mjs';
+import { sizeChartOf } from './chart-store.mjs';
 import {
   buildQueries, detectGender, detectGarment, stripBrand, normalizeText, genderCompatible, genderSpecificity,
 } from '../lib/normalize.mjs';
@@ -1012,8 +1012,12 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
       sellerRating: d?.sellerRating ?? null,
       reviewCount: d?.reviewCount ?? null,
       sizeGuide: d?.sizeGuide ?? null,
-      images: d?.images ?? [],
-      categoryPath: d?.categoryPath ?? [],
+      // Where a shop's product page gave nothing, its search listing still
+      // carries the photos and the category. They were dropped here.
+      images: d?.images?.length ? d.images : c.images ?? [],
+      categoryPath: d?.categoryPath?.length ? d.categoryPath : [c.category?.segment, c.category?.vertical, c.category?.brick].filter(Boolean),
+      gender: c.gender ?? d?.gender ?? null,
+      articleType: c.articleType ?? null,
     },
   };
 }
@@ -1099,24 +1103,7 @@ export async function matchAnchor(anchorRaw, { minScore = 0.58, strictSku = true
   const competitors = {};
   names.forEach((n, i) => (competitors[n] = settled[i]));
 
-
-  // Size-chart agreement across platforms. Only MATCHED competitors take part —
-  // measuring the anchor against a listing we did not prove is the same SKU
-  // would report a mismatch that means nothing.
-  const sizeChart = compareSizeCharts({
-    tatacliq: { guide: detail?.sizeGuide ?? null, reason: detail?.available ? 'not_published' : detail?.reason },
-    ...Object.fromEntries(
-      names.map((n) => {
-        const c = competitors[n];
-        return [n, {
-          guide: c?.status === 'matched' ? c.product?.sizeGuide ?? null : null,
-          reason: c?.status !== 'matched' ? (c?.status || 'no_match') : c?.detailReason || 'not_published',
-        }];
-      }),
-    ),
-  });
-
-  return {
+  const comparison = {
     anchor: {
       // `resolved`, not `anchor` — gender and garment are only settled once the
       // PDP has been read, and the saved comparison must record what actually
@@ -1143,6 +1130,7 @@ export async function matchAnchor(anchorRaw, { minScore = 0.58, strictSku = true
         size: s.size, available: s.available, count: s.stock || null,
       })),
       sizeGuide: detail?.sizeGuide ?? null,
+      sizeGuideReason: detail?.sizeGuideReason ?? null,
       images: detail?.images ?? [],
       categoryPath: detail?.categoryPath ?? [],
       attributes: canonicalAttributes(anchor, detail),
@@ -1150,11 +1138,13 @@ export async function matchAnchor(anchorRaw, { minScore = 0.58, strictSku = true
       detailAvailable: Boolean(detail?.available),
     },
     competitors,
-    sizeChart,
     summary: summarize(resolved.price, competitors),
     matchedAt: new Date().toISOString(),
     timing: { anchorMs, totalMs: Date.now() - tStart },
   };
+  // Worked out again whenever it is read (matching/chart-store.mjs); kept here
+  // so a saved comparison holds what was shown on the day.
+  return { ...comparison, sizeChart: sizeChartOf(comparison) };
 }
 
 export async function matchMany(anchors, { concurrency = 5, minScore, strictSku, onProgress } = {}) {

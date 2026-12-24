@@ -200,7 +200,9 @@ export interface SizeMeasurement {
 export interface SizeChartCell {
   values: Partial<Record<Platform, SizeMeasurement | null>>;
   /** 'match' · 'mismatch' · 'single' (only one platform published it) · 'na'. */
-  status: 'match' | 'mismatch' | 'single' | 'na';
+  status: 'match' | 'mismatch' | 'single' | 'incomparable' | 'na';
+  /** Why an 'incomparable' cell is one: 'half_measure', 'unit_label' or 'method'. */
+  reason?: string;
   /** Largest gap between platforms, in inches. */
   delta: number | null;
   severity: 'minor' | 'major' | null;
@@ -228,6 +230,10 @@ export interface SizeChartComparison {
   unit: 'inch';
   tolerance: { matchIn: number; majorIn: number };
   images: Partial<Record<Platform, string | null>>;
+  /** Where each chart came from; 'pasted' ones were copied off the product page by a person. */
+  sources?: Partial<Record<Platform, { via: 'page' | 'pasted'; shared: boolean; url?: string; addedBy?: string | null; at?: string }>>;
+  /** Values left out because they cannot be right, one sentence each. */
+  problems?: string[];
   rows: SizeChartRow[];
   flags: {
     size: string; axis: string; delta: number;
@@ -240,6 +246,9 @@ export interface SizeChartComparison {
     major: number;
     sizesOnlyOnOnePlatform: { size: string; platform: Platform }[];
     verdict: 'consistent' | 'minor_variance' | 'mismatch' | 'single_source' | 'not_comparable';
+    /** The one sentence to show first. */
+    headline?: string;
+    notes?: string[];
   };
 }
 

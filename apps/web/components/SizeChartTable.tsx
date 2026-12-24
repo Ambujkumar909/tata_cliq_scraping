@@ -44,6 +44,13 @@ const REASON_TEXT: Record<string, string> = {
   color_mismatch: 'only a different colourway was found',
   not_published: 'publishes no size chart for this product',
   no_table: 'chart image only, no measurements',
+  needs_chart: 'chart has not been added yet',
+  charts_conflict: 'has saved charts that disagree and need a decision',
+  pending_review: 'match is waiting for review',
+  not_checked: 'could not be checked',
+  error: 'could not be checked',
+  page_unavailable: 'not available',
+  chart_unreadable: 'not available',
 };
 
 function VerdictChip({ summary }: { summary: SizeChartComparison['summary'] }) {

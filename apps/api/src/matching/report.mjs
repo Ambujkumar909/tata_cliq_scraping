@@ -16,6 +16,7 @@
  *      the anchor every comparison is defined against.
  */
 import { inr } from '../lib/format.mjs';
+import { sizeChartOf } from './chart-store.mjs';
 import { isProven, notChecked } from './proof.mjs';
 import { priceFreshness } from '../lib/freshness.mjs';
 
@@ -598,7 +599,8 @@ function header(cols, summary, cmp) {
  * Build the full report from a comparison object.
  * Pure and synchronous — all network work happened during matching.
  */
-export function buildReport(cmp) {
+export function buildReport(saved) {
+  const cmp = { ...saved, sizeChart: sizeChartOf(saved) };
   const columns = buildColumns(cmp);
   const summary = decisionSummary(columns, cmp);
 

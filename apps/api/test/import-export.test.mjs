@@ -89,7 +89,7 @@ test('Size Charts: CLIQ beside proven twins only, judged by the software, legacy
   assert.equal(by('S')[0], 'MP1, MP2');
   assert.deepEqual([by('S')[6], by('S')[7], by('S')[8] ?? null, by('S')[10]], ['39–41', 40, null, 'Same'], 'interval overlap is the same; the look-alike awaiting review adds nothing');
   assert.deepEqual([by('M')[6], by('M')[10]], ['32–34', 'Same'], 'a range once read as [-34, 32] is 32-34 again');
-  assert.equal(by('L')[10], 'Not comparable (units or method differ)', '14.96 vs 38 is a unit slip, not a size difference');
+  assert.equal(by('L')[10], 'Not comparable', '14.96 vs 38 is a unit slip, not a size difference');
 });
 
 test('a range is never read as a negative number', async () => {

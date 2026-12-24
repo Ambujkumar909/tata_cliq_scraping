@@ -8,7 +8,7 @@
  * catalog recall. Falls back to HTML parsing if the gateway is unavailable.
  */
 import { extractJsonAfter, getProxyDispatcher } from '../lib/http.mjs';
-import { parseMeasurement } from '../lib/format.mjs';
+import { parseMeasurement, unitOf } from '../lib/format.mjs';
 import { cached, cacheKey, TTL } from '../cache/fetch-cache.mjs';
 import { pace, penalize, reward } from '../lib/pacer.mjs';
 
@@ -246,10 +246,11 @@ function plain(s) {
  * `measurementType` is GARMENT or BODY. It is carried through per axis, because
  * comparing a body measurement against a garment one invents differences.
  */
-function extractSizeGuide(d) {
+export function extractSizeGuide(d) {
   const table = [];
   const axisOrder = [];
   const units = new Set();
+  const chartUnit = (d?.sizes || []).flatMap((s) => s?.measurements || []).map((m) => unitOf(m?.unit)).find(Boolean) ?? 'inch';
 
   for (const s of d?.sizes || []) {
     const size = String(s?.label ?? '').trim();
@@ -259,17 +260,22 @@ function extractSizeGuide(d) {
     for (const m of s.measurements || []) {
       const name = String(m?.name || '').trim();
       if (!name) continue;
+      // No unit on this one: the unit the rest of the chart names, else inches
+      // (what Myntra publishes). It used to fall through to centimetres.
+      const unit = unitOf(m.unit) ?? chartUnit;
       // Myntra carries minValue/maxValue beside value; when they differ the
       // measurement is a range and collapsing it to `value` loses the spread.
-      const lo = parseMeasurement(m?.minValue);
-      const hi = parseMeasurement(m?.maxValue);
-      const mid = parseMeasurement(m?.value) ?? lo ?? hi;
-      if (!mid) continue;
-      const unit = /^in/i.test(m.unit || '') ? 'inch' : 'cm';
-      const rangeLo = Math.min(lo?.lo ?? mid.lo, mid.lo);
-      const rangeHi = Math.max(hi?.hi ?? mid.hi, mid.hi);
+      // An unset end comes as 0 and is not an end: [0, 38] would agree with
+      // every smaller number.
+      const lo = parseMeasurement(m?.minValue, unit);
+      const hi = parseMeasurement(m?.maxValue, unit);
+      const own = parseMeasurement(m?.value, unit);
+      const ends = [lo?.lo, hi?.hi, own?.lo, own?.hi].filter((v) => v != null);
+      if (!ends.length) continue;
+      const rangeLo = Math.min(...ends);
+      const rangeHi = Math.max(...ends);
       measurements[name] = {
-        [unit]: mid.value,
+        [unit]: own?.value ?? (rangeLo + rangeHi) / 2,
         ...(rangeLo !== rangeHi ? { [`${unit}Range`]: [rangeLo, rangeHi] } : {}),
       };
       units.add(unit);
@@ -329,7 +335,9 @@ export async function probeMyntraListing(entry) {
   if (!d.available || d.price == null) return null;
   // A hinted listing has no snapshot yet: its identity comes off the page.
   const known = entry.listing?.title ? entry.listing : { brand: d.brand, title: d.title, color: d.color, gender: d.gender, image: d.images?.[0] ?? null, images: d.images ?? [] };
-  return { source: 'myntra', ...known, id: entry.id, url: entry.url, price: d.price, mrp: d.mrp ?? known.mrp, currency: 'INR', priceAt: new Date().toISOString(), inStock: d.inStock, sizes: [], inventory: [] };
+  return { source: 'myntra', ...known, id: entry.id, url: entry.url, price: d.price, mrp: d.mrp ?? known.mrp, currency: 'INR', priceAt: new Date().toISOString(), inStock: d.inStock,
+    // Read live just now: the sizes and stock on the same page (the cached PDP can be a month old).
+    sizes: d.sizes, inventory: d.inventory };
 }
 
 export async function fetchMyntraDetail(product, opts = {}) {
@@ -338,7 +346,7 @@ export async function fetchMyntraDetail(product, opts = {}) {
   // The same competitor product is a candidate for many anchors, and its specs
   // and size chart do not change — only its price, which comes from search.
   return cached(
-    cacheKey.pdp('myntra', code),
+    cacheKey.pdp('myntra2', code),
     TTL.pdp,
     () => fetchMyntraDetailLive(product, opts),
     { estBytes: 450_000, skip: (d) => !d?.available },
@@ -409,6 +417,8 @@ async function fetchMyntraDetailLive(product, { timeoutMs } = {}) {
       imageCount: imageUrls.length,
       images: imageUrls,
       sizeGuide,
+      sizes: (d.sizes || []).map((x) => String(x?.label ?? '').trim()).filter(Boolean),
+      inventory: (d.sizes || []).filter((x) => String(x?.label ?? '').trim()).map((x) => ({ size: String(x.label).trim(), available: Boolean(x.available), count: null })),
       videoAvailable: (d.media?.videos || []).length > 0,
       inStock: d.flags?.outOfStock === false,
       isCOD: d.flags?.codEnabled ?? null,

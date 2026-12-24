@@ -255,6 +255,24 @@ export function describeFilters(filters = {}) {
  * no price. The difference is recomputed over exactly the values shown.
  */
 const CHART_PLATFORMS = [['tatacliq', 'Tata CLIQ'], ...PLATFORMS.map(({ key, label }) => [key, label])];
+const CHART_STATUS = { match: 'Same', single: 'One site only', incomparable: 'Not comparable' };
+const CHART_WHY = {
+  half_measure: 'One site looks measured flat, half the way round',
+  unit_label: 'One site looks like centimetres labelled as inches',
+  method: 'Too far apart to be the same kind of measurement',
+};
+/** Why a site has no chart here, in the reader's words. */
+export const CHART_MISSING = {
+  needs_chart: 'not added yet',
+  charts_conflict: 'the saved charts disagree and need a decision',
+  pending_review: 'waiting for the match to be reviewed',
+  not_checked: 'the site could not be checked',
+  chart_unreadable: 'could not be read this time',
+  blocked: 'could not be read this time',
+  page_unavailable: 'could not be read this time',
+  no_table: 'published as a picture only',
+  not_published: 'not published',
+};
 export function writeSizeChartSheet(wb, rows) {
   const blocks = new Map();
   for (const r of rows) {
@@ -267,25 +285,44 @@ export function writeSizeChartSheet(wb, rows) {
     b.ids.push(r.id);
   }
   if (!blocks.size) return;
-  const sheet = wb.addWorksheet('Size Charts', { views: [{ state: 'frozen', ySplit: 1 }] });
-  const head = ['Listing IDs', 'Brand', 'Product', 'Size', 'Measurement', 'Measures', ...CHART_PLATFORMS.map(([, l]) => `${l} (in)`), 'Difference (in)', 'Status'];
+  const sheet = wb.addWorksheet('Size Charts', { views: [{ state: 'frozen', xSplit: 5, ySplit: 1 }] });
+  const head = ['Listing IDs', 'Brand', 'Product', 'Size', 'Measurement', 'Measures', ...CHART_PLATFORMS.map(([, l]) => `${l} (in)`), 'Difference (in)', 'Status', 'Note'];
   sheet.addRow(head);
   styleHeader(sheet, 1, head.length);
-  // The verdict is the software's own (matching/sizechart.mjs): intervals, so
-  // a "36 - 38" and a flat 38 agree; twice apart is a unit or half-measure slip
-  // by the seller, not a sizing difference.
-  const STATUS = { match: 'Same', single: 'Only one site publishes it', incomparable: 'Not comparable (units or method differ)' };
+  const statusAt = head.indexOf('Status') + 1;
+  const TONE = { major: [RED_BG, RED], minor: [AMBER_BG, AMBER], match: [GREEN_BG, GREEN] };
+  // A range stays the range the site printed. A single value stays a number,
+  // so the column still sorts and adds up.
   const shownValue = (v) => (v?.inchRange ? `${v.inchRange[0]}–${v.inchRange[1]}` : v?.inch ?? null);
   for (const { r, sc, ids } of blocks.values()) {
+    // The products that share one Ajio chart say so, with the page it came from.
+    const ajio = sc.sources?.ajio;
+    const notes = [
+      sc.summary?.headline,
+      ajio?.via === 'pasted' ? `Ajio chart ${ajio.shared ? 'for this brand, category and fit, ' : ''}copied from the product page on ${String(ajio.at).slice(0, 10)}.` : null,
+      ...CHART_PLATFORMS.filter(([k]) => CHART_MISSING[sc.unavailable?.[k]]).map(([k, l]) => `${l} chart: ${CHART_MISSING[sc.unavailable[k]]}.`),
+      ...(sc.summary?.notes ?? []), ...(sc.problems ?? []),
+    ].filter(Boolean).join(' ');
+    let first = true;
     for (const row of sc.rows) for (const axis of sc.axes || []) {
       const cell = row.cells?.[axis.key];
       if (!cell || cell.status === 'na') continue;
-      const status = cell.status === 'mismatch' ? `Differs (${cell.severity})` : STATUS[cell.status] ?? cell.status;
-      sheet.addRow([ids.join(', '), r.brand, r.title, row.size, axis.axis, axis.basis === 'body' ? 'Body (to fit)' : 'Garment',
-        ...CHART_PLATFORMS.map(([k]) => shownValue(cell.values?.[k])), cell.delta ?? null, status]);
+      const status = cell.status === 'mismatch' ? (cell.severity === 'major' ? 'Different' : 'Slightly different') : CHART_STATUS[cell.status] ?? cell.status;
+      const line = sheet.addRow([ids.join(', '), r.brand, r.title, row.size, axis.axis, axis.basis === 'body' ? 'Body' : 'Garment',
+        ...CHART_PLATFORMS.map(([k]) => shownValue(cell.values?.[k])), cell.delta ?? null, status, first ? notes : CHART_WHY[cell.reason] ?? null]);
+      line.eachCell((c) => { c.alignment = { vertical: 'top' }; });
+      line.getCell(head.length).alignment = { vertical: 'top', wrapText: true };
+      const tone = TONE[cell.severity ?? cell.status];
+      if (tone) {
+        line.getCell(statusAt).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: `FF${tone[0]}` } };
+        line.getCell(statusAt).font = { bold: cell.status === 'mismatch', color: { argb: `FF${tone[1]}` } };
+      }
+      // A line above each product, so one chart reads as one block.
+      if (first) line.eachCell({ includeEmpty: true }, (c) => { c.border = { top: { style: 'thin', color: { argb: 'FFCBD5E1' } } }; });
+      first = false;
     }
   }
-  sheet.columns.forEach((c, i) => { c.width = [22, 16, 40, 8, 18, 14, 12, 12, 12, 14, 24][i] ?? 12; });
+  sheet.columns.forEach((c, i) => { c.width = [22, 16, 40, 8, 18, 10, 13, 13, 13, 14, 18, 70][i] ?? 12; });
   sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: head.length } };
 }
 
@@ -408,7 +445,7 @@ function writeSummarySheet(wb, rows, filters, meta) {
     ['No match', 'No comparable listing was proven on that platform — not that the product is unavailable', null, null],
     ['Pending review', 'A close look-alike was found but not proven the same product: no price until a reviewer confirms it', null, null],
     ['Not fully checked', 'The platform limited our requests before every listing near this MRP was read: check again later', null, null],
-    ['Size Charts', 'Each site\'s published chart in inches, CLIQ beside its proven twins. Same = published values or ranges agree within 0.4"; Differs = the sites publish different numbers (major = 1" or more); Not comparable = one site published other units or a half measure', null, null],
+['Size Charts', 'Each site\'s chart in inches, for proven matches only. Same: the values or ranges agree within 0.4". Slightly different: under 1" apart. Different: 1" or more apart. Not comparable: the sites measured in different ways', null, null],
     ['Sizes', 'Per platform: sizes in stock, then any listed but out of stock. Blank = no match; "Not available" = matched, size list not readable', null, null],
   ]) {
     const r = sheet.addRow([swatch, text]);

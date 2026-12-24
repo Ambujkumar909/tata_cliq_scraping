@@ -20,7 +20,7 @@ import { parseMeasurement } from '../lib/format.mjs';
 import { ajioPdpFetch, ajioBrowserEnabled } from './ajio-session.mjs';
 import { config } from '../config.mjs';
 import { cached, cacheKey, TTL } from '../cache/fetch-cache.mjs';
-import { wantChart, getChart } from './ajio-chart-harvester.mjs';
+import { wantChart } from './ajio-chart-harvester.mjs';
 
 const API = 'https://www.ajio.com/api/search';
 const HEADERS = {
@@ -53,6 +53,14 @@ function genderFromSegment(segment) {
   return null;
 }
 
+/** The discount Ajio states, else the one its own MRP and price give. */
+function discountOf(p) {
+  const stated = Number(String(p.discountPercent ?? '').replace(/[^0-9.]/g, ''));
+  if (stated > 0) return stated;
+  const mrp = p.wasPriceData?.value ?? p.mrp, price = p.price?.value ?? p.offerPrice?.value;
+  return mrp > 0 && price > 0 && price < mrp ? Math.round(((mrp - price) / mrp) * 100) : null;
+}
+
 function mapProduct(p) {
   const v = p.fnlColorVariantData || {};
   return {
@@ -74,7 +82,7 @@ function mapProduct(p) {
     price: p.price?.value ?? p.offerPrice?.value ?? null,
     currency: 'INR',
     priceAt: new Date().toISOString(), // kept with the answer, so a reused search says how old its prices are
-    discountPercent: p.discountPercent ? Number(String(p.discountPercent).replace(/[^0-9.]/g, '')) : null,
+    discountPercent: discountOf(p),
     rating: p.averageRating ? Number(Number(p.averageRating).toFixed(2)) : null,
     ratingCount: p.totalRatingsCount ?? null,
     image: p.imageUrl || (Array.isArray(p.images) && p.images[0]?.url) || null,
@@ -237,8 +245,8 @@ function extractSizeGuide(data) {
           if (/^brand size$/i.test(name)) brandSize = String(attr.attributeValue ?? '').trim() || null;
           continue;
         }
-        const inch = parseMeasurement(attr?.attributeValue);
-        const cm = parseMeasurement(attr?.convertedAttributeValue);
+        const inch = parseMeasurement(attr?.attributeValue, 'inch');
+        const cm = parseMeasurement(attr?.convertedAttributeValue, 'cm');
         if (!inch && !cm) continue;
         measurements[name] = {
           ...(inch ? { inch: inch.value, ...(inch.lo !== inch.hi ? { inchRange: [inch.lo, inch.hi] } : {}) } : {}),

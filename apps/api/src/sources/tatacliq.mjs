@@ -14,7 +14,7 @@
  * into exactly the canonical shape the matcher and report consume.
  */
 import { fetchJson, fetchText, extractJsonAfter } from '../lib/http.mjs';
-import { parseMeasurement } from '../lib/format.mjs';
+import { parseMeasurement, unitOf } from '../lib/format.mjs';
 
 const SEARCH = 'https://searchbff.tatacliq.com/products/mpl/search';
 // Base for every per-product endpoint. DETAIL appends the productDetails
@@ -320,8 +320,8 @@ export async function fetchCliqSizeGuide(productId) {
         for (const entry of g?.dimensionList || []) {
           const uk = String(entry?.dimensionSize ?? '').trim();
           if (!uk) continue;
-          const len = parseMeasurement(entry.footlength);
-          const unit = /inch/i.test(entry.dimensionUnit || '') ? 'inch' : 'cm';
+          const unit = unitOf(entry.dimensionUnit) ?? 'cm';
+          const len = parseMeasurement(entry.footlength, unit);
           const measurements = {};
           const basis = {};
           if (len) {
@@ -357,9 +357,9 @@ export async function fetchCliqSizeGuide(productId) {
         const ord = Number(String(dim.dimension).match(/^\s*(\d+)/)?.[1] ?? 99);
         if (!axisOrder.has(axis) || ord < axisOrder.get(axis)) axisOrder.set(axis, ord);
         // Ranges are common ("36 - 38"), so every value is an interval.
-        const parsed = parseMeasurement(dim.dimensionValue);
+        const unit = unitOf(dim.dimensionUnit) ?? 'cm';
+        const parsed = parseMeasurement(dim.dimensionValue, unit);
         if (!parsed) continue;
-        const unit = /inch/i.test(dim.dimensionUnit || '') ? 'inch' : 'cm';
         measurements[axis] = {
           ...(measurements[axis] || {}),
           [unit]: parsed.value,
@@ -384,12 +384,14 @@ export async function fetchCliqSizeGuide(productId) {
       // Units actually present, so a renderer can offer the inch/cm toggle
       // only when CLIQ really published both.
       units: [
-        ...new Set(table.flatMap((r) => Object.values(r.measurements).flatMap((m) => Object.keys(m)))),
+        ...new Set(table.flatMap((r) => Object.values(r.measurements).flatMap((m) => Object.keys(m).filter((k) => k === 'inch' || k === 'cm')))),
       ],
-      rows: (d?.sizeGuideList || []).length,
+      rows: table.length,
     };
-  } catch {
-    return null;
+  } catch (err) {
+    // The chart could not be READ. That is not "CLIQ publishes no chart", and
+    // the report must not say so.
+    return { error: err?.status === 403 ? 'blocked' : 'chart_unreadable' };
   }
 }
 
@@ -407,6 +409,7 @@ export async function fetchCliqDetail(productId) {
       fetchPdp(productId, 2),
       fetchCliqSizeGuide(productId),
     ]);
+    const chartError = sizeGuide?.error ?? null;
     const pairs = detailPairs(d.details);
     const sizes = extractSizes(d.variantOptions);
     const images = galleryImages(d.galleryImagesList);
@@ -435,7 +438,8 @@ export async function fetchCliqDetail(productId) {
       images,
       // Live per-size stock, straight off the PDP's variant list.
       sizes,
-      sizeGuide: mergeSizeAvailability(sizeGuide, sizes),
+      sizeGuide: chartError ? null : mergeSizeAvailability(sizeGuide, sizes),
+      sizeGuideReason: chartError,
       videoAvailable: Boolean(
         (d.imageGalleryAttributes || []).some?.((a) => /video/i.test(a?.key || '')) || d.videoUrl,
       ),
