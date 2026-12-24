@@ -245,7 +245,7 @@ export function contentQuality(product = {}, detail = {}) {
     descriptionWords: words,
     bulletPoints: detail?.bulletPoints ?? specs,
     specificationsListed: specs,
-    imageCount: detail?.imageCount ?? (product.image ? 1 : 0),
+    imageCount: detail?.imageCount || product.images?.length || (product.image ? 1 : 0),
     videoAvailable: Boolean(detail?.videoAvailable),
     available: true,
   };
