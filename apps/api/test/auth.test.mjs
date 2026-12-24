@@ -136,6 +136,30 @@ test('row-level security: a Nike-only user cannot see Adidas anywhere', async ()
   assert.equal(all.json().total, 3, 'an unscoped user sees everything');
 });
 
+test('data files: read first, saved on confirmation, kept to the user\'s own brands', async () => {
+  const listing = { status: 'matched', matchType: 'EXACT MATCH', score: 0.95, verification: { level: 'verified' }, product: { id: '460000001001', url: 'https://www.ajio.com/n/p/460000001_blue', brand: 'Nike', title: 'Men Polo', price: 899, mrp: 1999, priceAt: new Date(Date.now() - 7200_000).toISOString() } };
+  const was = store.comparisons.get('MPNIKE2');
+  store.comparisons.set('MPNIKE2', { ...was, competitors: { ajio: listing }, summary: { matchedCount: 1, prices: { tatacliq: 999, ajio: 899 } } });
+  const nike = await invite('files@x.com', 'analyst', { brands: ['Nike'], categories: [] });
+  const at = new Date(Date.now() - 3600_000).toISOString();
+  const file = Buffer.from(`Ajio link,Brand,Price,MRP,Read at\nhttps://www.ajio.com/n/p/460000001_blue,Nike,799,1999,${at}\nhttps://www.ajio.com/a/p/460000009_red,Adidas,500,1999,${at}\nhttps://www.ajio.com/a/p/460000008_red,Nike,abc,1999,${at}`);
+  const send = (extra = '') => app.inject({ method: 'POST', url: `/api/data-files?kind=supplier&source=Data%20Co&filename=a.csv${extra}`, headers: { ...H, 'x-pricelens-session': nike, 'content-type': 'text/csv' }, payload: file });
+  const preview = (await send()).json();
+  assert.deepEqual([preview.saved, preview.accepted, preview.rejected, preview.shownNow], [false, 1, 2, 1]);
+  assert.deepEqual(preview.rejectedRows.map((r) => r.reason), ['This product is outside your access.', 'The selling price is "abc", which is not an amount in rupees.']);
+  const price = async () => (await call('GET', '/api/reports', { session: nike })).json().items.find((i) => i.id === 'MPNIKE2').prices.ajio;
+  assert.equal(await price(), 899, 'reading a file changes nothing');
+  const saved = await send('&confirm=true');
+  assert.equal(saved.statusCode, 201);
+  assert.equal(await price(), 799);
+  assert.equal((await call('GET', '/api/data-files/conflicts', { session: nike })).json().total, 1);
+  const viewer = await invite('files-viewer@x.com', 'viewer');
+  assert.equal((await call('DELETE', `/api/data-files/${saved.json().id}`, { session: viewer })).statusCode, 403);
+  assert.equal((await call('DELETE', `/api/data-files/${saved.json().id}`, { session: nike })).statusCode, 200);
+  assert.equal(await price(), 899, 'taking it back restores the earlier price');
+  store.comparisons.set('MPNIKE2', was);
+});
+
 test('import jobs belong to whoever started them', async () => {
   const a = await invite('a@x.com', 'analyst');
   const b = await invite('b@x.com', 'analyst');

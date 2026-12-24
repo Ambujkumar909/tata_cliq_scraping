@@ -66,6 +66,23 @@ function sizesText(s) {
   return [s.inStock.join(', '), out].filter(Boolean).join(' ');
 }
 
+const dayMonth = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+const readOn = (at) => (at ? `read ${dayMonth.format(new Date(at))}` : 'read at an unknown time');
+const plainValue = (v) => (v === true ? 'in stock' : v === false ? 'out of stock' : Array.isArray(v) ? v.join(', ') : String(v));
+
+/** What a reader has to know before relying on this row: old prices, values from a file, and sources that disagree. */
+function dataNotes(r) {
+  const out = [];
+  if (r.cliqPriceOutdated) out.push(`Tata CLIQ price is out of date (${readOn(r.cliqPriceAt)}).`);
+  for (const { key, label } of PLATFORMS) {
+    const c = r.competitors[key];
+    if (c.price != null && c.priceOutdated) out.push(`${label} price is out of date (${readOn(c.priceAt)}).`);
+    else if (c.priceSource) out.push(`${label} price is from ${c.priceSource} (${readOn(c.priceAt)}).`);
+    for (const x of c.conflicts ?? []) out.push(`Check ${label}: ${x.label.toLowerCase()} is ${x.values.map((v) => `${plainValue(v.value)} from ${v.source}`).join(', and ')}.`);
+  }
+  return out.join(' ') || null;
+}
+
 function comparisonColumns({ source = false } = {}) {
   const cols = [
     // An import's export is read against the sheet that was uploaded, so each
@@ -104,7 +121,7 @@ function comparisonColumns({ source = false } = {}) {
     cols.push({
       header: label, key: `${key}Price`, width: 12,
       get: (r) => r.competitors[key].price, fmt: MONEY, price: key,
-      // Why a price is missing, for the cell comment.
+      // Why a price is missing, shown in its place.
       note: (r) => (r.competitors[key].price == null ? r.competitors[key].statusLabel : null),
     });
   }
@@ -130,6 +147,7 @@ function comparisonColumns({ source = false } = {}) {
     });
   }
 
+  cols.push({ header: 'Data Notes', key: 'dataNotes', width: 46, get: dataNotes, sizes: true });
   cols.push({ header: 'CLIQ Link', key: 'cliqUrl', width: 11, get: (r) => r.cliqUrl, link: true });
   for (const { key, label } of PLATFORMS) {
     cols.push({ header: `${label} Link`, key: `${key}Url`, width: 11, get: (r) => r.competitors[key].url, link: true });

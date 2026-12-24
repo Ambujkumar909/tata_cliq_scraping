@@ -5,7 +5,7 @@
 import { store } from '../store.mjs';
 import { getVerdict, recordVerdict, listVerdicts, learnedThresholds, listingKey } from '../matching/verdicts.mjs';
 import { rememberDitto, forgetDitto } from '../matching/registry.mjs';
-import { summarize } from '../matching/matcher.mjs';
+import { summarize } from '../matching/proof.mjs';
 import { inScope } from '../auth/scope.mjs';
 
 const PLATFORMS = { myntra: 'Myntra', ajio: 'Ajio' };

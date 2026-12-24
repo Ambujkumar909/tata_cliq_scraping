@@ -16,6 +16,7 @@
 import { detectGarment, detectGender, stripBrand } from '../lib/normalize.mjs';
 import { getListingStock } from '../matching/listing-stock.mjs';
 import { sizeChartOf } from '../matching/chart-store.mjs';
+import { withSupplied } from '../matching/supplied.mjs';
 import { buildReport } from '../matching/report.mjs';
 import { isFresh, ageHours } from '../cache/persistence.mjs';
 import { needsReview } from '../matching/proof.mjs';
@@ -201,7 +202,8 @@ export function unavailableRow(item) {
 }
 
 /** Flatten one saved comparison into its export row. */
-export function toExportRow(saved) {
+export function toExportRow(raw) {
+  const saved = withSupplied(raw);
   const cmp = { ...saved, competitors: Object.fromEntries(Object.entries(saved.competitors || {}).map(([k, m]) => [k, exportable(m)])) };
   const a = cmp.anchor || {};
   const decision = buildReport(cmp).decision;
@@ -224,6 +226,8 @@ export function toExportRow(saved) {
       mrp: matched ? m.product?.mrp ?? null : null,
       price: matched ? m.product?.price ?? null : null,
       ...priceFreshness(matched ? m.product?.price ?? null : null, m?.product?.priceAt, cmp.matchedAt),
+      priceSource: matched ? m.product?.sources?.price?.source ?? null : null,
+      conflicts: matched ? m.conflicts ?? [] : [],
       // A listing re-found by its id (the refresh lane) has a price and an MRP
       // but no discount field: derive it, so the column is never blank beside a price.
       discountPercent: matched ? round(m.product?.discountPercent ?? (m.product?.mrp > 0 && m.product?.price != null ? ((m.product.mrp - m.product.price) / m.product.mrp) * 100 : null)) : null,

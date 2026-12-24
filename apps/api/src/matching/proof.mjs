@@ -27,3 +27,21 @@ export function outcomeOf(competitors) {
   if (!all.length || all.some(notChecked)) return 'not_checked';
   return 'no_match';
 }
+
+/**
+ * A comparison's headline numbers, from its proven pairs only. Worked out again
+ * whenever a pair or a price changes, so a rejected pair never stays counted.
+ */
+export function summarize(anchorPrice, competitors) {
+  const prices = { tatacliq: anchorPrice };
+  for (const [n, m] of Object.entries(competitors)) if (isProven(m)) prices[n] = m.product.price;
+  const numeric = Object.entries(prices).filter(([, v]) => typeof v === 'number');
+  const cheapest = numeric.length ? numeric.reduce((a, b) => (b[1] < a[1] ? b : a)) : null;
+  return {
+    prices,
+    cheapest: cheapest ? { platform: cheapest[0], price: cheapest[1] } : null,
+    matchedCount: Object.values(competitors).filter(isProven).length,
+    reviewCount: Object.values(competitors).filter(needsReview).length,
+    outcome: outcomeOf(competitors),
+  };
+}

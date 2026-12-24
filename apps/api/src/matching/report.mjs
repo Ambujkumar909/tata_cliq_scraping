@@ -17,6 +17,7 @@
  */
 import { inr } from '../lib/format.mjs';
 import { sizeChartOf } from './chart-store.mjs';
+import { withSupplied } from './supplied.mjs';
 import { isProven, notChecked } from './proof.mjs';
 import { priceFreshness } from '../lib/freshness.mjs';
 
@@ -117,6 +118,7 @@ function buildColumns(cmp) {
       detailReason: m.detailReason || (m.status !== 'matched' ? m.status : null),
       notChecked: notChecked(m),
       nearest: m.nearest || null,
+      conflicts: m.conflicts || [],
       reason: m.reason || null,
     });
   }
@@ -303,7 +305,7 @@ function pricingGroup(cols) {
         'Availability',
         cols,
         (c) =>
-          !c.detailAvailable || c.product == null
+          (!c.detailAvailable && !c.product?.stockAt) || c.product == null
             ? null
             : c.product.inStock === false ? 'Out of Stock' : c.product.inStock === true ? 'In Stock' : null,
         (v) => (v == null ? NA : v === 'In Stock' ? BEST : LOW),
@@ -599,7 +601,8 @@ function header(cols, summary, cmp) {
  * Build the full report from a comparison object.
  * Pure and synchronous — all network work happened during matching.
  */
-export function buildReport(saved) {
+export function buildReport(raw) {
+  const saved = withSupplied(raw);
   const cmp = { ...saved, sizeChart: sizeChartOf(saved) };
   const columns = buildColumns(cmp);
   const summary = decisionSummary(columns, cmp);
@@ -622,6 +625,9 @@ export function buildReport(saved) {
       url: c.product?.url ?? null,
       detailAvailable: c.detailAvailable,
       detailReason: c.detailReason,
+      // Values that came in a file: { price: { source, at }, ... }.
+      sources: c.product?.sources ?? {},
+      conflicts: c.conflicts ?? [],
     })),
     groups: [
       productGroup(columns),

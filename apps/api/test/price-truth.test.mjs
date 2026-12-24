@@ -31,7 +31,8 @@ let store, resolveOrFetchAnchor, matchAnchor, summarize, importJobs, toExportRow
 before(async () => {
   ({ store } = await import('../src/store.mjs'));
   ({ resolveOrFetchAnchor } = await import('../src/lib/anchor.mjs'));
-  ({ matchAnchor, summarize } = await import('../src/matching/matcher.mjs'));
+  ({ matchAnchor } = await import('../src/matching/matcher.mjs'));
+  ({ summarize } = await import('../src/matching/proof.mjs'));
   ({ importJobs } = await import('../src/import/jobs.mjs'));
   ({ toExportRow } = await import('../src/export/rows.mjs'));
   ({ readFresh } = await import('../src/cache/fetch-cache.mjs'));

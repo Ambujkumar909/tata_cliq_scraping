@@ -33,18 +33,19 @@ const DIR = process.env.CACHE_DIR || resolve(__dirname, '..', '..', 'data');
 const FILE = resolve(DIR, 'size-charts.json');
 
 const charts = new Map();    // id -> chart
-const byListing = new Map(); // `${platform}|${listing}` -> chart
+const byListing = new Map(); // `${platform}|${listing}` -> { charts, conflict }
 const byKey = new Map();     // `${platform}|${key}` -> { charts, conflict }
 
 function reindex() {
   byListing.clear(); byKey.clear();
+  const put = (map, k, c) => { if (!map.has(k)) map.set(k, { charts: [], conflict: false }); map.get(k).charts.push(c); };
   for (const c of charts.values()) {
-    byListing.set(`${c.platform}|${c.listing}`, c);
-    const k = `${c.platform}|${c.key}`;
-    if (!byKey.has(k)) byKey.set(k, { charts: [], conflict: false });
-    byKey.get(k).charts.push(c);
+    put(byListing, `${c.platform}|${c.listing}`, c);
+    put(byKey, `${c.platform}|${c.key}`, c);
   }
-  for (const g of byKey.values()) g.conflict = g.charts.some((c, i) => g.charts.slice(i + 1).some((o) => disagree(c.guide, o.guide)));
+  // The chart on the shop's page leads, then the brand's file.
+  for (const g of byListing.values()) g.charts.sort((a, b) => (a.via === 'brand_file') - (b.via === 'brand_file'));
+  for (const g of [...byKey.values(), ...byListing.values()]) g.conflict = g.charts.some((c, i) => g.charts.slice(i + 1).some((o) => disagree(c.guide, o.guide)));
 }
 
 /** Two charts for one key disagree when any shared measurement of any shared size differs. */
@@ -96,9 +97,9 @@ export function chartKeyOf(product, like = null) {
 /** The pasted chart for a listing, or null. { guide, source } or { conflict: true }. */
 export function pastedChartFor(platform, product, like = null) {
   if (!product || !charts.size) return null;
-  const as = (c, shared) => ({ guide: c.guide, source: { via: 'pasted', shared, url: c.url, addedBy: c.addedBy, at: c.at, id: c.id } });
+  const as = (c, shared) => ({ guide: c.guide, source: { via: c.via ?? 'pasted', shared, url: c.url, addedBy: c.addedBy, at: c.at, id: c.id } });
   const own = byListing.get(`${platform}|${listingKey(platform, product)}`);
-  if (own) return as(own, false);
+  if (own) return own.conflict ? { conflict: true } : as(own.charts[0], false);
   const k = chartKeyOf(product, like);
   const group = k && byKey.get(`${platform}|${k.key}`);
   if (!group) return null;
@@ -138,7 +139,7 @@ export function sizeChartOf(cmp) {
 
 /** Who saw a chart, for lists: never the measurements. */
 export const publicChart = (c) => ({
-  id: c.id, platform: c.platform, url: c.url, brand: c.brand, gender: c.gender, category: c.category, fit: c.fit,
+  id: c.id, via: c.via ?? 'pasted', platform: c.platform, url: c.url, brand: c.brand, gender: c.gender, category: c.category, fit: c.fit,
   addedBy: c.addedBy, at: c.at, unit: c.unit, basis: c.basis, sizes: c.guide.table.map((r) => r.size),
   conflict: Boolean(byKey.get(`${c.platform}|${c.key}`)?.conflict),
 });
@@ -146,22 +147,45 @@ export const listCharts = (platform = null) => [...charts.values()].filter((c) =
   .sort((a, b) => String(b.at).localeCompare(String(a.at))).map(publicChart);
 export const getChartById = (id) => charts.get(id) ?? null;
 
-/** Save a chart for the listing it was copied from; the same listing's earlier chart is replaced. */
-export async function saveChart({ platform, listing, url }, about, read, addedBy) {
-  const id = createHash('sha256').update(`${platform}|${listing}`).digest('hex').slice(0, 16);
-  const chart = { id, platform, listing, url, ...about, unit: read.unit, basis: read.basis, guide: read.guide, addedBy: addedBy ?? null, at: new Date().toISOString() };
-  charts.set(id, chart);
+/**
+ * Save charts, each for the listing it belongs to. One listing has at most one
+ * pasted chart and one from the brand's file; a newer one of the same kind
+ * takes its place. `via` is 'pasted' or 'brand_file'.
+ */
+export async function saveCharts(items, { via = 'pasted', addedBy = null, fileId = null } = {}) {
+  const before = new Map(charts), at = new Date().toISOString(), ids = [];
+  for (const { where: { platform, listing, url }, about, read } of items) {
+    const id = createHash('sha256').update(`${platform}|${listing}${via === 'pasted' ? '' : `|${via}`}`).digest('hex').slice(0, 16);
+    charts.set(id, { id, via, platform, listing, url, ...about, unit: read.unit, basis: read.basis, guide: read.guide, addedBy, at, ...(fileId && { fileId }) });
+    ids.push(id);
+  }
   reindex();
   await flush();
-  if (writeError) { charts.delete(id); reindex(); throw writeError; }
-  return publicChart(chart);
+  if (writeError) {
+    charts.clear();
+    for (const [k, v] of before) charts.set(k, v);
+    reindex();
+    throw writeError;
+  }
+  return ids.map((id) => publicChart(charts.get(id)));
 }
+export const saveChart = async (where, about, read, addedBy) => (await saveCharts([{ where, about, read }], { addedBy }))[0];
+
+/** The brand-file chart a listing already has, to say what a new file would change. */
+export const brandChartOf = (listing) => [...(byListing.get(`ajio|${listing}`)?.charts ?? [])].find((c) => c.via === 'brand_file') ?? null;
+export const chartsDiffer = (a, b) => disagree(a, b);
 
 export async function removeChart(id) {
   if (!charts.delete(id)) return false;
   reindex();
   await flush();
   return true;
+}
+export async function removeChartsOfFile(fileId) {
+  let n = 0;
+  for (const c of [...charts.values()]) if (c.fileId === fileId) { charts.delete(c.id); n++; }
+  if (n) { reindex(); await flush(); }
+  return n;
 }
 
 /**

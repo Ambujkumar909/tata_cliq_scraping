@@ -16,12 +16,13 @@ import exportRoutes from './routes/export.mjs';
 import importRoutes from './routes/import.mjs';
 import reviewRoutes from './routes/review.mjs';
 import sizeChartRoutes from './routes/size-charts.mjs';
+import dataFileRoutes from './routes/data-files.mjs';
 import { importJobs } from './import/jobs.mjs';
 import { prewarmMyntra } from './sources/myntra.mjs';
 import { assertSecureConfig, authorized, isScrape, SECURITY_HEADERS } from './lib/security.mjs';
 import { backfillRegistry } from './matching/registry.mjs';
 import { tagVerdictPhotos } from './matching/verdicts.mjs';
-import { summarize } from './matching/matcher.mjs';
+import { summarize } from './matching/proof.mjs';
 import { adoptListingStock } from './matching/listing-stock.mjs';
 import authRoutes, { setupCodeIfNeeded, seedOwnerFromEnv, ctx } from './routes/auth.mjs';
 import adminRoutes from './routes/admin.mjs';
@@ -128,6 +129,7 @@ export async function build() {
   app.register(importRoutes, { prefix: '/api' });
   app.register(reviewRoutes, { prefix: '/api' });
   app.register(sizeChartRoutes, { prefix: '/api' });
+  app.register(dataFileRoutes, { prefix: '/api' });
   app.register(authRoutes, { prefix: '/api' });
   app.register(adminRoutes, { prefix: '/api' });
 

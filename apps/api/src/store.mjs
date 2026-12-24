@@ -17,6 +17,7 @@ import { config } from './config.mjs';
 import { inScope, scoped } from './auth/scope.mjs';
 import { isProven, outcomeOf } from './matching/proof.mjs';
 import { priceFreshness } from './lib/freshness.mjs';
+import { withSupplied } from './matching/supplied.mjs';
 
 /** The shops whose price in this comparison was read too long ago to be called today's. */
 const outdatedPrices = (cmp) => [
@@ -115,9 +116,11 @@ class Store {
   }
 
   _visibleComparisons() {
-    const all = [...this.comparisons.values()].filter((c) => c?.anchor?.id);
+    const all = [...this.comparisons.values()].filter((c) => c?.anchor?.id).map(withSupplied);
     return scoped() ? all.filter((c) => inScope(c.anchor)) : all;
   }
+
+  visibleComparisons() { return this._visibleComparisons(); }
 
   /** Brand facet counts over what the current user may see. */
   visibleBrands() {
@@ -246,7 +249,7 @@ class Store {
   }
 
   withSummary(p) {
-    const cmp = this.comparisons.get(p.id);
+    const cmp = withSupplied(this.comparisons.get(p.id));
     return {
       id: p.id, brand: p.brand, title: p.title, color: p.color,
       mrp: p.mrp, price: p.price, currency: p.currency,
@@ -259,6 +262,7 @@ class Store {
             reviewCount: cmp.summary.reviewCount ?? 0,
             outcome: outcomeOf(cmp.competitors),
             pricesOutdated: outdatedPrices(cmp),
+            conflicts: cmp.competitors?.ajio?.conflicts?.length ?? 0,
             prices: cmp.summary.prices,
             cheapest: cmp.summary.cheapest,
             matchedAt: cmp.matchedAt,
@@ -383,6 +387,7 @@ class Store {
           reviewCount: c.summary?.reviewCount ?? 0,
           outcome: outcomeOf(c.competitors),
           pricesOutdated: outdatedPrices(c),
+          conflicts: c.competitors?.ajio?.conflicts?.length ?? 0,
           matchedAt: c.matchedAt ?? null,
           ageHours: age == null ? null : Math.round(age * 10) / 10,
           fresh: isFresh(c),
@@ -565,7 +570,7 @@ class Store {
   // Per-comparison price position from CLIQ's perspective.
   _position(c) {
     const cliq = c.summary.prices.tatacliq;
-    const comps = Object.entries(c.summary.prices).filter(([k]) => k !== 'tatacliq');
+    const comps = Object.entries(c.summary.prices).filter(([k, v]) => k !== 'tatacliq' && typeof v === 'number');
     if (cliq == null || !comps.length) return null;
     const cheapestComp = comps.reduce((a, b) => (b[1] < a[1] ? b : a));
     const gap = cliq - cheapestComp[1]; // >0 → CLIQ costlier (dealer undercuts)

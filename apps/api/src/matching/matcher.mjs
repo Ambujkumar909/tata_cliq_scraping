@@ -33,7 +33,7 @@ import {
 import { hardGates, cheapEvidence, fullEvidence, classify, explain } from './evidence.mjs';
 import { fetchImageSignature, regionForGarment, hamming, imageSimilarity } from '../lib/imagesim.mjs';
 import { canonicalAttributes, contentQuality } from '../lib/attributes.mjs';
-import { isProven, needsReview, outcomeOf } from './proof.mjs';
+import { summarize } from './proof.mjs';
 import { anchorGallery, garmentScore, garmentScoreFrames, garmentVector, sharedPhotos } from '../lib/garmentsim.mjs';
 import { getVerdict, learnedThresholds } from './verdicts.mjs';
 
@@ -1013,7 +1013,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
       reviewCount: d?.reviewCount ?? null,
       sizeGuide: d?.sizeGuide ?? null,
       // Where a shop's product page gave nothing, its search listing still
-      // carries the photos and the category. They were dropped here.
+      // carries the photos and the category.
       images: d?.images?.length ? d.images : c.images ?? [],
       categoryPath: d?.categoryPath?.length ? d.categoryPath : [c.category?.segment, c.category?.vertical, c.category?.brick].filter(Boolean),
       gender: c.gender ?? d?.gender ?? null,
@@ -1026,26 +1026,6 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
  * Match one CLIQ anchor against every competitor source.
  * Anchor PDP + image signature are fetched ONCE and shared across sources.
  */
-/**
- * A comparison's headline numbers, derived from its competitors: proven pairs
- * only (matching/proof.mjs). Re-derived
- * whenever a reviewer changes a pair: a rejected match that still counted as
- * "matched" put 24 unmatched products into a report's match rate.
- */
-export function summarize(anchorPrice, competitors) {
-  const prices = { tatacliq: anchorPrice };
-  for (const [n, m] of Object.entries(competitors)) if (isProven(m)) prices[n] = m.product.price;
-  const numeric = Object.entries(prices).filter(([, v]) => typeof v === 'number');
-  const cheapest = numeric.length ? numeric.reduce((a, b) => (b[1] < a[1] ? b : a)) : null;
-  return {
-    prices,
-    cheapest: cheapest ? { platform: cheapest[0], price: cheapest[1] } : null,
-    matchedCount: Object.values(competitors).filter(isProven).length,
-    reviewCount: Object.values(competitors).filter(needsReview).length,
-    outcome: outcomeOf(competitors),
-  };
-}
-
 export async function matchAnchor(anchorRaw, { minScore = 0.58, strictSku = true, patient = false } = {}) {
   const tStart = Date.now();
   const anchor = enrichAnchor(anchorRaw);

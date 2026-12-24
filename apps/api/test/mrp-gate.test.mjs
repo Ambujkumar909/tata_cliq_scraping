@@ -11,7 +11,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 process.env.CACHE_DIR = mkdtempSync(join(tmpdir(), 'pl-mrp-'));
-const { garmentProves, summarize } = await import('../src/matching/matcher.mjs');
+const { garmentProves } = await import('../src/matching/matcher.mjs');
+const { summarize } = await import('../src/matching/proof.mjs');
 const { recordVerdict, learnedThresholds, getVerdict } = await import('../src/matching/verdicts.mjs');
 
 test('same MRP proves at the gate; a different MRP needs 0.96', () => {
