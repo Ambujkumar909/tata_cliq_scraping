@@ -112,3 +112,15 @@ test('a product repeated on another sheet keeps that sheet, and its label names 
   await out.xlsx.load(await buildWorkbook([], { sheets: [{ name: 'Returns', rows: [{ ...row('MP000000000000001', 3), duplicateOf: 2, duplicateOfSheet: 'Data' }] }] }));
   assert.equal(out.getWorksheet('Returns').getCell('C2').value, 'Duplicate of Data row 2');
 });
+
+test('long codes that Excel rounded are pointed out in plain words, and the import still works', async () => {
+  const { parseSheet } = await import('../src/import/parse.mjs');
+  const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Sheet1');
+  ws.addRow(['listing_id', 'sku_code', 'price']);
+  for (let i = 0; i < 8; i++) ws.addRow([`MP00000000000000${i}`, 8905940000000 + (i > 4 ? 1234567 : 0), 100000]);
+  const r = await parseSheet(Buffer.from(await wb.xlsx.writeBuffer()), 'x.xlsx');
+  assert.deepEqual([r.total, r.warnings.length, r.warnings[0].column, r.warnings[0].cells], [8, 1, 'sku_code', 5]);
+  assert.match(r.warnings[0].message, /format the column as Text/);
+  const csv = await parseSheet(Buffer.from(['listing_id,sku_code', ...Array.from({ length: 6 }, (_, i) => `MP00000000000000${i},8.90594E+12`)].join('\n')), 'x.csv');
+  assert.deepEqual([csv.total, csv.warnings[0]?.cells], [6, 6]);
+});

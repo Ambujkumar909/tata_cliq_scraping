@@ -75,6 +75,7 @@ export const ROUTE_PERMISSIONS = {
   'GET /api/data-files/conflicts': 'catalog:read',
   'POST /api/data-files': 'import:run',
   'DELETE /api/data-files/:id': 'import:run',
+  'GET /api/automation': 'catalog:read',
   'GET /api/size-charts': 'catalog:read',
   'GET /api/size-charts/missing': 'catalog:read',
   'POST /api/size-charts/preview': 'catalog:compare',

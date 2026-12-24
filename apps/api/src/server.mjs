@@ -16,6 +16,8 @@ import exportRoutes from './routes/export.mjs';
 import importRoutes from './routes/import.mjs';
 import reviewRoutes from './routes/review.mjs';
 import sizeChartRoutes from './routes/size-charts.mjs';
+import automationRoutes from './routes/automation.mjs';
+import { startAutomation } from './auto/automation.mjs';
 import dataFileRoutes from './routes/data-files.mjs';
 import { importJobs } from './import/jobs.mjs';
 import { prewarmMyntra } from './sources/myntra.mjs';
@@ -142,6 +144,7 @@ export async function build() {
   app.register(reviewRoutes, { prefix: '/api' });
   app.register(sizeChartRoutes, { prefix: '/api' });
   app.register(dataFileRoutes, { prefix: '/api' });
+  app.register(automationRoutes, { prefix: '/api' });
   app.register(authRoutes, { prefix: '/api' });
   app.register(adminRoutes, { prefix: '/api' });
 
@@ -187,10 +190,12 @@ async function main() {
 `);
   }
 
+  const automation = await startAutomation();
   // Flush the pending comparison snapshot before the process goes away —
   // docker stop must not discard matches that were just paid for.
   for (const sig of ['SIGTERM', 'SIGINT']) {
     process.once(sig, async () => {
+      automation.stop();
       await app.close().catch(() => {});
       await persistence.close();
       process.exit(0);

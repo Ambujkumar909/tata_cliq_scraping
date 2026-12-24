@@ -19,6 +19,7 @@ import { matchAnchor } from '../matching/matcher.mjs';
 import { gatewayReadyIn } from '../sources/myntra.mjs';
 import { currentUser, asSystem } from '../auth/context.mjs';
 import { can } from '../auth/policy.mjs';
+import { completeness } from '../export/fields.mjs';
 import { isProven, notChecked, outcomeOf } from '../matching/proof.mjs';
 
 import { resolveOrFetchAnchor, anchorErrorMessage } from '../lib/anchor.mjs';
@@ -41,6 +42,7 @@ function recount(job) {
 // This many products in a row without an answer from one shop, and the run
 // pauses: going on would spend the sheet on a shop that is refusing.
 const PAUSE_AFTER = Number(process.env.IMPORT_PAUSE_AFTER || 25);
+const WAIT_H = [1, 2, 4];
 const SHOP = { myntra: 'Myntra', ajio: 'Ajio' };
 
 const newId = () =>
@@ -93,6 +95,7 @@ class ImportJobs {
       rowsScanned: parsed.rowsScanned,
       linksFound: parsed.linksFound,
       duplicates: parsed.duplicates,
+      warnings: parsed.warnings ?? [],
       total: parsed.total,
       done: 0,
       matched: 0,
@@ -165,6 +168,28 @@ class ImportJobs {
       this._persist(job);
     }
     return job;
+  }
+
+  /** An import is at work, so other background work waits. */
+  active() { return this.running.size > 0; }
+
+  /**
+   * A run that paused because a shop refused goes on by itself: after one, two
+   * and four hours it asks that shop again, and after that it finishes without
+   * it. The products it had no answer for say so, and are looked at again later.
+   */
+  retryPaused(now = Date.now()) {
+    for (const job of this.jobs.values()) {
+      if (job.status !== 'paused' || !job.pausedFor) continue;
+      const n = job.pauses ?? 1;
+      if (now < Date.parse(job.pausedAt ?? 0) + (WAIT_H[n - 1] ?? 0) * 3600_000) continue;
+      if (n > WAIT_H.length) job.goOnWithout = [...new Set([...(job.goOnWithout ?? []), job.pausedFor])];
+      job.pausedFor = null;
+      job.resumesAt = null;
+      job.status = 'queued';
+      job.note = null;
+      this.start(job.id);
+    }
   }
 
   /** Re-queue a stopped, paused or finished job for whatever has no answer yet. */
@@ -280,6 +305,8 @@ class ImportJobs {
       pending = pending.filter((i) => i.sweepIncomplete);
     }
     job.sweepIncomplete = job.items.filter((i) => i.sweepIncomplete).length;
+    // The run's closing count: what is filled in, and why the rest is not.
+    if (job.status === 'running') job.completeness = completeness(job.items.map((i) => store.getComparison(i.id)));
   }
 
   /** A shop that stopped answering pauses the run; the products it cost go back in the queue. */
@@ -292,7 +319,11 @@ class ImportJobs {
       for (const i of silent[shop]) { count(job, i.status, -1); job.done--; i.state = 'pending'; i.status = null; delete i.reasons; }
       job.status = 'paused';
       job.pausedFor = shop;
-      job.note = `Paused: ${SHOP[shop]} did not answer for ${PAUSE_AFTER} products in a row. Try again later, or resume to go on without it.`;
+      job.pausedAt = new Date().toISOString();
+      job.pauses = (job.pauses ?? 0) + 1;
+      const hours = WAIT_H[job.pauses - 1];
+      job.resumesAt = new Date(Date.now() + (hours ?? 0) * 3600_000).toISOString();
+      job.note = `Paused: ${SHOP[shop]} did not answer for ${PAUSE_AFTER} products in a row. ${hours ? `It tries again by itself in ${hours} ${hours === 1 ? 'hour' : 'hours'}` : 'It goes on without it in a minute'}, or resume now to go on without it.`;
       this._persist(job, true);
       return;
     }

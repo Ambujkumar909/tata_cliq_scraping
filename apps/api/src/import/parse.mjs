@@ -86,24 +86,50 @@ function rowCells(row) {
   return cells;
 }
 
+/**
+ * Excel keeps 15 digits of a number and shows long ones as 8.90594E+12, so a
+ * barcode or seller code saved as a number has lost its last digits. Nothing
+ * here depends on those columns, but whoever uses them next should know.
+ */
+const lostDigits = (v) => (typeof v === 'number' ? Number.isInteger(v) && v >= 1e11 && (v > 999_999_999_999_999 || v % 10_000 === 0) : /^\d(?:\.\d+)?E\+1[1-9]$/i.test(String(v ?? '').trim()));
+function roundedCodes(columns) {
+  return [...columns].filter(([, c]) => c.long >= 5 && c.lost / c.long >= 0.3).map(([i, c]) => {
+    const name = c.head ? `"${c.head}"` : `number ${i}`;
+    return { code: 'codes_rounded', column: c.head ?? String(i), cells: c.lost,
+      message: `Excel rounded the long numbers in the column ${name} (${c.lost.toLocaleString('en-IN')} cells), so those codes can no longer be trusted. This import is not affected: products are found by their Tata CLiQ listing ID. To keep such codes, format the column as Text before filling it.` };
+  });
+}
+function noteCell(columns, i, v, isHead) {
+  const c = columns.get(i) ?? columns.set(i, { head: null, long: 0, lost: 0 }).get(i);
+  if (isHead) { c.head = typeof v === 'string' ? v.trim().slice(0, 40) || null : null; return; }
+  if ((typeof v === 'number' && v >= 1e11) || (typeof v === 'string' && /^(?:\d{12,}|\d(?:\.\d+)?E\+1\d)$/i.test(v.trim()))) { c.long++; if (lostDigits(v)) c.lost++; }
+}
+
 async function parseXlsx(buffer) {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buffer);
   const rows = [];
+  const warnings = [];
   let scanned = 0;
   for (const ws of wb.worksheets) {
+    const columns = new Map();
+    let first = true;
     ws.eachRow({ includeEmpty: false }, (row, rowNumber) => {
       scanned++;
+      row.eachCell({ includeEmpty: false }, (cell, i) => noteCell(columns, i, cell.value, first));
+      first = false;
       const parsed = readRow(ws.name, rowNumber, rowCells(row));
       if (parsed) rows.push(parsed);
     });
+    warnings.push(...roundedCodes(columns));
   }
-  return { rows, scanned };
+  return { rows, scanned, warnings };
 }
 
 function parseCsv(buffer) {
   const text = buffer.toString('utf8');
   const rows = [];
+  const columns = new Map();
   let scanned = 0;
   text.split(/\r?\n/).forEach((line, i) => {
     if (!line.trim()) return;
@@ -111,12 +137,13 @@ function parseCsv(buffer) {
     // Split on commas outside quotes, then unquote.
     const cells = (line.match(/("([^"]|"")*"|[^,]*)(,|$)/g) || [])
       .map((c) => c.replace(/,$/, '').trim().replace(/^"|"$/g, '').replace(/""/g, '"'))
-      .filter(Boolean)
-      .map((text, column) => ({ column, text }));
+      .map((text, column) => ({ column, text }))
+      .filter((c) => c.text);
+    for (const c of cells) noteCell(columns, c.column, c.text, scanned === 1);
     const parsed = readRow('csv', i + 1, cells);
     if (parsed) rows.push(parsed);
   });
-  return { rows, scanned };
+  return { rows, scanned, warnings: roundedCodes(columns) };
 }
 
 /**
@@ -129,7 +156,7 @@ function parseCsv(buffer) {
  */
 export async function parseSheet(buffer, filename = '') {
   const isCsv = /\.csv$/i.test(filename);
-  const { rows, scanned } = isCsv ? parseCsv(buffer) : await parseXlsx(buffer);
+  const { rows, scanned, warnings } = isCsv ? parseCsv(buffer) : await parseXlsx(buffer);
 
   const byId = new Map();
   let duplicates = 0;
@@ -152,6 +179,7 @@ export async function parseSheet(buffer, filename = '') {
     linksFound: rows.length,
     duplicates,
     total: items.length,
+    warnings,
     withHints: items.filter((i) => Object.keys(i.hints).length).length,
     items,
   };
