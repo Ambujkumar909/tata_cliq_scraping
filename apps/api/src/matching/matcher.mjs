@@ -579,7 +579,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
   const earlyQuery = pages.map((p) => p.q).join(' | ');
   if (!candidates.length) return { status: 'no_results', ...incomplete(), query: earlyQuery, total: 0, searchOk: searchOk(), timing: { ...sweepStats } };
 
-  if (!survivors.length) {
+  const refusedByText = () => {
     const near = gated[0];
     return {
       status: 'no_match',
@@ -593,7 +593,10 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
         ? { brand: near.c.brand, title: near.c.title, price: near.c.price, reasons: near.g.reasons }
         : null,
     };
-  }
+  };
+  // Every listing fails a title rule. The photo rescue below is still owed to
+  // them: returning here lost each real pair whose title was the only one found.
+  if (!survivors.length && !anchorCtx.garment?.size) return refusedByText();
 
   // ── Layer 3a: cheap ranking (no network) ────────────────────
   const rank = async (list) => (
@@ -885,6 +888,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
   }
   const query = pages.map((p) => p.q).join(' | ');
 
+  if (!result && !scored.length) return refusedByText();
   if (!result) {
     const c = scored[0];
     return {
