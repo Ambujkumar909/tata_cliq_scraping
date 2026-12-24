@@ -83,3 +83,13 @@ test('hiding each chart and working it out again finds the wrong ones', () => {
   assert.equal(wrong.length, 1);
   assert.deepEqual([wrong[0].off, wrong[0].of], [1, 2]);
 });
+
+test('hip, waist and length for jeans, and ages for children, come through for every size, in stock or not', async () => {
+  const { extractSizeGuide } = await import('../src/sources/myntra.mjs');
+  const row = (label, m, available = true) => ({ label, available, measurements: Object.entries(m).map(([name, value]) => ({ name, value: String(value), unit: 'Inches', measurementType: 'GARMENT' })) });
+  const jeans = extractSizeGuide({ sizes: [row('30', { Waist: 31, Hip: 38, 'Outseam Length': 41 }), row('32', { Waist: 33, Hip: 40, 'Outseam Length': 41.5 }, false)] });
+  const c = ajioChartOf(product({ brand: 'Den', title: 'Men Bootcut Jeans', myntra: jeans }));
+  assert.deepEqual(c.sizes.map((s) => [s.size, s.measurements.map((m) => m.name)]), [['30', ['Waist', 'Hip', 'Outseam']], ['32', ['Waist', 'Hip', 'Outseam']]]);
+  const dress = extractSizeGuide({ sizes: [row('11-12Y', { Chest: 32, Waist: 28, Length: 36 }), row('3-4Y', { Chest: 23, Waist: 22, Length: 24 }, false)] });
+  assert.deepEqual(ajioChartOf(product({ brand: 'Kid', title: 'Girls A-Line Dress', gender: 'girls', myntra: dress })).sizes.map((s) => s.size), ['3-4Y', '11-12Y'], 'youngest first');
+});

@@ -8,9 +8,10 @@ Competitive price intelligence for Tata CLiQ. Give it a Tata CLiQ product and it
 
 - **Exact product matching.** A pair counts as proven only when the garment in the photos matches too, not just the title.
 - **Paste a link or upload a sheet.** One product at a time, or thousands of links from an Excel or CSV file.
-- **Review queue.** Pairs that are too close to call go to a person, and their decision is remembered.
+- **One review list.** Pairs too close to call, sources that disagree and missing size charts go to a person, and the answer is remembered.
 - **Full comparison report.** Price, offers, specifications, content, sizes and size charts, side by side.
-- **Size charts lined up.** Tata CLiQ's and Myntra's charts are read automatically. Ajio's is pasted in from the product page, and one chart serves every product of the same brand, gender, category and fit.
+- **Size charts lined up.** Tata CLiQ's and Myntra's charts are read automatically. For an Ajio listing, the chart comes from the same product on Myntra or the brand's other Myntra listings, always labelled with its source.
+- **Runs by itself.** Upload a file once and the finished Excel follows. Prices, matches and charts are refreshed daily, and only doubtful items wait for a person.
 - **Files from brands and data suppliers.** Fabric, fit, wash care and size charts from a brand's form, prices and stock from a supplier's file. Every row is checked and nothing is overwritten silently.
 - **Fast lists.** Filter, sort and count over 10,000 products.
 - **Excel and PDF exports.** Import results can also be written into a seller catalogue template.
@@ -89,6 +90,7 @@ The main limits, all set in `apps/api/src/matching/matcher.mjs` and `apps/api/sr
 - Every price keeps its shop or file and the time it was read. After `PRICE_MAX_AGE_HOURS` it is shown as out of date.
 - The newest reading is shown. When two current sources disagree, the product is flagged for a person with both values.
 - A file never turns an unproven pair into a match.
+- Every empty value has a reason, such as "Ajio's search does not give it". Fabric, fit and wash care of the same product on Myntra fill Ajio's gap with that source named, and are counted apart.
 
 ### New categories
 
@@ -123,6 +125,7 @@ From `apps/api`:
 npm run accuracy                                   # score the two labelled runs above
 npm run accuracy -- --sheet 100 check.xlsx         # 100 random saved products, for a person to check
 npm run accuracy -- --check check.xlsx             # score the filled sheet: matches, prices, MRP, sizes, fabric, charts
+npm run accuracy -- --charts                       # size charts for Ajio products: share by route, and how right the brand route is
 npm run accuracy -- --coverage                     # how much is filled in and current
 npm run accuracy -- --rerun                        # match the held-out products again with today's engine and score them
 ```
@@ -204,6 +207,11 @@ The settings you are most likely to change. `.env.example` explains the rest.
 | `RECENT_TTL_HOURS` | 48 | How long a pasted product stays in the recent list. 0 turns it off |
 | `IMPORT_CONCURRENCY` | 4 | Products compared at the same time in an import |
 | `IMPORT_PAUSE_AFTER` | 25 | An import pauses when one shop does not answer for this many products in a row |
+| `AUTOMATION` | `on` | The daily refresh of prices, matches and charts. `off` turns it off |
+| `AUTOMATION_EVERY_HOURS` | 24 | How often each automatic job runs |
+| `AUTOMATION_MAX_PRODUCTS` | 1000 | Most products one automatic run reads |
+| `AUTOMATION_RECHECK_DAYS` | 7 | How long a product without a match waits before it is searched again |
+| `AUTOMATION_PAUSE_AFTER` | 5 | An automatic job pauses when one shop does not answer for this many products in a row |
 | `IMPORT_MAX_ROWS` | 20000 | Largest sheet accepted |
 | `IMPORT_JOB_TTL_HOURS` | 720 | How long finished imports are kept |
 | `EXPORT_TEMPLATE` | none | Path to a seller catalogue template for import downloads |
@@ -229,16 +237,39 @@ A comparison is saved and shown again instead of being rebuilt. After `PRICE_REF
 - Upload an `.xlsx`, `.xlsm` or `.csv`. Every cell of every sheet is searched for CLiQ links or product ids, so no fixed layout is needed.
 - You see what was found before anything runs.
 - The import runs in the background, is saved as it goes, and carries on after a restart.
-- It pauses and says so when a shop stops answering. Resuming goes on without that shop, and those products stay "not checked".
+- It pauses and says so when a shop stops answering. It asks again by itself after one, two and four hours, then finishes without that shop. Those products stay "not checked" and the automatic refresh asks again later. Resuming by hand goes on without the shop at once.
+- It ends with a count of what is filled in and what is missing, per site and field.
+- Long codes that Excel rounded are pointed out. They are never used for matching.
 - A Myntra or Ajio link on the same row is used as a hint. It is looked at first and still has to pass the checks.
 - The Excel keeps one output sheet per uploaded sheet and one row per uploaded row. Repeats and unavailable products are marked.
 - Add `fresh=1` to the import call to run the engine again instead of reusing saved comparisons.
 
 Time depends on the shops. The saved September runs took a typical 45 to 71 seconds per new product, three at a time, so a large sheet of new products takes hours.
 
-### Ajio size charts
+### Automatic refresh
 
-`/size-charts/missing` lists the charts to add, the one that completes the most products first. Open the product page, copy the chart and paste it. PriceLens shows what it read, asks for the unit or for garment or body measurements if the chart doesn't say, and saves on confirmation. Values that cannot be right are refused. Charts that disagree are flagged and stop being shared.
+Three jobs run by themselves while the API is up, one product at a time and never beside an import:
+
+| Job | What it reads again |
+|---|---|
+| `prices` | Products with a match whose price is out of date |
+| `matches` | Products a shop did not answer for, and products without a match for a week |
+| `charts` | Products whose Myntra page, the source of the size chart, could not be read |
+
+When a shop refuses, the job stops, keeps the earlier answers with their dates, and asks again after 1, 2, 4, 8 and 24 hours. `GET /automation` shows each job's last and next run.
+
+### Size charts for Ajio listings
+
+Ajio's own chart is on a page that refuses the engine, so the first of these is used:
+
+1. **Ajio's own chart**, when one was pasted in or came in a brand's file.
+2. **The same product on Myntra.** Both listings must be proven to be this product.
+3. **The brand's chart**, from at least three Myntra listings of the same brand, gender, category and fit that agree within 1 cm on every number shown. Garment and body measurements are kept apart, and a product whose fit is not known gets none.
+4. **Missing:** it goes to the review list.
+
+Routes 2 and 3 say how the garment is measured, not what Ajio publishes. They are shown with their source, never as Ajio's chart, and never used to report a size difference.
+
+`/size-charts/missing` lists the charts still to add. Paste one from the product page: PriceLens shows what it read, asks what the chart doesn't say, and saves on confirmation.
 
 ### Files from brands and suppliers
 
@@ -254,9 +285,11 @@ A supplier's rows need the date and time they were read. Dates that could be rea
 |---|---|
 | `Summary` | Filters used, coverage, price position, and results by category, gender and brand |
 | `Comparison` | One row per product: prices, sizes, position, recommendation, notes on the data and links |
-| `Size Charts` | Each size and measurement beside its proven matches, with the difference |
+| `Details` | For imports: every value on each site, its source, or the reason it is empty |
+| `Size Charts` | Each size and measurement beside its proven matches, with the difference, and the chart to use for the Ajio listing |
+| `Filled and missing` | For imports: how many values are filled in or missing, per site and field, and why |
 
-Only proven matches show a price. Other cells say why they are empty, such as "Waiting for review", "Not listed" or "Not fully checked". The PDF uses the same filters and rows.
+Only proven matches show a price. Other cells say why they are empty, such as "Waiting for review", "No match found" or "Not fully checked". The PDF uses the same filters and rows.
 
 ## API
 
@@ -268,7 +301,8 @@ All routes sit under `/api` and need a signed-in session, apart from health and 
 | **Lists** | `GET /browse` (filters, sorting, counts) · `GET /reports` · `GET /recent` · `DELETE /recent/:id` · `GET /brands` · `GET /stats` · `GET /insights` |
 | **Size charts** | `GET /products/:id/size-chart` · `GET /size-charts` · `GET /size-charts/missing` · `POST /size-charts/preview` · `POST /size-charts` · `DELETE /size-charts/:id` |
 | **Data files** | `GET /data-files/template.xlsx` · `POST /data-files` (`?confirm=true`) · `GET /data-files` · `GET /data-files/conflicts` · `DELETE /data-files/:id` |
-| **Review** | `GET /review` · `POST /review/verdict` · `GET /review/verdicts` |
+| **Automatic work** | `GET /automation` |
+| **Review** | `GET /review/items` · `POST /review/items/answer` · `GET /review` · `POST /review/verdict` · `GET /review/verdicts` |
 | **Imports** | `GET /import/template.xlsx` · `POST /import` (`?dryRun=true`, `?fresh=1`) · `GET /import` · `GET /import/:id` · `POST /import/:id/cancel` · `/resume` · `GET /import/:id/export.xlsx` (`?format=pricelens`) |
 | **Exports** | `GET /export/facets` · `/preview` · `/comparisons.xlsx` · `/comparisons.pdf` |
 | **Account** | `/auth/*`: setup, login, two-factor, password, reset, sessions |
@@ -316,7 +350,8 @@ node scripts/stress-import.mjs 10000  # a whole 10,000-product import with a cra
 ## Known limits
 
 - **Price freshness:** shop search answers are reused for up to 12 hours. The price keeps the time it was really read, and **Refresh live** reads it again.
-- **Ajio's sizes, stock and fabric** are not in its search results. They stay missing until a file or a person brings them in.
+- **Ajio's sizes and stock** are not in its search results. They stay missing until a file or a person brings them in. Fabric, fit and wash care come from the same product on Myntra where there is one.
+- **Brand size charts** have not been checked against real charts yet. `npm run accuracy -- --charts` does it on your saved results.
 - **One server process:** products, jobs and matches are held in memory, so run a single copy of the API.
 - **Outside changes:** the shops' web addresses used here are undocumented and can change or refuse requests at any time.
 - **No public barcode:** the shops don't publish one, so some pairs can't be proven either way.
