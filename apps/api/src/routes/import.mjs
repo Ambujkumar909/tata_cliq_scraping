@@ -164,8 +164,9 @@ export default async function importRoutes(fastify) {
       // Compared, saved, but outside this user's brands/categories: the row
       // stays (one row per uploaded row) and says so, with no data.
       const hidden = compared && !cmp && store.comparisons.has(item.id);
-      if (!cmp && !hidden && item.status !== 'error') continue; // still pending, or its report has expired
-      const row = { ...(cmp ? toExportRow(cmp) : { ...unavailableRow(item), ...(hidden ? { title: 'Outside your access', brand: null } : {}) }), id: item.id };
+      // Every uploaded row is answered, also one with nothing to show yet.
+      const why = item.status === 'error' ? undefined : hidden ? 'Outside your access' : compared ? 'Result no longer saved, run it again' : 'Not checked yet';
+      const row = { ...(cmp ? toExportRow(cmp) : unavailableRow(hidden ? { id: item.id } : item, why)), id: item.id };
       // Each uploaded row goes back to its own sheet. Jobs saved before rows
       // carried their sheet hold bare row numbers: those are the item's sheet.
       const refs = (item.sourceRows?.length ? item.sourceRows : [item.row]).map((s) => (typeof s === 'object' ? s : { sheet: item.sheet, row: s }));

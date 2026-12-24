@@ -21,14 +21,22 @@ import { currentUser, asSystem } from '../auth/context.mjs';
 import { can } from '../auth/policy.mjs';
 import { isProven, notChecked, outcomeOf } from '../matching/proof.mjs';
 
-const RETRY_BUDGET_MS = Number(process.env.SWEEP_RETRY_BUDGET_MIN || 20) * 60 * 1000;
 import { resolveOrFetchAnchor, anchorErrorMessage } from '../lib/anchor.mjs';
 import { persistence } from '../cache/persistence.mjs';
 import { config } from '../config.mjs';
 
+const RETRY_BUDGET_MS = Number(process.env.SWEEP_RETRY_BUDGET_MIN || 20) * 60 * 1000;
+
 // The counter each result adds to. Together with `failed` they add up to `done`.
 const COUNTER = { matched: 'matched', review: 'review', no_match: 'noMatch', not_checked: 'notChecked' };
 const count = (job, status, by) => { const k = COUNTER[status]; if (k) job[k] = (job[k] ?? 0) + by; };
+
+/** The totals, from the results themselves: a crash can fall between a result and its count. */
+function recount(job) {
+  for (const k of [...Object.values(COUNTER), 'failed']) job[k] = 0;
+  for (const i of job.items) { count(job, i.status, 1); if (i.status === 'error') job.failed++; }
+  job.done = job.items.filter((i) => i.state !== 'pending').length;
+}
 
 // This many products in a row without an answer from one shop, and the run
 // pauses: going on would spend the sheet on a shop that is refusing.
@@ -58,10 +66,11 @@ class ImportJobs {
   /** Replay saved jobs, and restart anything the last process died mid-way. */
   async init() {
     for (const job of await persistence.loadJobs()) this.jobs.set(job.id, job);
-    const stalled = [...this.jobs.values()].filter((j) => j.status === 'running');
+    const stalled = [...this.jobs.values()].filter((j) => j.status === 'running' || j.status === 'queued');
     for (const job of stalled) {
       job.status = 'queued';
-      job.note = 'Resumed after an API restart.';
+      job.note = 'Continued after a restart.';
+      recount(job);
       this.start(job.id);
     }
     if (this.jobs.size) {

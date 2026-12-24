@@ -190,13 +190,13 @@ export function sizesOf(cmp) {
  * Export row for an imported product Tata CLIQ did not serve (delisted, or
  * unreadable): listed so every input row is answered, with nothing to compare.
  */
-export function unavailableRow(item) {
+export function unavailableRow(item, why = 'Not available on Tata CLIQ') {
   return {
     id: item.id,
     brand: item.brand ?? null,
-    title: item.title ?? 'Not available on Tata CLIQ',
+    title: item.title ?? why,
     competitors: Object.fromEntries(PLATFORMS.map(({ key }) => [key, {}])),
-    position: 'Not available',
+    position: why === 'Not available on Tata CLIQ' ? 'Not available' : why,
     unavailable: true,
   };
 }

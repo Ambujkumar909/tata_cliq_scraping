@@ -141,20 +141,31 @@ class Persistence {
     }
   }
 
-  /** Debounced so a batch match writes once, not once per product. */
+  /**
+   * Debounced so a batch match writes once, not once per product. The file is
+   * written whole, so with thousands of results the wait grows with the time a
+   * write takes: saving never uses more than about a tenth of the run.
+   */
   _scheduleFlush() {
     if (this.flushTimer) return;
     this.flushTimer = setTimeout(() => {
       this.flushTimer = null;
       this.flush().catch((err) => console.warn('[cache] snapshot write failed:', err.message));
-    }, 2000);
+    }, Math.max(2000, (this.flushMs ?? 0) * 10));
     this.flushTimer.unref?.();
   }
 
-  async flush() {
+  /** One write at a time: two of them share a temporary file, and the slower would leave half of each. */
+  flush() {
+    this._writing = (this._writing ?? Promise.resolve()).catch(() => {}).then(() => this._write());
+    return this._writing;
+  }
+
+  async _write() {
     if (this.backend !== 'file') return;
     if (!this.snapshot.size && !this.anchors.size && !this.recents.size && !this.jobs.size) return;
     await mkdir(CACHE_DIR, { recursive: true });
+    const t0 = Date.now();
     const body = JSON.stringify({
       fingerprint: fingerprint(),
       savedAt: new Date().toISOString(),
@@ -164,6 +175,7 @@ class Persistence {
       jobs: Object.fromEntries(this.jobs),
     });
     await writeDurable(SNAPSHOT, body);
+    this.flushMs = Date.now() - t0;
   }
 
   // ── Comparisons ────────────────────────────────────────────────
@@ -198,10 +210,11 @@ class Persistence {
 
   /**
    * Warm the in-memory store on boot so the catalog grid shows its comparison
-   * badges immediately. Bounded: the dashboard only needs the working set, and
-   * anything missed is still served by load() on the individual product route.
+   * badges immediately. Bounded, but never under the largest import: lists,
+   * counts and an import's Excel are read from memory, so a result left out
+   * here would be missing from all of them.
    */
-  async hydrate({ limit = 5000 } = {}) {
+  async hydrate({ limit = Math.max(5000, config.importMaxRows * 2) } = {}) {
     const out = [];
     if (this.backend === 'redis') {
       try {

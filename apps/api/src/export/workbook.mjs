@@ -495,7 +495,7 @@ export async function buildWorkbook(rows, { filters = {}, ttlHours = 168, sheets
   // The summary counts products, not uploaded rows: repeats are left out.
   const listed = (sheets ? sheets.flatMap((s) => s.rows) : rows).filter((r) => !r.duplicateOf);
   const compared = listed.filter((r) => !r.unavailable);
-  const meta = { generatedAt: new Date().toISOString(), ttlHours, unavailable: listed.length - compared.length,
+  const meta = { generatedAt: new Date().toISOString(), ttlHours, unavailable: listed.filter((r) => r.unavailable && r.position === 'Not available').length,
     duplicates: sheets ? sheets.reduce((n, s) => n + s.rows.filter((r) => r.duplicateOf).length, 0) : 0 };
 
   writeSummarySheet(wb, compared, filters, meta);

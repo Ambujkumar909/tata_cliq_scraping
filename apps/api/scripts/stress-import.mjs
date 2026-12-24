@@ -1,151 +1,129 @@
 /**
- * Scale test for the bulk importer at 10,000 links.
- *
- * Does NOT scrape 10k products (that is ~4.5 hours of real traffic). It proves
- * the plumbing that scale actually stresses: workbook parsing, job creation,
- * the size and latency of a persisted 10k job document, poll-response size
- * while the job is huge, and the export path.
+ * A 10,000-product import from upload to Excel, with one crash in the middle.
  *
  *   node scripts/stress-import.mjs [rows]
+ *
+ * The shops are stand-ins inside this process: no request leaves the machine.
+ * Their made-up answers cover every kind of result, so the run can check that
+ * each product ends with exactly one, the right one. It measures the software
+ * around the matching (the queue, the saved state, the summary, the Excel).
+ * How long a real run takes is up to the shops.
  */
-import ExcelJS from 'exceljs';
-import Fastify from 'fastify';
-import { store } from '../src/store.mjs';
-import { persistence } from '../src/cache/persistence.mjs';
-import { parseSheet } from '../src/import/parse.mjs';
-import { importJobs } from '../src/import/jobs.mjs';
-import importRoutes from '../src/routes/import.mjs';
-import { buildTemplate } from '../src/import/template.mjs';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROWS = Number(process.argv[2] || 10000);
-let failures = 0;
-const ok = (label, cond, extra = '') => {
-  if (!cond) failures++;
-  console.log(`  ${cond ? '✅' : '❌'} ${label}${extra ? ` — ${extra}` : ''}`);
+const ROWS = Math.max(200, Number(process.argv[2]) || 10_000);
+const PHASE = process.argv[3];
+const HEAD = 'https://www.tatacliq.com/p-';
+const idOf = (i) => `MP${String(900_000_000_000 + i).padStart(15, '0')}`;
+/** What the made-up shops do with product i, and the one result it must end with. */
+const KINDS = ['matched', 'matched', 'matched', 'matched', 'review', 'no_match', 'no_match', 'error', 'not_checked', 'matched'];
+const kindOf = (i) => KINDS[i % KINDS.length];
+
+if (!PHASE) {
+  const dir = mkdtempSync(join(tmpdir(), 'pricelens-stress-'));
+  const env = { ...process.env, CACHE_DIR: dir, CATALOG_DIR: dir, REDIS_URL: '', PACE_RATE: '100000', PACE_BURST: '100000', PACE_MIN_GAP: '0', PACE_JITTER: '1',
+    GARMENT_VERIFY: 'false', SWEEP_RETRY_BUDGET_MIN: '0.02', IMPORT_CONCURRENCY: '100', FETCH_RETRIES: '0', LOG_LEVEL: 'error' };
+  // A reviewer's SAME stands for the photo proof, which needs real photos.
+  writeFileSync(join(dir, 'verdicts.json'), JSON.stringify(Array.from({ length: ROWS }, (_, i) => i).filter((i) => kindOf(i) === 'matched')
+    .map((i) => ({ cliqId: idOf(i), platform: 'ajio', candidateId: `${460_000_000 + i}001`, listing: `${460_000_000 + i}_blue`, verdict: 'same', at: new Date().toISOString() }))));
+  const run = (phase) => new Promise((done) => {
+    const p = spawn(process.execPath, [fileURLToPath(import.meta.url), String(ROWS), phase], { env, stdio: ['ignore', 'inherit', 'inherit'] });
+    p.on('exit', (code, signal) => done({ code, signal }));
+  });
+  console.log(`${ROWS.toLocaleString('en-IN')} products`);
+  const crash = await run('crash');
+  const finish = await run('finish');
+  const reopen = await run('reopen');
+  rmSync(dir, { recursive: true, force: true });
+  const ok = crash.signal === 'SIGKILL' && finish.code === 0 && reopen.code === 0;
+  console.log(ok ? '\nPassed' : '\nFailed');
+  process.exit(ok ? 0 : 1);
+}
+
+// ── The stand-in shops ────────────────────────────────────────
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+const NOTHING = '<script>window.__myx = {"searchData":{"results":{"totalCount":0,"products":[]}}}</script>';
+globalThis.fetch = async (input) => {
+  const u = String(input?.url ?? input), host = new URL(u).hostname;
+  if (host.endsWith('tatacliq.com')) {
+    if (u.includes('/sizeGuide')) return json({ status: 'fail' });
+    const id = /mp(\d{12,})/i.exec(u)?.[1];
+    if (!id) return json({}, 404);
+    const i = Number(id) - 900_000_000_000;
+    if (kindOf(i) === 'error') return json({ status: 'FAILURE' }, 404);
+    return json({ productName: `Style${i} Blue Shirt`, brandName: 'Acme', productColor: 'Blue', mrpPrice: { doubleValue: 2000 }, winningSellerPrice: { doubleValue: 1000 + (i % 500) }, categoryHierarchy: [{ category_name: "Men's Clothing" }], galleryImagesList: [], seo: {} });
+  }
+  const i = Number(/style(\d+)/i.exec(decodeURIComponent(u))?.[1] ?? NaN);
+  if (host.endsWith('ajio.com')) {
+    if (kindOf(i) === 'not_checked') throw new Error('stand-in: no answer');
+    const has = Number.isFinite(i) && ['matched', 'review'].includes(kindOf(i));
+    return json({ pagination: { totalCount: has ? 1 : 0, totalPages: 1 }, products: has ? [{ code: `${460_000_000 + i}001`, brandName: 'Acme', name: `Style${i} Shirt`, segmentNameText: 'Men', brickNameText: 'Shirts',
+      wasPriceData: { value: 2000 }, price: { value: 900 }, url: `/acme/p/${460_000_000 + i}_blue`, fnlColorVariantData: { colorGroup: `${460_000_000 + i}_blue` } }] : [] });
+  }
+  if (host.endsWith('myntra.com')) return u.includes('/gateway/') ? json({ totalCount: 0, products: [], hasNextPage: false }) : new Response(NOTHING);
+  return new Response('', { status: 404 });
 };
-const mb = (n) => `${(n / 1024 / 1024).toFixed(1)} MB`;
-const heap = () => process.memoryUsage().heapUsed;
 
-await store.load();
-const app = Fastify({ bodyLimit: 64 * 1024 * 1024 });
-for (const t of ['application/octet-stream', 'text/csv']) {
-  app.addContentTypeParser(t, { parseAs: 'buffer' }, (_r, b, d) => d(null, b));
-}
-app.register(importRoutes, { prefix: '/api' });
-await app.ready();
+// ── The run itself ────────────────────────────────────────────
+const { store } = await import('../src/store.mjs');
+const { importJobs } = await import('../src/import/jobs.mjs');
+const { parseSheet } = await import('../src/import/parse.mjs');
+const { toExportRow, unavailableRow } = await import('../src/export/rows.mjs');
+const { buildWorkbook } = await import('../src/export/workbook.mjs');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const seconds = (t) => `${((Date.now() - t) / 1000).toFixed(1)} s`;
+let peak = 0;
+const mem = setInterval(() => { peak = Math.max(peak, process.memoryUsage().rss); }, 100);
+let failed = 0;
+const check = (label, ok, more = '') => { if (!ok) failed++; console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${label}${more ? `: ${more}` : ''}`); };
 
-// ── Build a realistic 10k sheet ───────────────────────────────────
-console.log(`\n=== 1. Generating a ${ROWS.toLocaleString('en-IN')}-row workbook ===`);
 let t = Date.now();
-const wb = new ExcelJS.Workbook();
-const ws = wb.addWorksheet('Products');
-ws.addRow(['#', 'Product', 'CLIQ link', 'Myntra', 'Notes']);
-const real = store.products.map((p) => p.id);
-for (let i = 0; i < ROWS; i++) {
-  // Mostly synthetic ids (they resolve to 404 fast, which is the interesting
-  // failure path at scale), salted with real catalog ids and duplicates.
-  const id =
-    i % 50 === 0 ? real[i % real.length]
-    : i % 97 === 0 ? real[0] // deliberate duplicates
-    : `MP${String(100000000000 + i).padStart(15, '0')}`;
-  ws.addRow([
-    i + 1,
-    `Example product ${i + 1}`,
-    `https://www.tatacliq.com/some-slug-${i}/p-${id.toLowerCase()}`,
-    i % 11 === 0 ? 'https://www.myntra.com/tshirts/x/y/32409751/buy' : '',
-    'lorem ipsum notes column that should be ignored entirely',
-  ]);
+await store.load();
+await importJobs.init();
+
+if (PHASE === 'crash') {
+  const parsed = await parseSheet(Buffer.from(['Product link', ...Array.from({ length: ROWS }, (_, i) => `${HEAD}${idOf(i).toLowerCase()}`)].join('\n')), 'stress.csv');
+  check('every row read', parsed.total === ROWS, `${parsed.total}`);
+  const job = importJobs.create({ filename: 'stress.csv', parsed });
+  t = Date.now();
+  importJobs.start(job.id);
+  while (job.done < ROWS * 0.4) await wait(20);
+  console.log(`  ${job.done} done in ${seconds(t)}, memory ${Math.round(peak / 1048576)} MB. Stopping the process now, without warning.`);
+  process.kill(process.pid, 'SIGKILL');
 }
-const buf = Buffer.from(await wb.xlsx.writeBuffer());
-console.log(`  built in ${((Date.now() - t) / 1000).toFixed(1)}s · file ${mb(buf.length)}`);
-ok('file within the upload limit', buf.length < 25 * 1024 * 1024, mb(buf.length));
 
-// ── Parse ─────────────────────────────────────────────────────────
-console.log('\n=== 2. Parsing ===');
-const h0 = heap();
+const [job] = importJobs.jobs.values();
+if (PHASE === 'reopen') {
+  check('after another restart every result is still there', job.items.every((i) => i.status === 'error' || store.getComparison(i.id)), `${store.comparisons.size} comparisons`);
+  process.exit(failed ? 1 : 0);
+}
+const kept = job.items.filter((i) => i.state !== 'pending').length;
+console.log(`  started again in ${seconds(t)}`);
+check('the run went on by itself', job.status === 'running', `${kept} results were already saved`);
 t = Date.now();
-const parsed = await parseSheet(buf, 'stress.xlsx');
-const parseMs = Date.now() - t;
-console.log(`  parsed in ${(parseMs / 1000).toFixed(1)}s · heap +${mb(heap() - h0)}`);
-ok('parse completes well under a minute', parseMs < 60000, `${(parseMs / 1000).toFixed(1)}s`);
-ok('every row scanned', parsed.rowsScanned === ROWS + 1, `${parsed.rowsScanned}`);
-ok('duplicates collapsed', parsed.duplicates > 0 && parsed.total < parsed.linksFound,
-  `${parsed.linksFound} links → ${parsed.total} unique (${parsed.duplicates} dupes)`);
-ok('competitor hints captured', parsed.withHints > 0, `${parsed.withHints}`);
-ok('notes column did not create products', parsed.total <= ROWS);
+while (importJobs.running.size) await wait(50);
+console.log(`  finished the rest in ${seconds(t)}`);
 
-// ── Upload path ───────────────────────────────────────────────────
-console.log('\n=== 3. Upload + dry run ===');
+const totals = {};
+for (const i of job.items) totals[i.status] = (totals[i.status] ?? 0) + 1;
+const expected = {};
+for (let i = 0; i < ROWS; i++) expected[kindOf(i)] = (expected[kindOf(i)] ?? 0) + 1;
+check('the run is finished', job.status === 'done', job.status);
+check('no product is lost or repeated', job.items.length === ROWS && new Set(job.items.map((i) => i.id)).size === ROWS);
+check('each product has its one right result', job.items.every((x, i) => x.status === kindOf(i)), JSON.stringify(totals));
+check('the summary adds up', job.done === ROWS && job.matched + job.review + job.noMatch + job.notChecked + job.failed === ROWS
+  && job.matched === expected.matched && job.notChecked === expected.not_checked, `${job.matched} matched, ${job.review} to review, ${job.noMatch} not sold there, ${job.notChecked} not checked, ${job.failed} not on Tata CLiQ`);
+check('every compared product kept its comparison', job.items.every((i) => i.status === 'error' || store.getComparison(i.id)));
 t = Date.now();
-const dry = await app.inject({
-  method: 'POST',
-  url: '/api/import?filename=stress.xlsx&dryRun=true',
-  headers: { 'content-type': 'application/octet-stream' },
-  payload: buf,
-});
-ok('dry run succeeds', dry.statusCode === 200, `${((Date.now() - t) / 1000).toFixed(1)}s`);
-ok('dry-run payload stays small', dry.rawPayload.length < 20000, `${dry.rawPayload.length} bytes`);
-
-// ── Job document at scale ─────────────────────────────────────────
-console.log('\n=== 4. Job document ===');
-const job = importJobs.create({ filename: 'stress.xlsx', parsed });
-const docBytes = Buffer.byteLength(JSON.stringify(job));
-console.log(`  ${job.total.toLocaleString('en-IN')} items · serialised ${mb(docBytes)}`);
-ok('job doc well under the Redis value limit', docBytes < 64 * 1024 * 1024, mb(docBytes));
-
-t = Date.now();
-await persistence.saveJob(job, true);
-const saveMs = Date.now() - t;
-console.log(`  persisted in ${saveMs}ms`);
-ok('a checkpoint write is fast', saveMs < 3000, `${saveMs}ms`);
-
-// ── Poll latency while the job is huge ────────────────────────────
-console.log('\n=== 5. Progress polling ===');
-t = Date.now();
-const poll = await app.inject(`/api/import/${job.id}`);
-const pollMs = Date.now() - t;
-ok('poll responds fast', pollMs < 500, `${pollMs}ms`);
-ok('poll payload is tiny (items stripped)', poll.rawPayload.length < 2000,
-  `${poll.rawPayload.length} bytes for a ${job.total.toLocaleString('en-IN')}-row job`);
-ok('poll reports the full total', poll.json().total === parsed.total);
-
-const paged = await app.inject(`/api/import/${job.id}?items=true&pageSize=50`);
-ok('rows paginate rather than dumping 10k', paged.json().rows.items.length === 50,
-  `${paged.rawPayload.length} bytes/page`);
-
-// ── A slice of real processing, then cancel ───────────────────────
-console.log('\n=== 6. Live processing (short slice, then cancel) ===');
-importJobs.start(job.id);
-await new Promise((r) => setTimeout(r, 20000));
-const mid = (await app.inject(`/api/import/${job.id}`)).json();
-console.log(`  ${mid.done} rows in 20s · ${mid.matched} matched · ${mid.failed} failed · eta ${mid.etaSeconds}s`);
-ok('work is actually progressing', mid.done > 0, `${mid.done} rows`);
-ok('bad ids fail fast rather than hanging', mid.failed > 0, `${mid.failed} failed`);
-ok('ETA is projected for the full run', mid.etaSeconds > 0, `${Math.round(mid.etaSeconds / 60)} min`);
-
-importJobs.cancel(job.id);
-await new Promise((r) => setTimeout(r, 3000));
-const stopped = (await app.inject(`/api/import/${job.id}`)).json();
-ok('cancel takes effect promptly', stopped.status === 'cancelled', stopped.status);
-ok('remaining work is still queued for resume', stopped.remaining > 0,
-  `${stopped.remaining.toLocaleString('en-IN')} left`);
-
-const rate = mid.done / 20;
-console.log(`\n  measured ${rate.toFixed(1)} rows/sec → ${ROWS.toLocaleString('en-IN')} rows ≈ ` +
-  `${(ROWS / rate / 60).toFixed(0)} min (mostly 404s here; real products are slower)`);
-
-// ── Template ──────────────────────────────────────────────────────
-console.log('\n=== 7. Template ===');
-const tpl = await buildTemplate();
-ok('template generated', tpl.length > 5000, mb(tpl.length));
-const check = new ExcelJS.Workbook();
-await check.xlsx.load(tpl);
-ok('has both sheets', check.worksheets.length === 2, check.worksheets.map((w) => w.name).join(', '));
-const round = await parseSheet(tpl, 'pricelens-import-template.xlsx');
-ok('template parses through our own importer', round.total === 3, `${round.total} example products`);
-ok('template example carries a competitor hint', round.withHints === 1, `${round.withHints}`);
-
-console.log(`\n  peak heap ${mb(process.memoryUsage().heapUsed)}`);
-console.log(`\n${failures ? `FAILED (${failures})` : 'ALL PASS'}\n`);
-await app.close();
-process.exit(failures ? 1 : 0);
+const rows = job.items.map((i) => { const c = store.getComparison(i.id); return c ? toExportRow(c) : unavailableRow(i); });
+const book = await buildWorkbook(rows, {});
+check('the Excel has every product', rows.length === ROWS, `${(book.length / 1048576).toFixed(1)} MB in ${seconds(t)}`);
+clearInterval(mem);
+const { persistence } = await import('../src/cache/persistence.mjs');
+await persistence.close();
+console.log(`  highest memory ${Math.round(peak / 1048576)} MB`);
+process.exit(failed ? 1 : 0);
