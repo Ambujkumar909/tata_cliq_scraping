@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { cacheGet, cacheSet } from '../cache/fetch-cache.mjs';
 import { deltaE } from './imagecolor.mjs';
 import { photoPrint, printDistance } from './photoprint.mjs';
+import { coloursAgree, compareColours, photoColours } from './photocolour.mjs';
 export { MODELS } from './garment-worker.mjs';
 
 export const GARMENT_ENABLED = process.env.GARMENT_VERIFY !== 'false';
@@ -59,7 +60,7 @@ const WORKER_URL = new URL('./garment-worker.mjs', import.meta.url);
 const pool = [];
 let warned = false;
 let seq = 0;
-function onReply(entry, { id, v, lab, ph, ms, error }) {
+function onReply(entry, { id, v, lab, ph, pc, grid, ms, error }) {
   const p = entry.pending.get(id);
   entry.pending.delete(id);
   if (!entry.pending.size) entry.idle(); // never hold the process open while idle
@@ -72,7 +73,7 @@ function onReply(entry, { id, v, lab, ph, ms, error }) {
     p.resolve(null);
   } else {
     stats.parsed++; stats.parseMs += ms;
-    p.resolve({ v: new Float32Array(v), lab, ph: ph ?? null });
+    p.resolve({ v: new Float32Array(v), lab, ph: ph ?? null, ...(grid && { grid, pc }) });
   }
 }
 function spawn(slot) {
@@ -167,7 +168,10 @@ export function decodeVector(base64) {
   return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
 }
 
-const vectorKey = (u, region) => `garm:v3:s${SEG_SIZE}:${region}:${u}`;
+// Shoes and bags are compared more strictly than clothes: colour by place on the
+// product, and photos that must agree in colour as well as in outline.
+export const isObject = (region) => region === 'footwear' || region === 'bag';
+const vectorKey = (u, region) => `garm:${isObject(region) ? 'v4' : 'v3'}:s${SEG_SIZE}:${region}:${u}`;
 export function garmentVector(url, region = 'top') {
   if (!GARMENT_ENABLED || !url) return Promise.resolve(null);
   const u = norm(url);
@@ -186,13 +190,13 @@ async function computeVector(u, region, key) {
   try {
     const hit = await cacheGet(key);
     if (hit?.v) stats.cacheHits++;
-    if (hit?.v) vec = { v: decodeVector(hit.v), lab: hit.lab ?? null, ph: hit.ph ?? null };
+    if (hit?.v) vec = { v: decodeVector(hit.v), lab: hit.lab ?? null, ph: hit.ph ?? null, ...(hit.grid && { grid: hit.grid, pc: hit.pc ?? null }) };
     else {
       const buf = await fetchImage(u);
       if (!buf) return null; // a failed download is not evidence — never cached
       vec = await parseInWorker(buf, region);
       if (!vec) return null; // parse failed — not evidence, not cached
-      cacheSet(key, { v: Buffer.from(vec.v.buffer).toString('base64'), lab: vec.lab, ph: vec.ph }, TTL).catch(() => {});
+      cacheSet(key, { v: Buffer.from(vec.v.buffer).toString('base64'), lab: vec.lab, ph: vec.ph, ...(vec.grid && { grid: vec.grid, pc: vec.pc }) }, TTL).catch(() => {});
     }
   } catch {
     return null;
@@ -212,7 +216,7 @@ export function anchorGallery(urls, region) {
   const frames = new Array(list.length);
   const parsed = () => frames.filter(Boolean); // the frames some candidate has already asked for
   const unparsed = () => list.filter((_, i) => !frames[i]).map(norm);
-  return { region, size: list.length, at: (i) => (frames[i] ??= garmentVector(list[i], region)), parsed, unparsed };
+  return { region, size: list.length, urls: list.map(norm), at: (i) => (frames[i] ??= garmentVector(list[i], region)), parsed, unparsed };
 }
 
 /**
@@ -226,19 +230,23 @@ export async function garmentScore(gallery, candUrl, enough = 1) {
   if (!gallery?.size) return null;
   const c = await garmentVector(candUrl, gallery.region);
   if (!c) return null;
+  const object = isObject(gallery.region);
   let best = null;
   for (let f = 0; f < gallery.size; f++) {
     const a = await gallery.at(f);
     if (!a) continue;
     let d = 0; for (let i = 0; i < a.v.length; i++) d += a.v[i] * c.v[i];
-    if (!best || d > best.score) best = { score: d, dE: a.lab && c.lab ? deltaE(a.lab, c.lab) : null };
-    if (best.score >= enough) break;
+    const seen = object ? compareColours(a.grid, c.grid, { slack: 2 }) : null;
+    const now = { score: d, dE: a.lab && c.lab ? deltaE(a.lab, c.lab) : seen?.dE ?? null, ...(object && { colours: coloursAgree(seen) }) };
+    // Of two frames good enough on shape, the one whose colours agree is the evidence.
+    if (!best || (d >= enough && best.score >= enough && now.colours !== best.colours ? now.colours : d > best.score)) best = now;
+    if (best.score >= enough && (!object || best.colours)) break;
     // A garment this far from CLIQ's hero is not one the gallery rescues: the
     // lowest audited rescue started at 0.598. Skipping the other frames here
     // is where most of the time goes on products that have no ditto.
     if (f === 0 && best.score < HERO_HOPELESS) break;
   }
-  return best && { score: Number(best.score.toFixed(4)), dE: best.dE == null ? null : Number(best.dE.toFixed(1)) };
+  return best && { ...best, score: Number(best.score.toFixed(4)), dE: best.dE == null ? null : Number(best.dE.toFixed(1)) };
 }
 
 /**
@@ -251,8 +259,8 @@ export async function garmentScoreFrames(gallery, candUrls, enough = 1) {
   let best = null;
   for (const u of candUrls) {
     const s = await garmentScore(gallery, u, enough);
-    if (s && (!best || s.score > best.score)) best = { ...s, frame: u };
-    if (best?.score >= enough) break;
+    if (s && (!best || (s.score >= enough && best.score >= enough && s.colours !== best.colours ? s.colours : s.score > best.score))) best = { ...s, frame: u };
+    if (best?.score >= enough && best.colours !== false) break;
   }
   return best;
 }
@@ -299,4 +307,60 @@ export async function sharedPhotos(gallery, candUrls, { complete = false } = {})
     if (d <= PHOTO_EXACT) exact++;
   }
   return { close, exact };
+}
+
+// ── Shoes and bags: the same photo, in the same colours ──────
+// Two colourways of a shoe are shot from the same place, so their outlines give
+// near-identical fingerprints. For these products a shared photo must also agree
+// in colour everywhere, and one of the shared photos must be a listing's main
+// photo: a brand's size guide or box shot appears in many galleries.
+const shots = new Map();
+async function readShot(u) {
+  const key = `shot:v1:${u}`, hit = await cacheGet(key).catch(() => null);
+  if (hit?.pc) return hit;
+  const buf = await fetchImage(u);
+  if (!buf) return null;
+  const shot = { ph: await photoPrint(buf), pc: await photoColours(buf) };
+  cacheSet(key, shot, TTL).catch(() => {});
+  return shot;
+}
+function shotOf(u, region) {
+  const key = vectorKey(u, region);
+  if (memo.has(key)) return memo.get(key);
+  if (!shots.has(u)) {
+    if (shots.size >= MEMO_MAX) shots.clear();
+    shots.set(u, readShot(u).catch(() => null).then((r) => { if (!r) shots.delete(u); return r; }));
+  }
+  return shots.get(u);
+}
+
+/** { ph, pc } of two photos: is it the same photo, and in the same colours? */
+export function samePhoto(a, b) {
+  const d = printDistance(a?.ph, b?.ph), c = compareColours(a?.pc, b?.pc);
+  if (d == null || d > PHOTO_CLOSE || !c) return null;
+  return { exact: d <= PHOTO_EXACT, sameColours: coloursAgree(c, { strict: true }) };
+}
+
+/**
+ * All the photos of both listings, compared by photo and colour:
+ * { close, exact, main, otherColour }. `candUrls` starts with the candidate's
+ * main photo. A download each for photos not read yet, and no model run.
+ */
+export async function sharedProductPhotos(gallery, candUrls) {
+  if (!GARMENT_ENABLED) return { close: 0, exact: 0, main: false, otherColour: false };
+  const read = (urls) => Promise.all(urls.map((u) => shotOf(u, gallery.region)));
+  const theirs = [...new Set((candUrls || []).filter(Boolean).map(norm))];
+  const [A, B] = await Promise.all([read(gallery?.urls ?? []), read(theirs)]);
+  const out = { close: 0, exact: 0, main: false, otherColour: false };
+  B.forEach((b, j) => {
+    let hit = null, other = false;
+    A.forEach((a, i) => {
+      const s = samePhoto(a, b);
+      if (!s) return;
+      if (!s.sameColours) { other = true; return; }
+      hit = { exact: hit?.exact || s.exact, main: hit?.main || i === 0 || j === 0 };
+    });
+    if (hit) { out.close++; if (hit.exact) out.exact++; if (hit.main) out.main = true; } else if (other) out.otherColour = true;
+  });
+  return out;
 }

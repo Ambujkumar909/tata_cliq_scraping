@@ -28,6 +28,7 @@ import {
   brandScore, stripBrand, colorFamily,
 } from '../lib/normalize.mjs';
 import { canonicalAttributes, attributeMatch } from '../lib/attributes.mjs';
+import { FOOTWEAR } from '../lib/taxonomy.mjs';
 import { titleSimilarity, descriptionSimilarity } from '../lib/semantic.mjs';
 import { imageSimilarity } from '../lib/imagesim.mjs';
 
@@ -99,7 +100,10 @@ export function hardGates(anchor, candidate) {
   const cGarment = detectGarment(stripBrand(candidate.title, candidate.brand), candidate.articleType);
   // Both sides must resolve AND agree. An unresolved garment on either side is
   // not proof of difference, so it does not fail the gate.
-  const garmentOk = !aGarment || !cGarment ? true : aGarment === cGarment;
+  // Footwear words are the exception: one shop's "flats" are another's "casual
+  // sandals", so those pairs go on to the photos, which must then prove them.
+  const footwearWords = aGarment !== cGarment && FOOTWEAR.has(aGarment) && FOOTWEAR.has(cGarment);
+  const garmentOk = !aGarment || !cGarment ? true : aGarment === cGarment || footwearWords;
   const garmentKnown = Boolean(aGarment && cGarment);
 
   // FIT is part of SKU identity, not a preference — a tapered jean is not a
@@ -135,6 +139,7 @@ export function hardGates(anchor, candidate) {
     },
     brand,
     garmentKnown,
+    footwearWords,
     colorConflict,
     colorAgree,
     colorMulti,
@@ -311,7 +316,8 @@ export function explain(ev, gates) {
   else if (img?.colorRejected) diff.push('Colour differs in the photos');
   if (img?.structure != null && img.structure >= 0.8) why.push('Very similar product photos');
 
-  if (gates?.reasons?.garment?.ok && gates.reasons.garment.known) {
+  if (gates?.footwearWords) diff.push(`Filed as ${gates.reasons.garment.anchor} on one site and ${gates.reasons.garment.cand} on the other`);
+  else if (gates?.reasons?.garment?.ok && gates.reasons.garment.known) {
     why.push(`Same garment type (${gates.reasons.garment.anchor})`);
   }
   return { why, differences: diff };

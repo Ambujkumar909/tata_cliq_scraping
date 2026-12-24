@@ -35,6 +35,7 @@ test('a check sheet goes out, comes back filled and is scored one kind at a time
   assert.deepEqual([m.checked, m.exist, m.found, m.approved, m.wrong.length, m.missed.length], [3, 2, 1, 2, 1, 1]);
   assert.deepEqual([kinds.price.checked, kinds.price.right, kinds.price.wrong[0].right], [1, 0, '₹950'], 'the price of a wrong match is not scored as a price');
   assert.equal(kinds.mrp.right, 1);
+  assert.equal(m.objects.checked, 0, 'no shoes or bags among them');
   assert.equal(kinds.fabric.checked, 0);
 });
 
@@ -48,6 +49,11 @@ test('a run is scored on approved pairs only', () => {
   const s = scoreRun([{ id: 'A', ajio: { level: 'verified', url: 'https://www.ajio.com/p/1' }, myntra: { level: 'review', url: 'm/1' } }, { id: 'B', ajio: { level: 'verified', url: 'x/9' } }],
     { dittos: [{ id: 'A', k: 'ajio', url: 'www.ajio.com/p/1' }, { id: 'A', k: 'myntra', url: 'm/1' }, { id: 'B', k: 'ajio', url: 'x/1' }] });
   assert.deepEqual([s.exist, s.found.size, s.waiting.size, s.approved, s.unlabelled], [3, 1, 1, 2, 1]);
+});
+
+test('a pair a person called different counts as wrong, not as something to look at', () => {
+  const s = scoreRun([{ id: 'A', ajio: { level: 'verified', url: 'x/1' } }, { id: 'B', ajio: { level: 'verified', url: 'x/2' } }], { dittos: [], different: [{ id: 'A', k: 'ajio', url: 'x/1' }] });
+  assert.deepEqual([s.approved, s.wrong, s.unlabelled], [2, 1, 1]);
 });
 
 test('small samples get wide ranges', () => {

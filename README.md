@@ -48,6 +48,14 @@ Prices and matching work without Ajio's product pages. A missing value is shown 
 6. **Gate rescue.** A listing that failed only on garment type or fit wording can still pass, but only on near-certain photo proof.
 7. **A wider look.** When nothing is proven, more listings at the same MRP are photo-checked. These are approved only at the strictest limit, and otherwise go to a reviewer.
 
+**Shoes and bags** have stricter rules, because one brand's shoes share a price and a shape and differ by a swoosh or a number in the title:
+
+- **Colour by place:** colour is read from the plain studio backdrop and compared cell by cell over the product, so a heel tab in another colour is seen. Two colourways are never approved on their shape.
+- **All photos of both listings** are compared. The same photo in the same colours, with one listing's main photo among them and the same MRP, is proof, even when the product's own colour could not be read.
+- **Shape alone** needs `WIDE_MIN`, or the ordinary limit when both titles carry the same model number.
+- **The title:** different model numbers ("Elan 21", "Elan 22") or bag sizes (55 cm, 75 cm) are never approved, whatever the photos show. Shops that name two colours leave the pair to a reviewer.
+- **Footwear words:** sandals, flats, loafers, heels, boots and shoes go on to the photos together, because shops file one pair under different words.
+
 Each pair ends in one of these states:
 
 | State | Meaning |
@@ -68,7 +76,9 @@ The main limits, all set in `apps/api/src/matching/matcher.mjs` and `apps/api/sr
 | `GARMENT_DITTO_MRP_DIFF` | 0.96 | The same, when the MRPs differ |
 | `GATE_RESCUE_MIN` | 0.94 | Photo proof needed to overrule the title |
 | `WIDE_MIN` | 0.96 | Photo proof needed for listings found only by the wider look |
-| `AUDIT_MIN` | 0.85 | Lowest score that goes to review (0.80 for footwear) |
+| `AUDIT_MIN` | 0.85 | Lowest score that goes to review (0.80 for shoes and bags) |
+| `OBJECT_DE_MAX` | 6 | Largest colour difference for a shoe or bag approved on shape (3 when the shops name different shades) |
+| `FAR_MAX` | 0.02 | Share of a shoe or bag whose colour may be missing from the other photo |
 
 **What is remembered**
 
@@ -115,6 +125,7 @@ These figures come from the saved runs of September 29 and 30, 2026, scored agai
 - The engine changed in October and December 2026, and there is no saved labelled run for those versions yet.
 - The share of matches found is an upper estimate, because matches nobody has found are not in the list.
 
+- **Shoes and bags:** no shoe was approved in the September runs. The rules for them have been tested on drawn near-twins only. `--rerun` measures them on 16 real shoe products and prints them on their own line. No bags are labelled yet: `--sheet` and `--check` cover them once saved results have some.
 - There is no labelled data for prices, stock, fabric or size charts, so their accuracy has not been measured.
 
 ### Measure it yourself
@@ -127,7 +138,7 @@ npm run accuracy -- --sheet 100 check.xlsx         # 100 random saved products, 
 npm run accuracy -- --check check.xlsx             # score the filled sheet: matches, prices, MRP, sizes, fabric, charts
 npm run accuracy -- --charts                       # size charts for Ajio products: share by route, and how right the brand route is
 npm run accuracy -- --coverage                     # how much is filled in and current
-npm run accuracy -- --rerun                        # match the held-out products again with today's engine and score them
+npm run accuracy -- --rerun                        # match the held-out products and 15 more shoes again with today's engine, and score them
 ```
 
 `--rerun` is the only one that asks the shops anything. It needs the photo models (`npm run models`), does one product at a time, and goes on where it stopped when you run it again.

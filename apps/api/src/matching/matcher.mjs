@@ -34,7 +34,8 @@ import { hardGates, cheapEvidence, fullEvidence, classify, explain } from './evi
 import { fetchImageSignature, regionForGarment, hamming, imageSimilarity } from '../lib/imagesim.mjs';
 import { canonicalAttributes, contentQuality } from '../lib/attributes.mjs';
 import { summarize } from './proof.mjs';
-import { anchorGallery, garmentScore, garmentScoreFrames, garmentVector, sharedPhotos } from '../lib/garmentsim.mjs';
+import { anchorGallery, garmentScore, garmentScoreFrames, garmentVector, isObject, sharedPhotos, sharedProductPhotos } from '../lib/garmentsim.mjs';
+import { modelMatch, otherShade } from './objects.mjs';
 import { getVerdict, learnedThresholds } from './verdicts.mjs';
 import { reasonOf } from '../lib/reasons.mjs';
 
@@ -226,6 +227,22 @@ export function garmentProves(g, threshold, { mrpGap = 0, floor = 0 } = {}) {
   return { ok: score != null && dE != null && dE <= GARMENT_DE_MAX && score >= need, need };
 }
 
+/**
+ * The same rule for a shoe or a bag, which is never looser: the limits above,
+ * plus colours that agree everywhere on the product, and titles and shops that
+ * name no other model or colour. Shape alone separated nothing here (a Nike in
+ * another colourway scored 0.95), so without a model number in both titles it
+ * must reach WIDE_MIN.
+ */
+const OBJECT_DE_MAX = Number(process.env.OBJECT_DE_MAX || GARMENT_DE_SHIFT);
+const OBJECT_DE_SHADE = Number(process.env.OBJECT_DE_SHADE || 3); // when the shops name different shades
+export function objectProves(g, threshold, { mrpGap = 0, floor = 0, model, labelConflict = false, shade = false, footwearWords = false } = {}) {
+  const strict = model?.shared?.length && !footwearWords ? 0 : WIDE_MIN;
+  const { ok, need } = garmentProves(g, threshold, { mrpGap, floor: Math.max(floor, strict) });
+  const doubt = model?.conflict ? 'model' : labelConflict || g?.colours === false || (g?.dE != null && g.dE > (shade ? OBJECT_DE_SHADE : OBJECT_DE_MAX)) ? 'colour' : null;
+  return { ok: ok && !doubt && g.colours === true, need, doubt };
+}
+
 /** Same studio shot on both sites: garment shape + colour + whole-photo fingerprint all agree. */
 // A plain dark garment on white fingerprints like any other in the same pose
 // (wide-leg black jeans "matched" a cropped pair at fingerprint 4), so the
@@ -261,6 +278,7 @@ async function pickDitto(anchorCtx, sourceName, viable) {
   // Start every download now; the loop below then mostly waits on the model,
   // not the network. Candidates the loop never reaches are simply cached.
   for (const v of shortlist) garmentVector(v.c.image, gallery.region);
+  if (isObject(gallery.region)) return pickObject(anchorCtx, shortlist, th);
   let top = null;
   for (const v of shortlist) {
     const labelConflict = Boolean(v.g.colorConflict);
@@ -336,6 +354,54 @@ async function pickDitto(anchorCtx, sourceName, viable) {
   const doubtful = score >= auditMin && !(dE != null && dE > GARMENT_DE_REJECT) && mrpGap < REVIEW_MRP_GAP && !shiftedLookalike && !pricedLookalike;
   const level = doubtful ? 'review' : 'none';
   return { best: top, verification: { level, ...top.garment } };
+}
+
+/**
+ * The same decision for a shoe or a bag. Proof is either the shape of the
+ * product with its colours agreeing everywhere (objectProves), or the same
+ * photo in the same colours in both galleries. All photos of both listings are
+ * read before a pair is left to a person.
+ */
+const OBJECT_HOPELESS = 0.5;
+export async function pickObject(anchorCtx, shortlist, th) {
+  const { garment: gallery, product: anchor } = anchorCtx;
+  const at = (v) => String(v.c.image).replace(/^https?:/, '');
+  let top = null;
+  for (const v of shortlist) {
+    const labelConflict = Boolean(v.g.colorConflict), threshold = labelConflict ? th.conflict : th.agree;
+    const model = modelMatch(anchor, v.c), mrpGap = mrpGapOf(anchor, v.c);
+    const rule = { mrpGap, model, labelConflict, shade: otherShade(anchor, v.c), footwearWords: v.g.footwearWords };
+    const others = (v.c.images || []).filter((u) => u && String(u).replace(/^https?:/, '') !== at(v));
+    const { need } = objectProves(null, threshold, rule);
+    let g = await garmentScore(gallery, v.c.image, need), proof = objectProves(g, threshold, rule), shared = null;
+    // Two model numbers are two shoes whatever the photos show; two model names
+    // may be one shop's own wording, so the photos are still read for those.
+    const named = !labelConflict && (!model.conflict || model.conflict === 'name');
+    if (named && !(g?.score < OBJECT_HOPELESS)) shared = await sharedProductPhotos(gallery, [v.c.image, ...others]);
+    const via = shared?.main && mrpGap <= MRP_SAME && (shared.exact >= 1 || shared.close >= 2) ? 'shared_photos' : null;
+    if (!via && !proof.ok && !shared?.otherColour && named && !model.conflict && CAND_FRAMES && g?.score >= AUDIT_MIN_FOOTWEAR) {
+      const more = await garmentScoreFrames(gallery, others.slice(0, CAND_FRAMES), need);
+      const byFrame = objectProves(more, threshold, { ...rule, floor: FRAME_VERIFY_MIN });
+      if (more && (byFrame.ok || more.score > g.score)) { g = more; proof = byFrame; }
+    }
+    // One of their photos is one of ours in other colours: a sibling colourway.
+    if (shared?.otherColour) proof = { ...proof, ok: false, doubt: proof.doubt ?? 'colour' };
+    v.garment = { score: g?.score ?? null, dE: g?.dE ?? null, colours: g?.colours ?? null, labelConflict, threshold: proof.need,
+      ...(g?.frame && { frame: g.frame }), ...(model.shared.length && { model: model.shared }), ...(!via && proof.doubt && { doubt: proof.doubt }) };
+    if (via) return { best: v, verification: { level: 'verified', ...v.garment, via, sharedPhotos: shared.close } };
+    if (proof.ok) return { best: v, verification: { level: 'verified', ...v.garment } };
+    // A pair with nothing against it is the better one to ask a person about.
+    const rankOf = (x) => (x.garment.score ?? 0) - (x.garment.doubt ? 0.1 : 0);
+    if (g && (!top || rankOf(v) > rankOf(top))) top = v;
+  }
+  if (!top) return { best: shortlist[0], verification: { level: 'unchecked' } };
+  const { score, dE, labelConflict, doubt } = top.garment, mrpGap = mrpGapOf(anchor, top.c);
+  // Another model by number, or another colour by name and by photo, is an
+  // answer already: only a near-identical one is worth a person's time.
+  const against = doubt === 'model' || (labelConflict && dE != null && dE > GARMENT_DE_MAX);
+  const doubtful = score >= (against ? th.agree : AUDIT_MIN_FOOTWEAR) && !(dE != null && dE > GARMENT_DE_REJECT)
+    && mrpGap < REVIEW_MRP_GAP && !(score < th.agree && mrpGap > MRP_SAME);
+  return { best: top, verification: { level: doubtful ? 'review' : 'none', ...top.garment } };
 }
 
 /**
@@ -461,7 +527,7 @@ async function matchOneListing(anchorCtx, sourceName, opts) {
   // would ask something else now (a better query), it has not been answered.
   // The sweep is part of the question: a "no ditto" remembered from a search
   // without it (before it existed) has not been answered.
-  const asked = [...buildQueries(anchorCtx.product), ...(MRP_SWEEP && anchorCtx.product.mrp ? ['sweep'] : [])].join(' | ');
+  const asked = [...buildQueries(anchorCtx.product), ...(MRP_SWEEP && anchorCtx.product.mrp ? ['sweep'] : []), ...(isObject(anchorCtx.imageRegion) ? ['colours by place'] : [])].join(' | ');
   if (!getRegistry(id, sourceName, anchorCtx.product.image)) {
     const neg = recentNoDitto(id, sourceName, Date.now(), anchorCtx.product.image);
     if (neg && String(neg.asked ?? neg.outcome?.query ?? '').startsWith(asked)) return { ...neg.outcome, fromMemory: true, checkedAt: neg.checkedAt };
@@ -600,15 +666,21 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
   if (!survivors.length && !anchorCtx.garment?.size) return refusedByText();
 
   // ── Layer 3a: cheap ranking (no network) ────────────────────
+  // For shoes and bags the title names the model, so it decides who is looked at first.
+  const modelNudge = (x) => {
+    if (!isObject(anchorCtx.imageRegion)) return 0;
+    const m = modelMatch(anchor, x.c);
+    return (m.shared.length ? 0.15 : m.names.length ? 0.05 : 0) - (m.conflict === 'name' ? 0.05 : m.conflict ? 0.15 : 0) - (x.g.footwearWords ? 0.05 : 0);
+  };
   const rank = async (list) => (
     await Promise.all(
       list.map(async (x) => ({
         ...x,
         ev: await cheapEvidence(anchor, x.c, x.g),
-        colorAff: colorAffinity(anchor, x.c),
+        nudge: 0.1 * colorAffinity(anchor, x.c) + modelNudge(x),
       })),
     )
-  ).sort((a, b) => (b.ev.score ?? 0) + 0.1 * b.colorAff - ((a.ev.score ?? 0) + 0.1 * a.colorAff));
+  ).sort((a, b) => (b.ev.score ?? 0) + b.nudge - ((a.ev.score ?? 0) + a.nudge));
 
   // ── Layer 3b: enrich finalists in PARALLEL batches ──────────
   // This loop used to run one candidate at a time — up to 10 sequential rounds
@@ -852,6 +924,12 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
         const labelConflict = Boolean(x.g.colorConflict);
         const threshold = labelConflict ? th.conflict : th.agree;
         const mrpGap = mrpGapOf(anchor, x.c);
+        if (isObject(anchorCtx.garment.region)) {
+          const seen = await pickObject(anchorCtx, [{ ...x, g: { ...x.g, footwearWords: true } }], th);
+          const { level, score, dE, threshold: need } = seen.verification;
+          if (level === 'verified' && (!win || score > win.g.score)) win = { x, g: { score, dE }, labelConflict, need, via: seen.verification.via && 'gate_rescue_same_photo' };
+          continue;
+        }
         let g = await garmentScore(anchorCtx.garment, x.c.image, threshold);
         let floor = textTop.has(x) ? GATE_RESCUE_MIN : WIDE_MIN;
         if (g?.score >= threshold && !garmentProves(g, threshold, { mrpGap, floor }).ok) {
@@ -943,7 +1021,8 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
     : verification.level === 'review' ? { type: 'NEEDS REVIEW', surfaced: true }
     : classify(best.ev.score, minScore);
   const reason = explain(best.ev, best.g);
-  if (dittoProven) reason.why.unshift(verification.level === 'human' ? 'Confirmed same product by a reviewer' : `Same garment in the photos (${Math.round(verification.score * 100)}%)`);
+  if (dittoProven) reason.why.unshift(verification.level === 'human' ? 'Confirmed same product by a reviewer' : verification.via === 'shared_photos' ? 'Same photos on both sites' : `Same ${isObject(anchorCtx.imageRegion) ? 'product' : 'garment'} in the photos (${Math.round(verification.score * 100)}%)`);
+  if (!dittoProven && verification.doubt) reason.differences.unshift(verification.doubt === 'model' ? 'The titles name different models' : 'The colours differ in the photos or on the sites');
   if (verification.via === 'gate_rescue') {
     reason.differences.unshift(`The sites describe the ${verification.overruled.map((k) => (k === 'garment' ? 'product type' : k)).join(' and ')} differently; the photos ${dittoProven ? 'show the same garment' : 'look like the same garment'}`);
   }

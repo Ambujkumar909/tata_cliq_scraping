@@ -2,7 +2,7 @@
  * The accuracy check.
  *
  *   npm run accuracy                         the two labelled audits in data/, and what the title rules do to them
- *   npm run accuracy -- --rerun [count]      match the held-out products again with today's engine, then score them
+ *   npm run accuracy -- --rerun [count]      match the held-out products and the audited shoes again with today's engine, then score them
  *   npm run accuracy -- --run <run.json> <truth.json>   score another run-batch result against a labelled set
  *   npm run accuracy -- --sheet 100 [file]   a sheet of 100 random saved products for a person to check
  *   npm run accuracy -- --check <file>       score the filled sheet, one kind of data at a time
@@ -18,28 +18,32 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { range95 } from '../src/accuracy/check.mjs';
+import { regionForGarment } from '../src/lib/imagecolor.mjs';
+import { detectGarment } from '../src/lib/normalize.mjs';
 
 const DATA = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'data');
 const args = process.argv.slice(2), at = (flag) => args.indexOf(flag);
 const pct = (k, n) => { const r = range95(k, n); return n ? `${k} of ${n} (${Math.round((k / n) * 100)}%, likely ${Math.round(r[0] * 100)}–${Math.round(r[1] * 100)}%)` : 'nothing checked'; };
 const json = (f) => JSON.parse(readFileSync(f, 'utf8'));
 const TARGET = 0.9;
+const isObject = (r) => ['footwear', 'bag'].includes(regionForGarment(r.garment || detectGarment(r.title)));
 
 /** Score one saved run against the pairs confirmed by eye. */
 export function scoreRun(run, truth) {
   const norm = (u) => String(u || '').replace(/^https?:\/\//, '').replace(/^\/\//, '');
   const key = (id, k, u) => `${id}|${k}|${norm(u)}`;
   const right = new Set([...truth.dittos.map((t) => key(t.id, t.k, t.url)), ...(truth.extra ?? []).flatMap((e) => [key(e.id, e.k, e.image), ...(e.url ? [key(e.id, e.k, e.url)] : [])])]);
+  const different = new Set((truth.different ?? []).map((t) => key(t.id, t.k, t.url)));
   const unsure = new Set((truth.unsure ?? []).map((t) => key(t.id, t.k, t.url)));
   const exist = new Set([...truth.dittos, ...(truth.extra ?? [])].map((t) => `${t.id}|${t.k}`));
-  const s = { exist: exist.size, approved: 0, right: 0, unlabelled: 0, found: new Set(), waiting: new Set() };
+  const s = { exist: exist.size, approved: 0, right: 0, wrong: 0, unlabelled: 0, found: new Set(), waiting: new Set() };
   for (const r of run) for (const k of ['myntra', 'ajio']) {
     const m = r[k];
     if (!m || !['verified', 'human', 'review'].includes(m.level)) continue;
     const ok = right.has(key(r.id, k, m.url)) || right.has(key(r.id, k, m.image));
     if (m.level === 'review') { if (ok) s.waiting.add(`${r.id}|${k}`); continue; }
     s.approved++;
-    if (ok) { s.right++; s.found.add(`${r.id}|${k}`); } else if (!unsure.has(key(r.id, k, m.url))) s.unlabelled++;
+    if (ok) { s.right++; s.found.add(`${r.id}|${k}`); } else if (different.has(key(r.id, k, m.url))) s.wrong++; else if (!unsure.has(key(r.id, k, m.url))) s.unlabelled++;
   }
   s.missed = [...exist].filter((p) => !s.found.has(p));
   return s;
@@ -53,6 +57,16 @@ function printRun(name, run, truth) {
   console.log(`  Approved: ${s.approved}, right: ${s.right}, not confirmed by the labels: ${s.unlabelled}`);
   const short = Math.ceil(TARGET * s.exist) - s.found.size;
   console.log(`  Target of ${TARGET * 100}%: ${short > 0 ? `${short} more needed` : 'reached'}`);
+  printObjects(run, truth);
+}
+
+/** Shoes and bags on their own line: they have their own rules, and share a price and a shape far more often than clothes. */
+function printObjects(run, truth) {
+  const rows = run.filter(isObject), ids = new Set(rows.map((r) => r.id)), only = (xs) => (xs ?? []).filter((t) => ids.has(t.id));
+  if (!rows.length) return;
+  const s = scoreRun(rows, { ...truth, dittos: only(truth.dittos), extra: only(truth.extra) });
+  const kinds = Object.entries(rows.reduce((n, r) => { const k = regionForGarment(r.garment || detectGarment(r.title)) === 'bag' ? 'bags' : 'shoes'; n[k]++; return n; }, { shoes: 0, bags: 0 })).map(([k, n]) => `${n} ${k}`).join(', ');
+  console.log(`  Shoes and bags (${kinds}): ${s.found.size} of the ${s.exist} known pairs found and approved, ${s.waiting.size} waiting for review; ${s.approved} approved in all, ${s.wrong} known to be wrong, ${s.unlabelled} to be looked at`);
 }
 
 async function textRules(name, run, truth) {
@@ -93,7 +107,9 @@ async function rerun(count) {
   const truth = json(resolve(DATA, 'truth-batch-heldout.json'));
   const known = new Set([...truth.dittos, ...(truth.extra ?? [])].map((t) => t.id));
   // Products known to be on another shop: the ones a recall figure needs.
-  const list = json(resolve(DATA, 'audit-batch-heldout.json')).filter((r) => known.has(r.id)).slice(0, count);
+  const shoes = json(resolve(DATA, 'truth-shoes.json'));
+  const heldOut = json(resolve(DATA, 'audit-batch-heldout.json')).filter((r) => known.has(r.id));
+  const list = [...heldOut, ...shoes.products].slice(0, count);
   const done = existsSync(out) ? json(out).filter((r) => !r.error && r.myntra?.status !== 'error' && r.ajio?.status !== 'error') : [];
   const silent = { myntra: 0, ajio: 0 };
   for (const [n, p] of list.entries()) {
@@ -121,7 +137,13 @@ async function rerun(count) {
   // Only products still on sale at Tata CLiQ, and only shops that answered, can be scored.
   const asked = new Set(done.filter((r) => !r.error).flatMap((r) => ['myntra', 'ajio'].filter((k) => !['error', 'blocked'].includes(r[k].status)).map((k) => `${r.id}|${k}`)));
   const only = (xs) => (xs ?? []).filter((t) => asked.has(`${t.id}|${t.k}`));
-  printRun(`${done.length} held-out products, matched again today`, done, { ...truth, dittos: only(truth.dittos), extra: only(truth.extra) });
+  const inSet = new Set(heldOut.map((r) => r.id)), held = done.filter((r) => inSet.has(r.id)), extra = done.filter((r) => !inSet.has(r.id));
+  printRun(`${held.length} held-out products, matched again today`, held, { ...truth, dittos: only(truth.dittos), extra: only(truth.extra) });
+  if (extra.length) {
+    console.log(`\nEvery shoe and bag, with ${extra.length} more shoe products from the September audits`);
+    printObjects(done, { dittos: only([...truth.dittos, ...shoes.dittos]), extra: only(truth.extra), different: only(shoes.different) });
+    for (const r of extra.filter((x) => !x.error)) for (const k of ['myntra', 'ajio']) if (r[k].level === 'verified') console.log(`    ${r.title}: ${r[k].url}`);
+  }
   console.log(`  Left out: ${done.filter((r) => r.error).length} products no longer on Tata CLiQ. A listing the shop has since removed still counts as missed.`);
   console.log(`  "Not confirmed by the labels" means a person should look: open the links in ${out}.`);
   printCharts(done.map((r) => r.charts).filter(Boolean), await import('../src/matching/brand-charts.mjs'));
@@ -164,6 +186,8 @@ async function main() {
     console.log(`Matches, on ${m.checked} checked rows`);
     console.log(`  Found and approved: ${pct(m.found, m.exist)}`);
     console.log(`  Missed: ${m.missed.length} (${m.waiting} waiting for review, ${m.notChecked} not checked)`);
+    const o = m.objects;
+    console.log(`  Shoes and bags, on ${o.checked} rows: found and approved ${pct(o.found, o.exist)}, ${o.wrong} of ${o.approved} approvals wrong`);
     console.log(`  Wrong approvals: ${m.wrong.length} of ${m.approved}${m.wrong.length ? `, rows ${m.wrong.map((w) => w.row).join(', ')}` : ''}`);
     for (const [k, label] of [['price', 'Prices'], ['mrp', 'MRP'], ['sizes', 'Sizes in stock'], ['fabric', 'Fabric'], ['chart', 'Size charts']]) {
       const x = kinds[k];

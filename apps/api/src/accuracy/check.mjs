@@ -14,6 +14,9 @@ import { sizeChartOf, sizeChartText } from '../matching/chart-store.mjs';
 import { isProven, needsReview, notChecked } from '../matching/proof.mjs';
 import { listingKey } from '../matching/verdicts.mjs';
 import { readGrid } from '../import/grid.mjs';
+import { regionForGarment } from '../lib/imagecolor.mjs';
+import { detectGarment } from '../lib/normalize.mjs';
+import { isObject } from '../lib/garmentsim.mjs';
 import { readTime } from '../import/supplied-read.mjs';
 
 const SITES = { myntra: 'Myntra', ajio: 'Ajio' };
@@ -95,7 +98,7 @@ export async function scoreCheckSheet(buffer, filename) {
   const head = sheet.rows[0].cells;
   const col = Object.fromEntries(COLUMNS.map(([key, header]) => [key, head.indexOf(header)]));
   const kinds = Object.fromEntries(['price', 'mrp', 'sizes', 'fabric', 'chart'].map((k) => [k, { checked: 0, right: 0, wrong: [], missing: 0 }]));
-  const matches = { checked: 0, exist: 0, found: 0, waiting: 0, notChecked: 0, missed: [], approved: 0, wrong: [], rightlyNone: 0 };
+  const matches = { checked: 0, exist: 0, found: 0, waiting: 0, notChecked: 0, missed: [], approved: 0, wrong: [], rightlyNone: 0, objects: { checked: 0, exist: 0, found: 0, approved: 0, wrong: 0 } };
   let moved = 0;
   for (const { row, cells } of sheet.rows.slice(1)) {
     const get = (k) => cells[col[k]] ?? null;
@@ -109,6 +112,10 @@ export async function scoreCheckSheet(buffer, filename) {
     const right = result === 'matched' && sold && same(get('link')) === same(rightLink);
     if (sold) matches.exist++;
     if (result === 'matched') { matches.approved++; if (!right) matches.wrong.push(label); }
+    if (isObject(regionForGarment(detectGarment(String(get('product') ?? '').replace(/\bpolo assn\b/i, ''))))) { // shoes and bags, on their own line
+      const o = matches.objects;
+      o.checked++; o.exist += sold; o.found += right; o.approved += result === 'matched'; o.wrong += result === 'matched' && !right;
+    }
     if (right) matches.found++;
     else if (sold) {
       if (result === 'review') matches.waiting++;

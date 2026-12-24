@@ -1,0 +1,179 @@
+{
+ "note": "Shoe products of the September audits, for the shoes and bags line of the accuracy check. dittos and different are pairs a person judged by eye. The other products have no answer yet: an approval on them needs a look. No bags: none were audited.",
+ "products": [
+  {
+   "id": "MP000000030485938",
+   "brand": "Red Chief",
+   "title": "Red Chief Men's C6030 001 Black Sneakers",
+   "mrp": 4199,
+   "garment": "shoes"
+  },
+  {
+   "id": "MP000000031425331",
+   "brand": "U.S. Polo Assn.",
+   "title": "U.s. Polo Assn. Men's Rojas 5.0 Black Sneakers",
+   "mrp": 3799,
+   "garment": "shoes"
+  },
+  {
+   "id": "MP000000032082349",
+   "brand": "Puma",
+   "title": "Puma Homura Red Sneaker",
+   "mrp": 8999,
+   "garment": "shoes"
+  },
+  {
+   "id": "MP000000028943634",
+   "brand": "Bond Street by Red Tape",
+   "title": "Bond Street Men's White Casual Sneakers",
+   "mrp": 6599,
+   "garment": "shoes"
+  },
+  {
+   "id": "MP000000029969540",
+   "brand": "Nike",
+   "title": "Nike Men's SB Heritage VULC Cream Sneakers",
+   "mrp": 5495,
+   "garment": "shoes"
+  },
+  {
+   "id": "MP000000031387997",
+   "brand": "Converse",
+   "title": "Converse Unisex Chuck Taylor All Star Malden Street Low Top Black Sneakers",
+   "mrp": 3999,
+   "garment": "shoes"
+  },
+  {
+   "id": "MP000000030886980",
+   "brand": "Mochi",
+   "title": "Mochi Men's Olive Sneakers",
+   "mrp": 3690,
+   "garment": "shoes"
+  },
+  {
+   "id": "MP000000016417172",
+   "brand": "adidas",
+   "title": "Adidas Men's GRAND COURT 2.0 Black Casual Sneakers",
+   "mrp": 7999,
+   "garment": "shoes"
+  },
+  {
+   "id": "MP000000031231380",
+   "brand": "Campus",
+   "title": "Campus ESTILO Navy Men Casual Sneakers",
+   "mrp": 2999,
+   "garment": "shoes"
+  },
+  {
+   "id": "MP000000028943632",
+   "brand": "Bond Street by Red Tape",
+   "title": "Bond Street Men's Black Casual Sneakers",
+   "mrp": 6599,
+   "garment": "shoes"
+  },
+  {
+   "id": "MP000000031873579",
+   "brand": "Converse",
+   "title": "Converse Unisex Chuck Taylor All Star High Top Canvas Green Sneakers",
+   "mrp": 4799,
+   "garment": "shoes"
+  },
+  {
+   "id": "MP000000025555550",
+   "brand": "Asian",
+   "title": "Asian Men's Grey Casual Sneakers",
+   "mrp": 1499,
+   "garment": "shoes"
+  },
+  {
+   "id": "MP000000031993268",
+   "brand": "SOLEPLAY",
+   "title": "SOLEPLAY by Westside Navy Lace-Up Shoes",
+   "mrp": 1699,
+   "garment": "shoes"
+  },
+  {
+   "id": "MP000000030485888",
+   "brand": "Red Chief",
+   "title": "Red Chief Men's C6019 CC59 White & Beige Sneakers",
+   "mrp": 4299,
+   "garment": "shoes"
+  },
+  {
+   "id": "MP000000031995480",
+   "brand": "Campus",
+   "title": "Campus Men's Elan 21 Tan Sneakers",
+   "mrp": 3999,
+   "garment": "shoes"
+  }
+ ],
+ "dittos": [
+  {
+   "id": "MP000000031425331",
+   "k": "ajio",
+   "url": "https://www.ajio.com/u-s-polo-assn-men-rojas-5-0-colorblock-sneakers-shoes/p/703515224_black"
+  },
+  {
+   "id": "MP000000016417172",
+   "k": "ajio",
+   "url": "https://www.ajio.com/adidas-men-grand-court-3-0-sneakers/p/469802339_black"
+  }
+ ],
+ "different": [
+  {
+   "id": "MP000000030485938",
+   "k": "ajio",
+   "url": "https://www.ajio.com/red-chief-men-lace-up-sneakers/p/702798356_black"
+  },
+  {
+   "id": "MP000000032082349",
+   "k": "myntra",
+   "url": "https://www.myntra.com/sports-shoes/puma/puma-accelerate-pro-4-multi-traction-indoor-badminton-shoes/37071095/buy"
+  },
+  {
+   "id": "MP000000032082349",
+   "k": "ajio",
+   "url": "https://www.ajio.com/puma-men-redeem-pro-racer-res-running-shoes/p/469765334_yellow"
+  },
+  {
+   "id": "MP000000028943634",
+   "k": "myntra",
+   "url": "https://www.myntra.com/casual-shoes/bond+street+by+red+tape/bond-street-by-red-tape-hustle-men-colourblocked-sneakers-shoes/36419818/buy"
+  },
+  {
+   "id": "MP000000029969540",
+   "k": "myntra",
+   "url": "https://www.myntra.com/casual-shoes/nike/nike-sb-heritage-vulc-skate-shoes/28282382/buy"
+  },
+  {
+   "id": "MP000000029969540",
+   "k": "ajio",
+   "url": "https://www.ajio.com/nike-men-sb-heritage-vulc-sneakers/p/469807902_white"
+  },
+  {
+   "id": "MP000000030886980",
+   "k": "myntra",
+   "url": "https://www.myntra.com/casual-shoes/mochi/mochi-men-suede-espadrilles/33272215/buy"
+  },
+  {
+   "id": "MP000000030886980",
+   "k": "ajio",
+   "url": "https://www.ajio.com/mochi-men-round-toe-slip-on-shoes/p/703179230_olive"
+  },
+  {
+   "id": "MP000000016417172",
+   "k": "myntra",
+   "url": "https://www.myntra.com/sports-shoes/adidas/adidas-men-switch-run-running-shoes/34009886/buy"
+  },
+  {
+   "id": "MP000000031231380",
+   "k": "myntra",
+   "url": "https://www.myntra.com/sports-shoes/campus/campus-evaro-men-mesh-running-non-marking-shoes/38457742/buy"
+  },
+  {
+   "id": "MP000000031231380",
+   "k": "ajio",
+   "url": "https://www.ajio.com/campus-harmony-men-lace-up-sneakers/p/701177319_grey"
+  }
+ ]
+}

@@ -75,7 +75,8 @@ export const SAMPLE_REGIONS = {
   bottom: { primary: [0.55, 0.86, 0.38, 0.62], fallback: [0.48, 0.92, 0.30, 0.70] },
   // Footwear occupies the lower band and is usually shot wide.
   footwear: { primary: [0.35, 0.85, 0.20, 0.80], fallback: [0.25, 0.95, 0.10, 0.90] },
-  // Bags, watches, and anything shot as a centred object on plain backdrop.
+  bag: { primary: [0.30, 0.75, 0.28, 0.72], fallback: [0.18, 0.88, 0.15, 0.85] },
+  // Watches, belts, and anything shot as a centred object on plain backdrop.
   object: { primary: [0.30, 0.75, 0.28, 0.72], fallback: [0.18, 0.88, 0.15, 0.85] },
 };
 

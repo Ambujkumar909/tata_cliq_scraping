@@ -89,6 +89,10 @@ export const GARMENT_RULES = [
   ['anklet', /\banklets?\b/],
 ];
 
+// Shops file one pair as sandals, flats or casual shoes. Between these words the
+// photos decide, never the title.
+export const FOOTWEAR = new Set(['heels', 'flats', 'sandals', 'boots', 'loafers', 'shoes']);
+
 // ── Fit vocabulary, MOST SPECIFIC FIRST ───────────────────────
 export const FIT_TOKENS = [
   'skinny', 'slim', 'bootcut', 'boot cut', 'straight', 'tapered', 'cropped',
@@ -190,7 +194,7 @@ export const GARMENT_REGION = {
   jeans: 'bottom', trousers: 'bottom', shorts: 'bottom', skirt: 'bottom',
   shoes: 'footwear', heels: 'footwear', flats: 'footwear', sandals: 'footwear',
   boots: 'footwear', loafers: 'footwear',
-  watch: 'object', bag: 'object', belt: 'object',
+  watch: 'object', bag: 'bag', belt: 'object',
   tshirt: 'top', polo: 'top', shirt: 'top', sweatshirt: 'top', jacket: 'top',
   kurta: 'top', saree: 'top', dress: 'top', top: 'top',
 };
