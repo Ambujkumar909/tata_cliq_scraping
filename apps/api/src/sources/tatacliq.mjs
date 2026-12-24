@@ -60,6 +60,7 @@ export function mapListing(p, seedTerm = null) {
     mrp,
     price: sell,
     currency: price.sellingPrice?.currencyIso || 'INR',
+    priceAt: new Date().toISOString(),
     discountPercent: p.discountPercent ? Number(p.discountPercent) : null,
     rating: p.averageRating ?? null,
     ratingCount: p.ratingCount ?? null,
@@ -158,6 +159,17 @@ function firstGalleryImage(galleryImagesList) {
   return null;
 }
 
+/** Price, MRP and discount as the product page states them now, with the time they were read. */
+function pricesOf(d) {
+  const price = d.winningSellerPrice?.doubleValue ?? null;
+  const mrp = d.mrpPrice?.doubleValue ?? price;
+  const discountPercent =
+    d.discount != null ? Number(String(d.discount).replace(/[^0-9.]/g, '')) || null
+    : mrp && price && mrp > price ? Math.round(((mrp - price) / mrp) * 100)
+    : null;
+  return { mrp, price, currency: d.winningSellerPrice?.currencyIso || 'INR', discountPercent, priceAt: new Date().toISOString() };
+}
+
 /**
  * Build a canonical anchor for ANY CLIQ product id, straight from its PDP.
  *
@@ -177,13 +189,6 @@ export async function fetchCliqAnchor(productId) {
   if (!title) return { ok: false, reason: 'not_found' };
 
   const cat = (d.categoryHierarchy || []).map((c) => c.category_id).filter(Boolean);
-  const price = d.winningSellerPrice?.doubleValue ?? null;
-  const mrp = d.mrpPrice?.doubleValue ?? price;
-  const discount =
-    d.discount != null ? Number(String(d.discount).replace(/[^0-9.]/g, '')) || null
-    : mrp && price && mrp > price ? Math.round(((mrp - price) / mrp) * 100)
-    : null;
-
   const anchor = {
     id: productId,
     source: 'tatacliq',
@@ -191,10 +196,7 @@ export async function fetchCliqAnchor(productId) {
     title,
     color: d.productColor || null,
     styleCode: d.styleCode || null,
-    mrp,
-    price,
-    currency: d.winningSellerPrice?.currencyIso || 'INR',
-    discountPercent: discount,
+    ...pricesOf(d),
     rating: d.averageRating ?? null,
     ratingCount: d.ratingCount ?? null,
     image: firstGalleryImage(d.galleryImagesList),
@@ -412,6 +414,7 @@ export async function fetchCliqDetail(productId) {
 
     return {
       available: true,
+      ...pricesOf(d),
       description,
       styleNote: d.styleNote || null,
       // Structured attribute pairs, verbatim from CLIQ (Fit / Pattern / Wash /

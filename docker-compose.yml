@@ -82,6 +82,7 @@ services:
       # Saved comparisons are replayed for this long before re-scraping.
       REPORT_TTL_HOURS: ${REPORT_TTL_HOURS:-168}
       PRICE_REFRESH_HOURS: ${PRICE_REFRESH_HOURS:-24}
+      PRICE_MAX_AGE_HOURS: ${PRICE_MAX_AGE_HOURS:-24}
       REGISTRY: ${REGISTRY:-true}
       REFRESH_LANE: ${REFRESH_LANE:-true}
       NO_DITTO_DAYS: ${NO_DITTO_DAYS:-7}

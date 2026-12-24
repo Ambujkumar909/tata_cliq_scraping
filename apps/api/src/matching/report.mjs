@@ -16,6 +16,8 @@
  *      the anchor every comparison is defined against.
  */
 import { inr } from '../lib/format.mjs';
+import { isProven, notChecked } from './proof.mjs';
+import { priceFreshness } from '../lib/freshness.mjs';
 
 const PLATFORMS = { tatacliq: 'Tata CLIQ', myntra: 'Myntra', ajio: 'Ajio' };
 
@@ -78,6 +80,7 @@ function buildColumns(cmp) {
       label: PLATFORMS.tatacliq,
       role: 'source',
       status: 'source',
+      proven: true,
       product: cmp.anchor,
       attributes: cmp.anchor.attributes || {},
       content: cmp.anchor.content || {},
@@ -96,6 +99,9 @@ function buildColumns(cmp) {
       label: `${PLATFORMS[platform] || platform}`,
       role: `target${n}`,
       status: m.status,
+      // A pair waiting for a reviewer is shown so it can be judged. It takes
+      // no part in the price verdicts (matching/proof.mjs).
+      proven: isProven(m),
       product: m.status === 'matched' ? m.product : null,
       attributes: m.attributes || {},
       content: m.content || {},
@@ -108,6 +114,7 @@ function buildColumns(cmp) {
       attributeDetail: m.attributeDetail || null,
       detailAvailable: Boolean(m.detailAvailable),
       detailReason: m.detailReason || (m.status !== 'matched' ? m.status : null),
+      notChecked: notChecked(m),
       nearest: m.nearest || null,
       reason: m.reason || null,
     });
@@ -238,6 +245,7 @@ function sizeText(product) {
 
 function pricingGroup(cols) {
   const prices = cols.map((c) => c.product?.price ?? null);
+  const compared = prices.map((p, i) => (cols[i].proven ? p : null));
   const mrps = cols.map((c) => c.product?.mrp ?? null);
   const discounts = cols.map((c) => c.product?.discountPercent ?? null);
 
@@ -262,7 +270,7 @@ function pricingGroup(cols) {
           column: c.key,
           value: prices[i] == null ? null : inr(prices[i]),
           raw: prices[i],
-          verdict: priceVerdict(prices[i], prices),
+          verdict: cols[i].proven ? priceVerdict(prices[i], compared) : NA,
         })),
       },
       {
@@ -435,7 +443,8 @@ function scoresGroup(cols) {
 // ── AI decision summary ───────────────────────────────────────
 function decisionSummary(cols, cmp) {
   const targets = cols.filter((c) => c.role !== 'source');
-  const matched = targets.filter((c) => c.status === 'matched' && c.score != null);
+  const matched = targets.filter((c) => c.proven && c.score != null);
+  const waiting = targets.filter((c) => c.status === 'matched' && !c.proven);
   const best = matched.sort((a, b) => b.score - a.score)[0] || null;
 
   const insights = [];
@@ -445,11 +454,11 @@ function decisionSummary(cols, cmp) {
     insights.push(`${best.label} is the closest match (${Math.round(best.score * 100)}% overall similarity).`);
   }
   for (const t of targets) {
-    if (t.status === 'matched') continue;
-    if (t.status === 'blocked') {
-      // How the data is fetched is our plumbing. A merchandiser reading this
-      // needs to know the figure is missing, not why our network failed.
-      insights.push(`${t.label} data is not available for this product.`);
+    if (t.proven) continue;
+    if (t.status === 'matched') {
+      insights.push(`${t.label} has a close listing that is waiting for review, so its price is not compared yet.`);
+    } else if (t.notChecked) {
+      insights.push(`${t.label} could not be checked for this product. Refresh to try again.`);
     } else if (t.status === 'ambiguous') {
       insights.push(
         `${t.label} has several near-identical listings at different prices — the exact SKU cannot be proven from public data. Verify manually.`,
@@ -517,7 +526,7 @@ function decisionSummary(cols, cmp) {
     bestMatch: best
       ? { platform: best.platform, label: best.label, title: best.product?.title ?? null, score: best.score, matchType: best.matchType }
       : null,
-    matchType: best?.matchType ?? 'NO MATCH',
+    matchType: best?.matchType ?? (waiting.length ? 'NEEDS REVIEW' : targets.some((c) => c.notChecked) ? 'NOT CHECKED' : 'NO MATCH'),
     confidence: best?.score ?? null,
     whyThisMatch: best?.why ?? [],
     differencesFound: best?.differences ?? [],
@@ -566,7 +575,9 @@ function header(cols, summary, cmp) {
       reasonBits.push(`Differences: ${summary.differencesFound.slice(0, 2).join('; ')}.`);
     }
   } else {
-    reasonBits.push('No competitor listing cleared the matching gates for this product.');
+    reasonBits.push(summary.matchType === 'NEEDS REVIEW' ? 'A close listing was found and is waiting for review.'
+      : summary.matchType === 'NOT CHECKED' ? 'A competitor site could not be checked, so there is no result yet.'
+      : 'No listing on the competitor sites could be confirmed as this product.');
   }
   return {
     listingId: src.product?.id ?? null,
@@ -602,6 +613,8 @@ export function buildReport(cmp) {
       label: c.label,
       role: c.role,
       status: c.status,
+      proven: Boolean(c.proven),
+      ...priceFreshness(c.product?.price ?? null, c.product?.priceAt, cmp.matchedAt),
       matchType: c.matchType ?? null,
       score: c.score ?? null,
       url: c.product?.url ?? null,

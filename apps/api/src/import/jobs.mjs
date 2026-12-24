@@ -19,11 +19,21 @@ import { matchAnchor } from '../matching/matcher.mjs';
 import { gatewayReadyIn } from '../sources/myntra.mjs';
 import { currentUser, asSystem } from '../auth/context.mjs';
 import { can } from '../auth/policy.mjs';
+import { isProven, notChecked, outcomeOf } from '../matching/proof.mjs';
 
 const RETRY_BUDGET_MS = Number(process.env.SWEEP_RETRY_BUDGET_MIN || 20) * 60 * 1000;
 import { resolveOrFetchAnchor, anchorErrorMessage } from '../lib/anchor.mjs';
 import { persistence } from '../cache/persistence.mjs';
 import { config } from '../config.mjs';
+
+// The counter each result adds to. Together with `failed` they add up to `done`.
+const COUNTER = { matched: 'matched', review: 'review', no_match: 'noMatch', not_checked: 'notChecked' };
+const count = (job, status, by) => { const k = COUNTER[status]; if (k) job[k] = (job[k] ?? 0) + by; };
+
+// This many products in a row without an answer from one shop, and the run
+// pauses: going on would spend the sheet on a shop that is refusing.
+const PAUSE_AFTER = Number(process.env.IMPORT_PAUSE_AFTER || 25);
+const SHOP = { myntra: 'Myntra', ajio: 'Ajio' };
 
 const newId = () =>
   `imp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -78,6 +88,8 @@ class ImportJobs {
       done: 0,
       matched: 0,
       noMatch: 0,
+      review: 0,
+      notChecked: 0,
       failed: 0,
       fromCache: 0,
       hintAgreed: 0,
@@ -93,7 +105,7 @@ class ImportJobs {
         sourceRows: i.sourceRows,
         hints: i.hints,
         state: 'pending', // pending | done | error
-        status: null, // matched | no_match | error
+        status: null, // matched | review | no_match | not_checked | error
         error: null,
         cached: false,
         agreement: null, // agreed | disagreed | null (no hint)
@@ -137,12 +149,19 @@ class ImportJobs {
     return job;
   }
 
-  /** Re-queue a cancelled or finished job for whatever is still pending. */
+  /** Re-queue a stopped, paused or finished job for whatever has no answer yet. */
   resume(id) {
     const job = this.get(id);
     if (!job) return null;
+    // Nothing left to start on: products a shop did not answer for get another try.
+    if (!job.items.some((i) => i.state === 'pending') && !this.running.has(id)) {
+      for (const i of job.items) if (i.status === 'not_checked') { count(job, i.status, -1); job.done--; i.state = 'pending'; i.status = null; }
+    }
+    // Going on after a pause is a decision to go on without that shop.
+    if (job.pausedFor) { job.goOnWithout = [...new Set([...(job.goOnWithout ?? []), job.pausedFor])]; job.pausedFor = null; }
     if (job.items.some((i) => i.state === 'pending')) {
       job.status = 'queued';
+      job.note = null;
       job.finishedAt = null;
       this.start(id);
     }
@@ -156,7 +175,7 @@ class ImportJobs {
   start(id) {
     const job = this.jobs.get(id);
     if (!job || this.running.has(id)) return job;
-    if (job.status === 'done' || job.status === 'cancelled') return job;
+    if (['done', 'cancelled', 'paused'].includes(job.status)) return job;
 
     this.running.add(id);
     job.status = 'running';
@@ -167,18 +186,24 @@ class ImportJobs {
     asSystem(() => this._run(job))
       .catch((err) => {
         job.status = 'failed';
-        job.error = err.message;
+        job.error = 'The import stopped unexpectedly. Resume it to continue.';
         console.error('[import] job failed:', err);
       })
       .finally(() => {
         this.running.delete(id);
-        job.finishedAt = job.finishedAt || new Date().toISOString();
+        // Stopped and resumed before the workers had noticed: they carried on,
+        // or left rows that a new run now takes up.
+        if (job.status === 'queued') {
+          if (job.items.some((i) => i.state === 'pending')) { this.start(id); return; }
+          job.status = 'done';
+        }
+        if (job.status !== 'paused') job.finishedAt = job.finishedAt || new Date().toISOString();
         if (job.status === 'running') {
           job.status = job.items.some((i) => i.state === 'pending') ? 'cancelled' : 'done';
         }
         this._persist(job, true);
         console.log(
-          `[import] ${job.id} ${job.status} — ${job.matched} matched, ${job.noMatch} no-match, ` +
+          `[import] ${job.id} ${job.status} — ${job.matched} matched, ${job.review ?? 0} to review, ${job.noMatch} no match, ${job.notChecked ?? 0} not checked, ` +
             `${job.failed} failed, ${job.fromCache} from cache`,
         );
       });
@@ -189,6 +214,7 @@ class ImportJobs {
   /** Bounded-concurrency worker pool over the job's pending items. */
   async _run(job) {
     const queue = job.items.filter((i) => i.state === 'pending');
+    const silent = { myntra: [], ajio: [] }; // the latest products each shop did not answer for
     let cursor = 0;
     let sinceFlush = 0;
 
@@ -196,10 +222,11 @@ class ImportJobs {
       while (cursor < queue.length) {
         // Re-read status each iteration so a cancel takes effect promptly
         // rather than at the end of the sheet.
-        if (job.status === 'cancelled') return;
+        if (job.status === 'cancelled' || job.status === 'paused') return;
         const item = queue[cursor++];
         await this._processItem(job, item, { fresh: job.fresh });
         job.done++;
+        if (item.state === 'done' && !item.cached) this._pauseIfRefused(job, item, silent);
         // Checkpoint periodically: often enough that a crash costs little,
         // rarely enough that a 10k job is not 10k cache writes.
         if (++sinceFlush >= 25) { sinceFlush = 0; this._persist(job); }
@@ -220,20 +247,37 @@ class ImportJobs {
     // (measured: refused again at every cooldown for 45 minutes), waiting
     // longer finds nothing; the rest stay marked "not fully checked".
     const deadline = Date.now() + RETRY_BUDGET_MS;
+    if (job.status === 'paused') return;
     let pending = job.items.filter((i) => i.sweepIncomplete);
     job.sweepRetried = 0;
     while (pending.length && job.status !== 'cancelled' && Date.now() < deadline) {
       const wait = gatewayReadyIn();
       if (wait) await new Promise((r) => setTimeout(r, Math.min(wait + 1000, Math.max(0, deadline - Date.now()))));
       for (const item of pending) {
-        if (job.status === 'cancelled' || Date.now() > deadline) break;
-        if (item.status === 'matched') job.matched--; else if (item.status === 'no_match') job.noMatch--;
+        if (['cancelled', 'paused'].includes(job.status) || Date.now() > deadline) break;
+        count(job, item.status, -1);
         await this._processItem(job, item, { fresh: true, patient: true });
         job.sweepRetried++;
       }
       pending = pending.filter((i) => i.sweepIncomplete);
     }
     job.sweepIncomplete = job.items.filter((i) => i.sweepIncomplete).length;
+  }
+
+  /** A shop that stopped answering pauses the run; the products it cost go back in the queue. */
+  _pauseIfRefused(job, item, silent) {
+    for (const shop of Object.keys(silent)) {
+      const reason = item.reasons?.[shop];
+      if (reason !== 'blocked' && reason !== 'shop_unreachable') { silent[shop] = []; continue; }
+      silent[shop].push(item);
+      if (silent[shop].length < PAUSE_AFTER || job.status !== 'running' || job.goOnWithout?.includes(shop)) continue;
+      for (const i of silent[shop]) { count(job, i.status, -1); job.done--; i.state = 'pending'; i.status = null; delete i.reasons; }
+      job.status = 'paused';
+      job.pausedFor = shop;
+      job.note = `Paused: ${SHOP[shop]} did not answer for ${PAUSE_AFTER} products in a row. Try again later, or resume to go on without it.`;
+      this._persist(job, true);
+      return;
+    }
   }
 
   async _processItem(job, item, { fresh = false, patient = false } = {}) {
@@ -274,23 +318,27 @@ class ImportJobs {
       // a 10k import surfaces its most recent rows rather than 10k cards.
       store.markRecent(item.id);
 
+      // One clear result per product: matched, review (found, not proven),
+      // no_match (every shop answered, none sells it) or not_checked.
       const matchedCount = cmp.summary?.matchedCount ?? 0;
       // A platform with no proven twin whose sweep was cut short (see _run).
       item.sweepIncomplete = Object.values(cmp.competitors || {}).some((m) => m?.timing?.sweepIncomplete
-        && !(m.status === 'matched' && ['verified', 'human'].includes(m.verification?.level))) || undefined;
+        && !isProven(m)) || undefined;
       item.state = 'done';
-      item.status = matchedCount > 0 ? 'matched' : 'no_match';
+      item.status = outcomeOf(cmp.competitors);
+      item.reasons = Object.fromEntries(Object.entries(cmp.competitors || {}).filter(([, m]) => notChecked(m)).map(([p, m]) => [p, m.status === 'blocked' ? 'blocked' : m.status === 'error' ? (m.reason === 'shop_unreachable' ? 'shop_unreachable' : 'internal_error') : 'not_fully_checked']));
+      if (!Object.keys(item.reasons).length) delete item.reasons;
       item.matchedCount = matchedCount;
       item.prices = cmp.summary?.prices ?? {};
-      if (matchedCount > 0) job.matched++;
-      else job.noMatch++;
+      count(job, item.status, 1);
 
       // Did the engine independently land on the URL the sheet supplied?
       this._checkHints(job, item, cmp);
     } catch (err) {
       item.state = 'error';
       item.status = 'error';
-      item.error = err.message;
+      console.error(`[import] ${job.id} ${item.id}:`, err);
+      item.error = 'This product could not be compared. Run it again.';
       job.failed++;
     }
   }
@@ -310,7 +358,7 @@ class ImportJobs {
     for (const p of platforms) {
       const expected = hintId(p, item.hints[p]);
       const got = cmp.competitors?.[p];
-      if (!expected || got?.status !== 'matched' || !got.product?.id) continue;
+      if (!expected || !isProven(got) || !got.product?.id) continue;
       const same = String(got.product.id) === String(expected);
       agreed = agreed === false ? false : same;
     }

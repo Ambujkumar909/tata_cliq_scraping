@@ -57,6 +57,9 @@ export const config = {
    */
   priceRefreshHours: Number(process.env.PRICE_REFRESH_HOURS || 24),
 
+  /** A price read longer ago than this is shown as out of date, never as current. */
+  priceMaxAgeHours: Number(process.env.PRICE_MAX_AGE_HOURS || 24),
+
   /**
    * How long a product compared from a pasted link stays pinned to the top of
    * the catalog as a recent search.

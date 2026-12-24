@@ -25,6 +25,7 @@
  * "not cached" and the caller does what it always did.
  */
 import { createHash } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { persistence } from './persistence.mjs';
 import { existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 
@@ -69,6 +70,14 @@ if (SNAP) setInterval(() => {
 }, 15000).unref();
 const stats = { hit: 0, miss: 0, set: 0, bytesSaved: 0 };
 
+/**
+ * "Refresh live" means asked now. Inside readFresh() an answer saved before the
+ * refresh began is not used; one saved during it is, so a query repeated within
+ * the same refresh still costs one request.
+ */
+const refresh = new AsyncLocalStorage();
+export const readFresh = (fn) => refresh.run({ since: Date.now() }, fn);
+
 function memGet(key) {
   const e = mem.get(key);
   if (!e) return undefined;
@@ -77,8 +86,8 @@ function memGet(key) {
   return e.val;
 }
 
-function memSet(key, val, ttlSec) {
-  mem.set(key, { val, exp: Date.now() + ttlSec * 1000 });
+function memSet(key, val, ttlSec, at = Date.now()) {
+  mem.set(key, { val, exp: Date.now() + ttlSec * 1000, at });
   while (mem.size > MAX_MEM_ENTRIES) mem.delete(mem.keys().next().value);
   dirty = true;
 }
@@ -90,6 +99,8 @@ async function redisClient() {
 
 /** Read a cached value, or undefined. Never throws. */
 export async function cacheGet(key) {
+  const since = refresh.getStore()?.since;
+  if (since && !((mem.get(key)?.at ?? 0) >= since)) { stats.miss++; return undefined; }
   const local = memGet(key);
   if (local !== undefined) { stats.hit++; return local; }
   const r = await redisClient();
@@ -98,7 +109,7 @@ export async function cacheGet(key) {
       const raw = await r.get(key);
       if (raw != null) {
         const val = JSON.parse(raw);
-        memSet(key, val, 300); // brief L1 so a hot key stops hitting Redis
+        memSet(key, val, 300, 0); // brief L1 so a hot key stops hitting Redis; its age is unknown here
         stats.hit++;
         return val;
       }

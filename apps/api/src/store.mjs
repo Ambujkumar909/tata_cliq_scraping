@@ -15,6 +15,14 @@ import { persistence, isFresh, ageHours, fingerprint } from './cache/persistence
 import { toExportRow, compareSizes } from './export/rows.mjs';
 import { config } from './config.mjs';
 import { inScope, scoped } from './auth/scope.mjs';
+import { isProven, outcomeOf } from './matching/proof.mjs';
+import { priceFreshness } from './lib/freshness.mjs';
+
+/** The shops whose price in this comparison was read too long ago to be called today's. */
+const outdatedPrices = (cmp) => [
+  ...(priceFreshness(cmp?.anchor?.price, cmp?.anchor?.priceAt, cmp?.matchedAt).priceOutdated ? ['tatacliq'] : []),
+  ...Object.entries(cmp?.competitors || {}).filter(([, m]) => isProven(m) && priceFreshness(m.product?.price, m.product?.priceAt, cmp.matchedAt).priceOutdated).map(([p]) => p),
+];
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // CATALOG_DIR swaps the catalog + shipped comparisons for another folder (a demo
@@ -193,7 +201,7 @@ class Store {
     const priceAge = ageHours(cmp);
     if (priceAge == null || priceAge >= config.priceRefreshHours) return false;
     const transientFailure = Object.values(cmp.competitors || {}).some(
-      (m) => m?.status === 'blocked' || m?.status === 'error',
+      (m) => m?.status === 'blocked' || m?.status === 'error' || (m?.searchIncomplete && m.status !== 'matched'),
     );
     if (!transientFailure) return true;
     const age = ageHours(cmp);
@@ -202,9 +210,18 @@ class Store {
 
   setComparison(id, cmp) {
     this.comparisons.set(id, cmp);
+    this._takePrice(id, cmp?.anchor);
     // Write-through, non-blocking: persisting is an optimisation for the *next*
     // request and must never delay or fail this one.
     persistence.save(id, cmp).catch((err) => console.warn('[store] persist failed:', err.message));
+  }
+
+  /** A comparison read CLIQ's price just now: the stored product carries it from here on. */
+  _takePrice(id, read) {
+    const p = this.byId.get(id);
+    if (!p || !read?.priceAt || !(Date.parse(read.priceAt) > (Date.parse(p.priceAt ?? '') || 0))) return;
+    Object.assign(p, { price: read.price, mrp: read.mrp, discountPercent: read.discountPercent, priceAt: read.priceAt });
+    if (p._transient) persistence.saveAnchor(p).catch(() => {});
   }
 
   query({ q = '', brand = '', page = 1, pageSize = 24, sort = 'relevance', comparedOnly = false } = {}) {
@@ -234,10 +251,14 @@ class Store {
       id: p.id, brand: p.brand, title: p.title, color: p.color,
       mrp: p.mrp, price: p.price, currency: p.currency,
       discountPercent: p.discountPercent, rating: p.rating, ratingCount: p.ratingCount,
+      ...priceFreshness(p.price, p.priceAt, cmp?.matchedAt),
       image: p.image, url: p.url, category: p.category,
       comparison: cmp
         ? {
             matchedCount: cmp.summary.matchedCount,
+            reviewCount: cmp.summary.reviewCount ?? 0,
+            outcome: outcomeOf(cmp.competitors),
+            pricesOutdated: outdatedPrices(cmp),
             prices: cmp.summary.prices,
             cheapest: cmp.summary.cheapest,
             matchedAt: cmp.matchedAt,
@@ -342,7 +363,7 @@ class Store {
     let rows = this._visibleComparisons()
       .map((c) => {
         const competitors = Object.entries(c.competitors || {});
-        const matched = competitors.filter(([, m]) => m?.status === 'matched');
+        const matched = competitors.filter(([, m]) => isProven(m));
         // Best = highest-scoring matched competitor; it defines the verdict the
         // report leads with.
         const best = matched.sort((a, b) => (b[1].score ?? 0) - (a[1].score ?? 0))[0];
@@ -359,6 +380,9 @@ class Store {
           matchedCount: c.summary?.matchedCount ?? 0,
           prices: c.summary?.prices ?? {},
           cheapest: c.summary?.cheapest ?? null,
+          reviewCount: c.summary?.reviewCount ?? 0,
+          outcome: outcomeOf(c.competitors),
+          pricesOutdated: outdatedPrices(c),
           matchedAt: c.matchedAt ?? null,
           ageHours: age == null ? null : Math.round(age * 10) / 10,
           fresh: isFresh(c),
@@ -563,8 +587,12 @@ class Store {
       else if (p.gap < 0) win++;
       else tie++;
     }
+    // Every compared product has exactly one outcome (matching/proof.mjs).
+    const outcomes = { matched: 0, review: 0, no_match: 0, not_checked: 0 };
+    for (const c of this._visibleComparisons()) outcomes[outcomeOf(c.competitors)]++;
     return {
       products: this._visibleProducts().length,
+      outcomes,
       brands: this.visibleBrands().size,
       comparisons: this._visibleComparisons().length,
       cliqCheapest,
@@ -583,7 +611,7 @@ class Store {
     const shape = ({ c, p }) => ({
       id: c.anchor.id, brand: c.anchor.brand, title: c.anchor.title, image: c.anchor.image,
       cliqPrice: p.cliq, competitor: p.cheapestComp, gap: p.gap,
-      prices: c.summary.prices,
+      prices: c.summary.prices, pricesOutdated: outdatedPrices(c),
     });
     const undercuts = rows.filter((x) => x.p.gap > 0).sort((a, b) => b.p.gap - a.p.gap).slice(0, limit).map(shape);
     const wins = rows.filter((x) => x.p.gap < 0).sort((a, b) => a.p.gap - b.p.gap).slice(0, limit).map(shape);

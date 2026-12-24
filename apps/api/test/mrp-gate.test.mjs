@@ -45,9 +45,9 @@ test('a verdict on one size of a style holds for its sibling listings (same hero
 });
 
 test('a comparison summary follows its competitors (a rejected match no longer counts)', () => {
-  const myntra = { status: 'matched', product: { price: 1799 } };
-  assert.deepEqual(summarize(1999, { myntra, ajio: { status: 'no_match' } }), { prices: { tatacliq: 1999, myntra: 1799 }, cheapest: { platform: 'myntra', price: 1799 }, matchedCount: 1 });
-  assert.deepEqual(summarize(1999, { myntra: { status: 'no_match', rejectedBy: 'human_rejected' }, ajio: { status: 'no_match' } }), { prices: { tatacliq: 1999 }, cheapest: { platform: 'tatacliq', price: 1999 }, matchedCount: 0 });
+  const myntra = { status: 'matched', verification: { level: 'verified' }, product: { price: 1799 } };
+  assert.deepEqual(summarize(1999, { myntra, ajio: { status: 'no_match' } }), { prices: { tatacliq: 1999, myntra: 1799 }, cheapest: { platform: 'myntra', price: 1799 }, matchedCount: 1, reviewCount: 0, outcome: 'matched' });
+  assert.deepEqual(summarize(1999, { myntra: { status: 'no_match', rejectedBy: 'human_rejected' }, ajio: { status: 'no_match' } }), { prices: { tatacliq: 1999 }, cheapest: { platform: 'tatacliq', price: 1999 }, matchedCount: 0, reviewCount: 0, outcome: 'no_match' });
 });
 
 test('an Ajio verdict follows the listing, whichever size the search leads with', async () => {

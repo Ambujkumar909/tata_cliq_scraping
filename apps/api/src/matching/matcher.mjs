@@ -33,6 +33,7 @@ import {
 import { hardGates, cheapEvidence, fullEvidence, classify, explain } from './evidence.mjs';
 import { fetchImageSignature, regionForGarment, hamming, imageSimilarity } from '../lib/imagesim.mjs';
 import { canonicalAttributes, contentQuality } from '../lib/attributes.mjs';
+import { isProven, needsReview, outcomeOf } from './proof.mjs';
 import { anchorGallery, garmentScore, garmentScoreFrames, garmentVector, sharedPhotos } from '../lib/garmentsim.mjs';
 import { getVerdict, learnedThresholds } from './verdicts.mjs';
 
@@ -534,18 +535,26 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
     survivors = gated.filter((x) => x.g.pass);
   }
 
+  // A shop that did not answer has said nothing about the product. "Not
+  // listed" is only for a shop that was asked and answered.
+  const unanswered = (p) => Boolean(p.error || p.blocked || (p.sweep && p.fallback && !p.candidates?.length));
+  const incomplete = () => (pages.some(unanswered) ? { searchIncomplete: true } : {});
+  if (pages.every(unanswered) && !pages.every((p) => p.blocked)) {
+    return { status: 'error', query: sharedQs[0], reason: 'shop_unreachable' };
+  }
   if (pages.every((p) => p.blocked)) {
-    return { status: 'blocked', query: sharedQs[0], reason: pages.find((p) => p.reason)?.reason || 'blocked' };
+    return { status: 'blocked', query: sharedQs[0], reason: 'blocked' };
   }
 
   const candidates = [...byId.values()];
   const earlyQuery = pages.map((p) => p.q).join(' | ');
-  if (!candidates.length) return { status: 'no_results', query: earlyQuery, total: 0, searchOk: searchOk(), timing: { ...sweepStats } };
+  if (!candidates.length) return { status: 'no_results', ...incomplete(), query: earlyQuery, total: 0, searchOk: searchOk(), timing: { ...sweepStats } };
 
   if (!survivors.length) {
     const near = gated[0];
     return {
       status: 'no_match',
+      ...incomplete(),
       searchOk: searchOk(),
       query: earlyQuery,
       scanned: candidates.length,
@@ -825,6 +834,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
     const c = scored[0];
     return {
       status: 'color_mismatch',
+      ...incomplete(),
       searchOk: searchOk(),
       timing,
       query,
@@ -852,6 +862,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
   if (verification.level === 'none') {
     return {
       status: 'no_match',
+      ...incomplete(),
       searchOk: searchOk(),
       timing,
       query,
@@ -942,6 +953,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
   if (rejectedBy) {
     return {
       status: 'no_match',
+      ...incomplete(),
       searchOk: searchOk(),
       timing,
       query,
@@ -985,7 +997,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
     detailReason: d?.available ? null : d?.reason || null,
     product: {
       id: c.id, brand: c.brand, title: c.title, color: c.color,
-      mrp: c.mrp, price: c.price, currency: c.currency,
+      mrp: c.mrp, price: c.price, currency: c.currency, priceAt: c.priceAt ?? null,
       discountPercent: c.discountPercent,
       rating: d?.rating ?? c.rating,
       ratingCount: d?.ratingCount ?? c.ratingCount,
@@ -1011,19 +1023,22 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
  * Anchor PDP + image signature are fetched ONCE and shared across sources.
  */
 /**
- * A comparison's headline numbers, derived from its competitors. Re-derived
+ * A comparison's headline numbers, derived from its competitors: proven pairs
+ * only (matching/proof.mjs). Re-derived
  * whenever a reviewer changes a pair: a rejected match that still counted as
  * "matched" put 24 unmatched products into a report's match rate.
  */
 export function summarize(anchorPrice, competitors) {
   const prices = { tatacliq: anchorPrice };
-  for (const [n, m] of Object.entries(competitors)) if (m?.status === 'matched') prices[n] = m.product.price;
+  for (const [n, m] of Object.entries(competitors)) if (isProven(m)) prices[n] = m.product.price;
   const numeric = Object.entries(prices).filter(([, v]) => typeof v === 'number');
   const cheapest = numeric.length ? numeric.reduce((a, b) => (b[1] < a[1] ? b : a)) : null;
   return {
     prices,
     cheapest: cheapest ? { platform: cheapest[0], price: cheapest[1] } : null,
-    matchedCount: Object.values(competitors).filter((m) => m?.status === 'matched').length,
+    matchedCount: Object.values(competitors).filter(isProven).length,
+    reviewCount: Object.values(competitors).filter(needsReview).length,
+    outcome: outcomeOf(competitors),
   };
 }
 
@@ -1049,10 +1064,18 @@ export async function matchAnchor(anchorRaw, { minScore = 0.58, strictSku = true
     imageSig = await fetchImageSignature(anchor.image, { region: imageRegion });
   }
 
+  // The price and MRP on the product page now, not the ones stored when the
+  // product was first seen: both are compared, and the MRP also gates the match.
+  // Not readable: the stored price stays, with the time it was really read.
+  const live = detail?.available && detail.price != null
+    ? { price: detail.price, mrp: detail.mrp ?? anchor.mrp, discountPercent: detail.discountPercent ?? null, currency: detail.currency ?? anchor.currency, priceAt: detail.priceAt }
+    : { priceAt: anchor.priceAt ?? null };
+
   // The PDP breadcrumb is the most reliable garment signal CLIQ publishes —
   // fold it in before gating.
   const resolved = {
     ...anchor,
+    ...live,
     categoryPath: detail?.categoryPath ?? [],
     garment: anchor.garment || garmentFromCategoryPath(detail?.categoryPath),
     gender: genderFromDetail(detail) || anchor.gender,
@@ -1068,7 +1091,7 @@ export async function matchAnchor(anchorRaw, { minScore = 0.58, strictSku = true
   const settled = await Promise.all(
     names.map(async (n) => {
       const t0 = Date.now();
-      const m = await matchOne(anchorCtx, n, { minScore, strictSku, patient }).catch((err) => ({ status: 'error', reason: err.message }));
+      const m = await matchOne(anchorCtx, n, { minScore, strictSku, patient }).catch((err) => { console.error(`[match] ${anchor.id} on ${n}:`, err); return { status: 'error', reason: 'internal_error' }; });
       m.tookMs = Date.now() - t0;
       return m;
     }),
@@ -1100,8 +1123,8 @@ export async function matchAnchor(anchorRaw, { minScore = 0.58, strictSku = true
       // gated the match, not the pre-detail guess.
       id: anchor.id, brand: anchor.brand, title: anchor.title, color: anchor.color,
       gender: resolved.gender, garment: resolved.garment,
-      mrp: anchor.mrp, price: anchor.price, currency: anchor.currency,
-      discountPercent: anchor.discountPercent,
+      mrp: resolved.mrp, price: resolved.price, currency: resolved.currency,
+      discountPercent: resolved.discountPercent, priceAt: resolved.priceAt,
       rating: detail?.rating ?? anchor.rating,
       ratingCount: detail?.ratingCount ?? anchor.ratingCount,
       image: anchor.image, url: anchor.url, styleCode: anchor.styleCode,
@@ -1128,7 +1151,7 @@ export async function matchAnchor(anchorRaw, { minScore = 0.58, strictSku = true
     },
     competitors,
     sizeChart,
-    summary: summarize(anchor.price, competitors),
+    summary: summarize(resolved.price, competitors),
     matchedAt: new Date().toISOString(),
     timing: { anchorMs, totalMs: Date.now() - tStart },
   };

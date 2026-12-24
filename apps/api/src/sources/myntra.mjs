@@ -110,6 +110,7 @@ function mapProduct(p) {
     mrp: p.mrp ?? null,
     price: p.price ?? null,
     currency: 'INR',
+    priceAt: new Date().toISOString(), // kept with the answer, so a reused search says how old its prices are
     // `p.discount` is the rupee AMOUNT off, not a percentage — reading it as a
     // percent produced "600% OFF" on a ₹1099→₹499 item. Derive the percentage
     // from mrp/price whenever both are present, and only fall back to
@@ -208,8 +209,11 @@ async function htmlFallback(query, limit, pages = 1) {
     const res = await fetchWithTimeout(`https://www.myntra.com/${slug}?rawQuery=${encodeURIComponent(query.trim())}${sort ? `&sort=${sort}` : ''}`, {
       headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.myntra.com/' },
     });
+    if (!res.ok) throw new Error(`search page HTTP ${res.status}`);
     const html = await res.text();
     const data = extractJsonAfter(html, 'window.__myx =') || extractJsonAfter(html, 'window.__myx=');
+    // A page without its data block is a refusal or a change on Myntra's side.
+    if (!data) throw new Error('search page has no data block');
     total = data?.searchData?.results?.totalCount ?? total;
     for (const p of data?.searchData?.results?.products || []) if (p.productId && !byId.has(String(p.productId))) byId.set(String(p.productId), mapProduct(p));
     if (byId.size >= total) break; // already have the whole result set
@@ -325,7 +329,7 @@ export async function probeMyntraListing(entry) {
   if (!d.available || d.price == null) return null;
   // A hinted listing has no snapshot yet: its identity comes off the page.
   const known = entry.listing?.title ? entry.listing : { brand: d.brand, title: d.title, color: d.color, gender: d.gender, image: d.images?.[0] ?? null, images: d.images ?? [] };
-  return { source: 'myntra', ...known, id: entry.id, url: entry.url, price: d.price, mrp: d.mrp ?? known.mrp, currency: 'INR', inStock: d.inStock, sizes: [], inventory: [] };
+  return { source: 'myntra', ...known, id: entry.id, url: entry.url, price: d.price, mrp: d.mrp ?? known.mrp, currency: 'INR', priceAt: new Date().toISOString(), inStock: d.inStock, sizes: [], inventory: [] };
 }
 
 export async function fetchMyntraDetail(product, opts = {}) {
@@ -515,7 +519,9 @@ export async function sweepMyntra(query, mrp, { patient = false } = {}) {
 async function searchMyntraLive(query, { limit = 100, pages = 1 } = {}) {
   // Breaker armed → don't even try the gateway; the HTML fallback answers in
   // ~1s while the gateway would hang to its timeout.
-  if (gatewayTarpitted()) return htmlFallback(query, limit, pages).catch(() => ({ total: 0, candidates: [] }));
+  // Neither path answering is an error, not an empty shelf.
+  const fallback = () => htmlFallback(query, limit, pages).catch((err) => ({ total: 0, candidates: [], error: err.message || 'unreachable' }));
+  if (gatewayTarpitted()) return fallback();
   try {
     const byId = new Map();
     let total = 0;
@@ -526,9 +532,9 @@ async function searchMyntraLive(query, { limit = 100, pages = 1 } = {}) {
       for (const p of prods) if (p.productId && !byId.has(String(p.productId))) byId.set(String(p.productId), mapProduct(p));
       if (!data.hasNextPage || prods.length === 0 || byId.size >= limit) break;
     }
-    if (byId.size === 0) return htmlFallback(query, limit, pages);
+    if (byId.size === 0) return fallback();
     return { total, candidates: [...byId.values()].slice(0, limit) };
   } catch {
-    return htmlFallback(query, limit, pages).catch(() => ({ total: 0, candidates: [] }));
+    return fallback();
   }
 }

@@ -18,6 +18,8 @@ import { getListingStock } from '../matching/listing-stock.mjs';
 import { compareSizeCharts } from '../matching/sizechart.mjs';
 import { buildReport } from '../matching/report.mjs';
 import { isFresh, ageHours } from '../cache/persistence.mjs';
+import { needsReview } from '../matching/proof.mjs';
+import { priceFreshness } from '../lib/freshness.mjs';
 
 /** Business-facing names for the taxonomy's garment keys. */
 export const CATEGORY_LABELS = {
@@ -47,12 +49,12 @@ const STATUS_LABELS = {
   matched: 'Matched',
   no_match: 'No match',
   no_results: 'Not listed',
-  blocked: 'Blocked — retry',
+  blocked: 'Not checked: the shop did not answer',
   ambiguous: 'Ambiguous — verify',
   color_mismatch: 'Different colourway',
   pending_review: 'Pending review',
   not_fully_checked: 'Not fully checked',
-  error: 'Error',
+  error: 'Not checked: the shop did not answer',
 };
 
 /**
@@ -62,10 +64,9 @@ const STATUS_LABELS = {
  * it read as a match. A "no ditto" whose exact-MRP sweep Myntra cut short is
  * not a finding either: it says so.
  */
-const PROVEN = new Set(['verified', 'human']);
 function exportable(m) {
-  if (m?.status === 'matched' && !PROVEN.has(m.verification?.level)) return { ...m, status: 'pending_review', product: null };
-  if (m && m.status !== 'matched' && m.timing?.sweepIncomplete) return { ...m, status: 'not_fully_checked' };
+  if (needsReview(m)) return { ...m, status: 'pending_review', product: null };
+  if (m && m.status !== 'matched' && (m.timing?.sweepIncomplete || m.searchIncomplete)) return { ...m, status: 'not_fully_checked' };
   return m;
 }
 
@@ -222,6 +223,7 @@ export function toExportRow(saved) {
       title: matched ? m.product?.title ?? null : null,
       mrp: matched ? m.product?.mrp ?? null : null,
       price: matched ? m.product?.price ?? null : null,
+      ...priceFreshness(matched ? m.product?.price ?? null : null, m?.product?.priceAt, cmp.matchedAt),
       // A listing re-found by its id (the refresh lane) has a price and an MRP
       // but no discount field: derive it, so the column is never blank beside a price.
       discountPercent: matched ? round(m.product?.discountPercent ?? (m.product?.mrp > 0 && m.product?.price != null ? ((m.product.mrp - m.product.price) / m.product.mrp) * 100 : null)) : null,
@@ -283,6 +285,7 @@ export function toExportRow(saved) {
 
     cliqMrp: a.mrp ?? null,
     cliqPrice,
+    ...Object.fromEntries(Object.entries(priceFreshness(cliqPrice, a.priceAt, cmp.matchedAt)).map(([k, v]) => [`cliq${k[0].toUpperCase()}${k.slice(1)}`, v])),
     cliqDiscount: round(a.discountPercent),
     cliqRating: round(a.rating, 2),
     cliqInStock: a.inStock === true ? 'In stock' : a.inStock === false ? 'Out of stock' : null,

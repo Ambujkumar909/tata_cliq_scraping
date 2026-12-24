@@ -54,9 +54,10 @@ export default async function importRoutes(fastify) {
     try {
       parsed = await parseSheet(body, filename);
     } catch (err) {
+      req.log.warn({ err }, 'import file could not be read');
       return reply.code(400).send({
         error: 'unreadable_file',
-        message: `Could not read that spreadsheet (${err.message}).`,
+        message: 'That file could not be read. Save it again as .xlsx or .csv and upload it once more.',
       });
     }
 
@@ -109,6 +110,8 @@ export default async function importRoutes(fastify) {
       : filter === 'failed' ? i.status === 'error'
       : filter === 'unmatched' ? i.status === 'no_match'
       : filter === 'matched' ? i.status === 'matched'
+      : filter === 'review' ? i.status === 'review'
+      : filter === 'not_checked' ? i.status === 'not_checked'
       : filter === 'disagreed' ? i.agreement === 'disagreed'
       : true,
     );
@@ -156,7 +159,7 @@ export default async function importRoutes(fastify) {
 
     const bySheet = new Map();
     for (const item of job.items) {
-      const compared = item.status === 'matched' || item.status === 'no_match';
+      const compared = ['matched', 'review', 'no_match', 'not_checked'].includes(item.status);
       const cmp = compared ? store.getComparison(item.id) : null;
       // Compared, saved, but outside this user's brands/categories: the row
       // stays (one row per uploaded row) and says so, with no data.

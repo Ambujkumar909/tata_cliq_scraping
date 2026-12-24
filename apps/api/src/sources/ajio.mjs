@@ -73,6 +73,7 @@ function mapProduct(p) {
     mrp: p.wasPriceData?.value ?? p.mrp ?? null,
     price: p.price?.value ?? p.offerPrice?.value ?? null,
     currency: 'INR',
+    priceAt: new Date().toISOString(), // kept with the answer, so a reused search says how old its prices are
     discountPercent: p.discountPercent ? Number(String(p.discountPercent).replace(/[^0-9.]/g, '')) : null,
     rating: p.averageRating ? Number(Number(p.averageRating).toFixed(2)) : null,
     ratingCount: p.totalRatingsCount ?? null,

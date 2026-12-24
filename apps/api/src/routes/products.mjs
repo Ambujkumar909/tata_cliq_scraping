@@ -4,6 +4,7 @@ import { buildReport } from '../matching/report.mjs';
 import { parseCliqProductId, fetchCliqAnchor } from '../sources/tatacliq.mjs';
 import { ageHours } from '../cache/persistence.mjs';
 import { config } from '../config.mjs';
+import { readFresh } from '../cache/fetch-cache.mjs';
 import { setListingStock } from '../matching/listing-stock.mjs';
 import { listingKey } from '../matching/verdicts.mjs';
 import { suggestDitto } from '../matching/registry.mjs';
@@ -98,16 +99,18 @@ export default async function productRoutes(fastify) {
    */
   const inFlight = new Map(); // anchor.id -> Promise<comparison>
 
-  function startMatch(anchor) {
-    let p = inFlight.get(anchor.id);
+  function startMatch(anchor, { fresh = false } = {}) {
+    const key = fresh ? `${anchor.id}|fresh` : anchor.id;
+    let p = inFlight.get(key) || inFlight.get(`${anchor.id}|fresh`);
     if (p) return p;
-    p = matchAnchor(anchor, { minScore: config.matchMinScore, strictSku: config.strictSku })
+    const run = () => matchAnchor(anchor, { minScore: config.matchMinScore, strictSku: config.strictSku });
+    p = (fresh ? readFresh(run) : run())
       .then((cmp) => {
         store.setComparison(anchor.id, cmp);
         return cmp;
       })
-      .finally(() => inFlight.delete(anchor.id));
-    inFlight.set(anchor.id, p);
+      .finally(() => inFlight.delete(key));
+    inFlight.set(key, p);
     return p;
   }
 
@@ -116,7 +119,7 @@ export default async function productRoutes(fastify) {
       const saved = await store.getFreshComparison(anchor.id);
       if (saved) return { cmp: saved, cached: true };
     }
-    const cmp = await startMatch(anchor);
+    const cmp = await startMatch(anchor, { fresh: refresh });
     return { cmp, cached: false };
   }
 
@@ -179,15 +182,15 @@ export default async function productRoutes(fastify) {
     const platform = /(^|\.)myntra\.com\//.test(url.replace(/^https?:\/\//, '')) ? 'myntra' : /(^|\.)ajio\.com\//.test(url.replace(/^https?:\/\//, '')) ? 'ajio' : null;
     const hint = platform && await suggestDitto(anchor.id, platform, url, anchor.image);
     if (!hint) return reply.code(400).send({ error: 'bad_listing_url', message: 'Give a Myntra or Ajio product page URL.' });
-    return startMatch(anchor);
+    return startMatch(anchor, { fresh: true });
   });
 
-  // Force a fresh live match (bypasses the saved-comparison cache, but still
-  // joins an already-running match — that one IS fresh by definition).
+  // Force a fresh live match: neither the saved comparison nor saved search
+  // answers are used. Joins a fresh match that is already running.
   fastify.post('/products/:id/match', async (req, reply) => {
     const anchor = await store.resolve(req.params.id);
     if (!anchor) return reply.code(404).send({ error: 'product_not_found' });
-    return startMatch(anchor);
+    return startMatch(anchor, { fresh: true });
   });
 
   /**
