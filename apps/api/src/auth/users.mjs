@@ -1,18 +1,21 @@
 /**
  * Accounts. One durable JSON file (users.json) beside the other stores.
  *
- * Lockout: 5 wrong passwords lock the account for 15 minutes, doubling each
- * time it locks again (capped at 24 h); a correct sign-in resets the count.
+ * Lockout: 5 wrong passwords lock an email for 15 minutes, doubling each time it
+ * locks again (capped at 24 h); a correct sign-in, or a day without a wrong try,
+ * resets the count. An email with no account is counted by the same code, so
+ * the answers never show which emails have one.
  * A reset token is single-use, expires in an hour, and is stored as a hash.
  */
 import { randomUUID } from 'node:crypto';
 import { collection } from './paths.mjs';
-import { hashPassword, verifyPassword, newToken, sha256, seal, unseal } from './crypto.mjs';
+import { hashPassword, verifyPassword, mac, newToken, sha256, seal, unseal } from './crypto.mjs';
 import { ROLES } from './policy.mjs';
 
 const users = collection('users.json');
 const MAX_FAILS = 5;
 const LOCK_MS = 15 * 60 * 1000;
+const FORGET_MS = 24 * 3600_000; // a count is dropped this long after its last wrong try or its lock
 const RESET_MS = 60 * 60 * 1000;
 
 const normEmail = (e) => String(e || '').trim().toLowerCase();
@@ -72,23 +75,57 @@ export async function updateUser(id, patch) {
   return u;
 }
 
-/** Check a sign-in. Returns { user } or { error: 'invalid' | 'locked' | 'disabled', until? }. */
+// Wrong tries for emails with no account, by a keyed hash of the email. Kept on
+// disk like the accounts' own counts, or a restart would tell the two apart.
+const strangers = collection('signin-misses.json');
+export const MAX_STRANGERS = Number(process.env.SIGNIN_MISSES_MAX || 5000);
+const spent = (r, now) => now - Math.max(r.lastFailAt || 0, Date.parse(r.lockedUntil) || 0) >= FORGET_MS;
+const lockedAt = (r, now) => Boolean(r.lockedUntil) && Date.parse(r.lockedUntil) > now;
+let sweptAt = 0;
+
+/** Room for one more: old counts go first, then the oldest that hold no lock. */
+function makeRoom(now) {
+  if (strangers.rows.size < MAX_STRANGERS && now - sweptAt < 10 * 60_000) return;
+  sweptAt = now;
+  for (const [id, r] of strangers.rows) if (spent(r, now)) strangers.rows.delete(id);
+  if (strangers.rows.size < MAX_STRANGERS) return;
+  const oldest = [...strangers.rows.values()].sort((a, b) => lockedAt(a, now) - lockedAt(b, now) || a.lastFailAt - b.lastFailAt);
+  for (const r of oldest.slice(0, Math.max(1, Math.ceil(MAX_STRANGERS / 10)))) strangers.rows.delete(r.id);
+}
+function strangerFor(email, now) {
+  const id = mac(`signin:${normEmail(email)}`);
+  if (!strangers.rows.has(id)) { makeRoom(now); strangers.rows.set(id, { id, lastFailAt: now }); }
+  return strangers.rows.get(id);
+}
+
+// Counts are saved just after the answer, both files each time, so an answer
+// never waits for a write that only one kind of email needs.
+let saving = null;
+function saveSoon() {
+  saving ??= setTimeout(() => {
+    saving = null;
+    Promise.all([users.flush(), strangers.flush()]).catch((err) => console.error('[auth] sign-in counts not saved:', err.message));
+  }, 100);
+}
+
+/** Check a sign-in. Returns { user } or { error: 'invalid' | 'locked' | 'disabled', until?, user? }. Only the caller's log may use `user` of an error. */
 export async function checkPassword(email, password) {
   const u = byEmail(email);
   const ok = await verifyPassword(password, u?.passwordHash); // same cost whether or not u exists
-  if (!u) return { error: 'invalid' };
-  if (u.lockedUntil && Date.parse(u.lockedUntil) > Date.now()) return { error: 'locked', until: u.lockedUntil, user: u };
+  const now = Date.now(), r = u ?? strangerFor(email, now);
+  if (lockedAt(r, now)) return { error: 'locked', until: r.lockedUntil, user: u };
   if (!ok) {
-    u.failedLogins = (u.failedLogins || 0) + 1;
-    if (u.failedLogins >= MAX_FAILS) {
-      u.locks = (u.locks || 0) + 1;
-      u.lockedUntil = new Date(Date.now() + Math.min(LOCK_MS * 2 ** (u.locks - 1), 24 * 3600_000)).toISOString();
-      u.failedLogins = 0;
-      await users.flush();
-      return { error: 'locked', until: u.lockedUntil, user: u, justLocked: true };
+    if (spent(r, now)) { r.failedLogins = 0; r.locks = 0; r.lockedUntil = null; }
+    r.lastFailAt = now;
+    r.failedLogins = (r.failedLogins || 0) + 1;
+    const lock = r.failedLogins >= MAX_FAILS;
+    if (lock) {
+      r.locks = (r.locks || 0) + 1;
+      r.lockedUntil = new Date(now + Math.min(LOCK_MS * 2 ** (r.locks - 1), 24 * 3600_000)).toISOString();
+      r.failedLogins = 0;
     }
-    await users.flush();
-    return { error: 'invalid', user: u };
+    saveSoon();
+    return lock ? { error: 'locked', until: r.lockedUntil, user: u, justLocked: true } : { error: 'invalid', user: u };
   }
   if (u.status !== 'active') return { error: 'disabled', user: u };
   return { user: u };
@@ -142,4 +179,6 @@ export const mfaSecret = (u) => (u?.mfa?.secret ? unseal(u.mfa.secret) : null);
 export async function saveMfaState(u) { await users.flush(); return u; }
 
 /** Test hook: start from an empty account list. */
-export const _reset = () => users.rows.clear();
+export const _reset = () => { users.rows.clear(); strangers.rows.clear(); };
+/** Test hook: how many emails without an account are being counted. */
+export const _strangers = () => strangers.rows.size;

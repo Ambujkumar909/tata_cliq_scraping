@@ -2,8 +2,8 @@
  * Sign-in, sign-out and the signed-in user's own account.
  *
  * Nothing here says whether an email has an account: a wrong email and a wrong
- * password get the same answer in the same time, and lockout is applied per
- * email whether or not it exists. The session token is handed to the web
+ * password get the same answer in the same time, and an email locks after the
+ * same tries, for as long, whether or not it has an account. The session token is handed to the web
  * server only, which keeps it in an httpOnly cookie (apps/web/app/api).
  */
 import { randomBytes } from 'node:crypto';
@@ -42,16 +42,20 @@ export async function seedOwnerFromEnv(env = process.env) {
   return user;
 }
 
-// Sign-in attempts per address and per unknown email (accounts lock themselves,
-// see users.mjs): a sliding 15-minute window.
+// Sign-in attempts per address, in a sliding 15-minute window. Attempts per
+// email are counted in users.mjs.
 const WINDOW = 15 * 60_000;
 const attempts = new Map();
+const MAX_KEYS = 10_000;
 function tooMany(key, max) {
   const now = Date.now(), list = (attempts.get(key) || []).filter((t) => now - t < WINDOW);
-  attempts.set(key, list);
+  if (list.length) attempts.set(key, list); else attempts.delete(key);
   return list.length >= max;
 }
-const note = (key) => attempts.set(key, [...(attempts.get(key) || []), Date.now()]);
+function note(key) {
+  if (attempts.size >= MAX_KEYS) for (const [k, list] of attempts) if (!list.length || Date.now() - list.at(-1) >= WINDOW) attempts.delete(k);
+  attempts.set(key, [...(attempts.get(key) || []), Date.now()]);
+}
 
 export const ctx = (req) => ({ ip: req.headers['x-pricelens-ip'] || req.ip, ua: req.headers['x-pricelens-ua'] || null });
 const INVALID = { error: 'invalid_credentials', message: 'Email or password is incorrect.' };
@@ -89,16 +93,15 @@ export default async function authRoutes(fastify) {
     const { ip } = ctx(req);
     const who = String(email || '').trim().toLowerCase();
     if (!who || !password) return reply.code(400).send({ error: 'missing', message: 'Enter your email and password.' });
-    if (tooMany(`ip:${ip}`, 30) || tooMany(`email:${who}`, 5)) {
-      audit({ action: 'auth.login', target: who, outcome: 'failure', ...ctx(req), details: { reason: 'rate limited' } });
+    if (tooMany(`ip:${ip}`, 30)) {
+      audit({ action: 'auth.login', target: who.slice(0, 254), outcome: 'failure', ...ctx(req), details: { reason: 'rate limited' } });
       return reply.code(429).send({ error: 'too_many', message: 'Too many attempts. Try again in 15 minutes.' });
     }
     const r = await checkPassword(who, password);
     if (r.error) {
       note(`ip:${ip}`);
-      if (!r.user) note(`email:${who}`); // unknown emails "lock" like real ones
-      audit({ actor: r.user ?? null, action: 'auth.login', target: who, outcome: 'failure', ...ctx(req), details: { reason: r.error, ...(r.justLocked ? { locked: r.until } : {}) } });
-      if (r.error === 'locked') return reply.code(423).send({ error: 'locked', until: r.until, message: `Too many attempts. This account is locked for ${minutesLeft(r.until)} more minute${minutesLeft(r.until) === 1 ? '' : 's'}.` });
+      audit({ actor: r.user ?? null, action: 'auth.login', target: who.slice(0, 254), outcome: 'failure', ...ctx(req), details: { reason: r.error, ...(r.justLocked ? { locked: r.until } : {}) } });
+      if (r.error === 'locked') return reply.code(423).send({ error: 'locked', until: r.until, message: `Too many attempts. Sign-in with this email is locked for ${minutesLeft(r.until)} more minute${minutesLeft(r.until) === 1 ? '' : 's'}.` });
       if (r.error === 'disabled') return reply.code(403).send({ error: 'disabled', message: 'This account is disabled. Ask an admin to restore it.' });
       return reply.code(401).send(INVALID);
     }

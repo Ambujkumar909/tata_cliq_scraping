@@ -190,6 +190,8 @@ With no accounts yet, the API prints a setup code in its log. Open the app, ente
 
 You can seed the owner instead by giving the API `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` on its first start. That password must be changed at first sign-in.
 
+Five wrong passwords lock an email for 15 minutes, doubling each time up to a day. An email with no account gets the same answers and the same lock. An admin can unlock an account under **Admin**.
+
 ## Roles
 
 | Role | Can do |
