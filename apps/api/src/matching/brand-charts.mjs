@@ -23,6 +23,7 @@
 import { detectFit, stripBrand } from '../lib/normalize.mjs';
 import { chartKeyOf, isOneSize, pastedChartFor } from './chart-store.mjs';
 import { readChart, sizeOrder, axisOrder } from './sizechart.mjs';
+import { decisionOn } from './decisions.mjs';
 import { isProven } from './proof.mjs';
 
 const ENOUGH = 3;             // listings that must agree, for every number
@@ -38,7 +39,14 @@ const NO_FIT = new Set(['heels', 'flats', 'sandals', 'boots', 'loafers', 'shoes'
  * title, in the listing's own details, or by Tata CLiQ for the same product.
  * Without one there is no key: brand and category alone are not enough.
  */
+const keys = new WeakMap(); // match -> its key: read on every list request, and it never changes
 function keyFor(m, anchor) {
+  if (!keys.has(m)) keys.set(m, { brand: readKey(m, anchor), group: chartKeyOf(m.product, anchor)?.key ?? null });
+  return keys.get(m).brand;
+}
+/** A person said this product's group needs no chart. */
+const notNeeded = (m, anchor) => { keyFor(m, anchor); return Boolean(decisionOn(`chart|${keys.get(m).group}`)); };
+function readKey(m, anchor) {
   const k = chartKeyOf(m.product, anchor);
   if (!k?.gender) return null;
   const fit = k.fit ?? [m.attributes?.fit, stripBrand(anchor.title || '', anchor.brand || ''), anchor.attributes?.fit].map((x) => (x ? detectFit(String(x)) : null)).find(Boolean) ?? null;
@@ -190,12 +198,14 @@ export function ajioChartOf(cmp) {
     return { route: 'brand', via: 'myntra_brand', ajioOwn: false, source: `Brand chart, from ${found.listings.length} Myntra listings`, listings: found.listings.length,
       links: found.listings.map((l) => l.url).filter(Boolean).slice(0, 10), readAt: found.listings.map((l) => l.at).filter(Boolean).sort()[0] ?? null, sizes: table(found.sizes) };
   }
+  if (notNeeded(m, a)) return null;
   return { route: 'missing', via: null, ajioOwn: false, source: 'Size chart missing', listings: 0, links: [], readAt: null, sizes: [], reason: found.reason, message: WHY[found.reason] };
 }
 
 /** What a saved row depends on besides its own comparison: the same value means nothing changed. */
 export function brandChartSeen(cmp) {
   const m = cmp?.competitors?.ajio, key = isProven(m) ? keyFor(m, cmp.anchor) : null;
+  if (isProven(m) && notNeeded(m, cmp.anchor)) return 'not_needed';
   return key && byKey.has(key) ? brandChart(key) : null;
 }
 

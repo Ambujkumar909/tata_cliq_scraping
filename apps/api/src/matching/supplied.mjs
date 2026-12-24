@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { config } from '../config.mjs';
 import { attributeMatch, canonicalAttributes } from '../lib/attributes.mjs';
 import { writeDurable, keepAside } from '../lib/durable.mjs';
+import { decide, decisionOn } from './decisions.mjs';
 import { listingKey } from './verdicts.mjs';
 import { summarize } from './proof.mjs';
 
@@ -64,6 +65,7 @@ const alike = (field, a, b) => {
   if (field === 'sizes') return [...a].map((s) => s.toUpperCase()).sort().join() === [...b].map((s) => s.toUpperCase()).sort().join();
   return typeof a === 'string' ? a.toLowerCase() === String(b).toLowerCase() : a === b;
 };
+const TITLE = 'Ajio listing title';
 const filled = (values) => Object.entries(values).filter(([, v]) => v != null);
 
 /** What saving these rows would change: a value this source gave earlier that is now different. */
@@ -113,10 +115,20 @@ export async function removeFile(id) {
   return true;
 }
 
-/** One value out of several readings: the newest, and the others that contradict it while still current. */
-function choose(field, options) {
+const useKey = (listing, field) => `use|${listing}|${field}`;
+/** The source a person chose for a field of a listing. Every later reading from it is used, while it stays current. */
+export async function chooseSource(listing, field, source, by) {
+  await decide(useKey(listing, field), source, by);
+  version++;
+}
+
+/** One value out of several readings: the source a person chose, else the newest; and the others that contradict it while still current. */
+function choose(field, options, listing) {
   const have = options.filter((o) => o.value != null).sort((a, b) => String(b.at ?? '').localeCompare(String(a.at ?? '')));
   if (!have.length) return null;
+  const chosen = decisionOn(useKey(listing, field))?.answer, mine = chosen && have.find((o) => o.source === chosen);
+  // A chosen source that has gone quiet does not hold back a newer reading.
+  if (mine && (Date.parse(have[0].at) - Date.parse(mine.at)) / 3600_000 < config.priceMaxAgeHours) return { best: mine, conflict: null };
   const [best, ...rest] = have;
   const near = rest.filter((o) => (Date.parse(best.at) - Date.parse(o.at)) / 3600_000 < config.priceMaxAgeHours && !alike(field, best.value, o.value));
   const say = ({ value, source, at }) => ({ value, source, at });
@@ -139,6 +151,7 @@ export function withSupplied(cmp) {
 
 function merge(cmp, m, list) {
   // One reading per source: a source's older file is history, not a second opinion.
+  const listing = listingKey('ajio', m.product);
   const latest = list.filter((r, i) => list.findIndex((o) => o.source === r.source) === i);
   const p = { ...m.product, sources: {} };
   const conflicts = [];
@@ -147,7 +160,7 @@ function merge(cmp, m, list) {
     const c = choose(field, [
       ...(own != null ? [{ value: own, source: 'Ajio search', at: readFromAjio, own: true }] : []),
       ...latest.filter((r) => r.kind === 'supplier').map((r) => ({ value: r.values[field], source: r.source, at: r.readAt, fileId: r.fileId, from: r })),
-    ]);
+    ], listing);
     if (c?.conflict) conflicts.push(c.conflict);
     if (c && !c.best.own) p.sources[field] = { source: c.best.source, at: c.best.at };
     return c?.best ?? null;
@@ -160,7 +173,7 @@ function merge(cmp, m, list) {
     if (price.from.values.mrp != null) { p.mrp = price.from.values.mrp; p.sources.mrp = p.sources.price; }
     p.discountPercent = p.mrp >= p.price ? ((p.mrp - p.price) / p.mrp) * 100 : null;
   }
-  const mrp = choose('mrp', [{ value: m.product.mrp, source: 'Ajio search', at: readFromAjio }, ...latest.map((r) => ({ value: r.values.mrp, source: r.source, at: r.readAt }))]);
+  const mrp = choose('mrp', [{ value: m.product.mrp, source: 'Ajio search', at: readFromAjio }, ...latest.map((r) => ({ value: r.values.mrp, source: r.source, at: r.readAt }))], listing);
   if (mrp?.conflict) conflicts.push(mrp.conflict);
 
   const stock = pick('inStock', m.product.inStock);
@@ -180,8 +193,10 @@ function merge(cmp, m, list) {
     const take = (field, value, keys) => {
       if (!value) return;
       const [k] = keys, before = m.attributes?.[k];
-      if (before != null && String(before).toLowerCase() !== String(said[k]).toLowerCase()) {
-        conflicts.push({ field, label: LABELS[field], values: [{ value, ...mark }, { value: before, source: 'Ajio listing title', at: readFromAjio }] });
+      const chosen = decisionOn(useKey(listing, field))?.answer;
+      if (chosen === TITLE && before != null) return;
+      if (chosen !== brand.source && before != null && String(before).toLowerCase() !== String(said[k]).toLowerCase()) {
+        conflicts.push({ field, label: LABELS[field], values: [{ value, ...mark }, { value: before, source: TITLE, at: readFromAjio }] });
       }
       for (const x of keys) out.attributes[x] = said[x];
       p.sources[field] = mark;

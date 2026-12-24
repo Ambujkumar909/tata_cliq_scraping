@@ -24,6 +24,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeDurable, keepAside } from '../lib/durable.mjs';
 import { detectFit, detectGarment, detectGender, normalizeBrand, stripBrand } from '../lib/normalize.mjs';
+import { decisionOn } from './decisions.mjs';
 import { listingKey } from './verdicts.mjs';
 import { compareSizeCharts, sizeChartText } from './sizechart.mjs';
 import { isProven, needsReview, notChecked } from './proof.mjs';
@@ -98,16 +99,20 @@ export function chartKeyOf(product, like = null) {
   return { key: [brand, gender ?? '-', category, fit ?? '-'].join('|'), brand: product?.brand || like?.brand, gender, category, fit };
 }
 
+/** The chart a group stands for: its first, or the one a person picked where they disagree. null while nobody has. */
+const settled = (g) => (g.conflict ? g.charts.find((c) => c.id === decisionOn(`pick|${c.platform}|${c.key}`)?.answer) ?? null : g.charts[0]);
+
 /** The pasted chart for a listing, or null. { guide, source } or { conflict: true }. */
 export function pastedChartFor(platform, product, like = null) {
   if (!product || !charts.size) return null;
   const as = (c, shared) => ({ guide: c.guide, source: { via: c.via ?? 'pasted', shared, url: c.url, addedBy: c.addedBy, at: c.at, id: c.id } });
   const own = byListing.get(`${platform}|${listingKey(platform, product)}`);
-  if (own) return own.conflict ? { conflict: true } : as(own.charts[0], false);
+  if (own) { const c = settled(own); return c ? as(c, false) : { conflict: true }; }
   const k = chartKeyOf(product, like);
   const group = k && byKey.get(`${platform}|${k.key}`);
   if (!group) return null;
-  return group.conflict ? { conflict: true } : as(group.charts[0], true);
+  const c = settled(group);
+  return c ? as(c, true) : { conflict: true };
 }
 
 /** Stock changes daily and the chart's page may have been read weeks ago: take it from the listing. */
@@ -212,14 +217,20 @@ export function missingCharts(comparisons, { platform = 'ajio', limit = 50, stil
     // In a group whose charts disagree every listing needs its own.
     const k = chartKeyOf(m.product, a);
     const key = have?.conflict || !k ? `listing|${where.listing}` : k.key;
+    if (decisionOn(`chart|${key}`)) { products--; continue; } // a person said none is needed
     const g = groups.get(key) || groups.set(key, { key, brand: k?.brand ?? m.product.brand ?? null, gender: k?.gender ?? null, category: k?.category ?? null, fit: k?.fit ?? null, products: 0,
       example: { cliqId: a.id, title: m.product.title ?? null, url: where.url, image: m.product.image ?? null } }).get(key);
     g.products++;
   }
   const items = [...groups.values()].sort((x, y) => y.products - x.products || String(x.brand).localeCompare(String(y.brand)));
-  const conflicts = [...byKey.entries()].filter(([k, g]) => g.conflict && k.startsWith(`${platform}|`))
-    .map(([k, g]) => ({ key: k.slice(platform.length + 1), brand: g.charts[0].brand, gender: g.charts[0].gender, category: g.charts[0].category, fit: g.charts[0].fit, charts: g.charts.map(publicChart) }));
+  const conflicts = chartConflicts(platform);
   return { platform, total: items.length, products, items: items.slice(0, limit), conflicts };
+}
+
+/** Groups whose saved charts disagree, with the charts to choose from. */
+export function chartConflicts(platform = 'ajio') {
+  return [...byKey.entries()].filter(([k, g]) => g.conflict && !settled(g) && k.startsWith(`${platform}|`))
+    .map(([k, g]) => ({ key: k.slice(platform.length + 1), brand: g.charts[0].brand, gender: g.charts[0].gender, category: g.charts[0].category, fit: g.charts[0].fit, charts: g.charts.map(publicChart) }));
 }
 
 export { sizeChartText };

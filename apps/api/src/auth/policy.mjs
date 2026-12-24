@@ -103,6 +103,8 @@ export const ROUTE_PERMISSIONS = {
   'POST /api/import/:id/resume': 'import:run',
   'GET /api/import/:id/export.xlsx': 'export:run',
 
+  'GET /api/review/items': 'review:read',
+  'POST /api/review/items/answer': 'review:decide',
   'GET /api/review': 'review:read',
   'POST /api/review/verdict': 'review:decide',
   'GET /api/review/verdicts': 'review:read',
