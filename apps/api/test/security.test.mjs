@@ -46,3 +46,12 @@ test('learned thresholds only ever tighten', async () => {
   await recordVerdict({ cliqId: 'hi', platform: 'myntra', candidateId: 'hi', verdict: 'different', garmentScore: base + 0.02, proof: { level: 'verified', via: null, mrpGap: 0 } });
   assert.ok(learnedThresholds().agree > base);
 });
+
+test('broken or empty JSON is refused, and every method is named to browsers', async () => {
+  const app = await (await import('../src/server.mjs')).build();
+  const ask = (method, payload) => app.inject({ method, url: '/api/auth/login', headers: { authorization: `Bearer ${process.env.API_TOKEN ?? ''}`, 'content-type': 'application/json' }, ...(payload != null && { payload }) });
+  assert.deepEqual([(await ask('POST', '{bad')).statusCode, (await ask('POST', '')).statusCode], [400, 400]);
+  const pre = await app.inject({ method: 'OPTIONS', url: '/api/products', headers: { authorization: `Bearer ${process.env.API_TOKEN ?? ''}`, origin: 'http://x', 'access-control-request-method': 'DELETE' } });
+  assert.match(pre.headers['access-control-allow-methods'], /DELETE/);
+  await app.close();
+});

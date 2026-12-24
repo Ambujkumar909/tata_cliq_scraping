@@ -231,3 +231,8 @@ test('audit: every action is chained; editing a past entry is detected', async (
   assert.equal(v.ok, false);
   assert.equal(v.brokenAt, e.seq);
 });
+
+test('a DELETE that names a JSON body and sends none is accepted', async () => {
+  const r = await app.inject({ method: 'DELETE', url: '/api/auth/sessions', headers: { ...H, 'x-pricelens-session': owner, 'content-type': 'application/json' } });
+  assert.equal(r.statusCode, 200, r.body);
+});

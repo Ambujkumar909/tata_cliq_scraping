@@ -110,7 +110,7 @@ export async function build() {
   });
   app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: 'not_found', message: 'There is nothing at this address.' }));
 
-  await app.register(cors, { origin: config.corsOrigin.split(','), credentials: true });
+  await app.register(cors, { origin: config.corsOrigin.split(','), credentials: true, methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE'] });
   await app.register(rateLimit, {
     max: (req) => (isScrape(req.url) ? SCRAPE_RATE_MAX : 300),
     timeWindow: '1 minute',
@@ -136,6 +136,10 @@ export async function build() {
   ]) {
     app.addContentTypeParser(type, { parseAs: 'buffer' }, (_req, body, done) => done(null, body));
   }
+
+  // A DELETE often names a JSON body and sends none. That is not a mistake.
+  const json = app.getDefaultJsonParser('error', 'error');
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (req, body, done) => (req.method === 'DELETE' && !body ? done(null, undefined) : json(req, body, done)));
 
   app.register(metaRoutes, { prefix: '/api' });
   app.register(productRoutes, { prefix: '/api' });
