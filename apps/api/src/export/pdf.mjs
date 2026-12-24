@@ -196,8 +196,8 @@ function platformSplit(doc, rows, y) {
   }
   useFont(doc);
   doc.fontSize(7.4).fillColor(GREY).text(
-    'Counted across every product in this report, Tata CLIQ included. A platform that is '
-    + 'cheapest often and dearest rarely is the one setting the market price.',
+    'Counted across every product in this report, Tata CLIQ included. A site that is '
+    + 'often cheapest and rarely dearest sets the market price.',
     left + 260, y - names.length * 13 - 12, { width: w - 260 });
   return y + 6;
 }
@@ -266,17 +266,17 @@ function tableRow(doc, r, y, zebra) {
  * Assembled in memory rather than streamed to the response: the row count is
  * bounded by saved comparisons, and a half-written PDF is a corrupt file.
  */
-export async function buildPdf(rows, { filters = {}, ttlHours = 168 } = {}) {
+export async function buildPdf(rows, { filters = {} } = {}) {
   const doc = new PDFDocument({
     size: 'A4', layout: 'landscape', margins: { top: 44, bottom: 40, left: 28, right: 28 },
-    info: { Title: 'PriceLens — Competitive Price Report', Author: 'PriceLens' },
+    info: { Title: 'PriceLens Competitive Price Report', Author: 'PriceLens' },
   });
 
   const chunks = [];
   doc.on('data', (d) => chunks.push(d));
   const done = new Promise((resolve) => doc.on('end', () => resolve(Buffer.concat(chunks))));
 
-  const meta = { generatedAt: new Date().toISOString(), ttlHours };
+  const meta = { generatedAt: new Date().toISOString() };
   const { left, right } = doc.page.margins;
   const width = doc.page.width - left - right;
   let page = 1;
@@ -293,19 +293,19 @@ export async function buildPdf(rows, { filters = {}, ttlHours = 168 } = {}) {
 
   let y = 124;
   y = kpiStrip(doc, rows, y);
-  y = sectionTitle(doc, 'Who is cheapest, who is dearest', y);
+  y = sectionTitle(doc, 'Cheapest and dearest site', y);
   y = platformSplit(doc, rows, y);
 
   // ── Action list: the rows that cost money, worst first
   const undercut = rows.filter((r) => r.posture === 'undercut').slice(0, 8);
   if (undercut.length) {
-    y = sectionTitle(doc, 'Largest gaps — where a competitor undercuts Tata CLIQ', y + 6);
+    y = sectionTitle(doc, 'Largest gaps where a competitor is cheaper', y + 6);
     for (const r of undercut) {
       useFont(doc, true);
       doc.fontSize(8.4).fillColor(RED).text(money(r.priceGap), left, y, { width: 54, align: 'right' });
       useFont(doc);
       doc.fontSize(8.4).fillColor(INK)
-        .text(clip(doc, `${r.brand} — ${r.title}`, width - 320), left + 62, y,
+        .text(clip(doc, `${r.brand}: ${r.title}`, width - 320), left + 62, y,
               { width: width - 320, lineBreak: false });
       doc.fontSize(8.4).fillColor(GREY)
         .text(`${money(r.cliqPrice)} vs ${money(r.cheapestPrice)} on ${r.cheapestPlatform}`,
@@ -333,10 +333,8 @@ export async function buildPdf(rows, { filters = {}, ttlHours = 168 } = {}) {
 
   useFont(doc);
   doc.fontSize(7).fillColor(GREY).text(
-    `The three % columns are each platform's discount off MRP. Prices are as at each product's match `
-    + `date, not live quotes; saved comparisons are replayed for ${ttlHours} hours before re-scraping. `
-    + `A blank price means no comparable listing was proven on that platform — never that the product `
-    + `is unavailable.`,
+    'The three % columns are each site\'s discount off MRP. Each price is the one read when its product was last compared. '
+    + 'A blank price means that no listing on that site was proven to be the product.',
     left, y + 8, { width });
 
   doc.end();

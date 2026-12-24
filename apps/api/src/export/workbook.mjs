@@ -262,7 +262,7 @@ export function describeFilters(filters = {}) {
     bits.push(`CLIQ price ₹${filters.minPrice ?? 0} – ₹${filters.maxPrice ?? '∞'}`);
   }
   if (filters.q) bits.push(`Search: "${filters.q}"`);
-  return bits.length ? bits.join('  ·  ') : 'No filters — every saved comparison';
+  return bits.length ? bits.join('  ·  ') : 'Every saved comparison';
 }
 
 /**
@@ -348,7 +348,7 @@ function writeSummarySheet(wb, rows, filters, meta) {
   const sheet = wb.addWorksheet('Summary', { views: [{ showGridLines: false }] });
   sheet.columns = [{ width: 34 }, { width: 18 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }];
 
-  const title = sheet.addRow(['Tata CLIQ — Competitive Price Intelligence']);
+  const title = sheet.addRow(['Tata CLIQ price comparison']);
   title.font = { bold: true, size: 18, color: { argb: `FF${CLIQ}` } };
   title.height = 28;
   const sub = sheet.addRow([`Tata CLIQ vs Myntra vs Ajio  ·  generated ${new Date(meta.generatedAt).toLocaleString('en-IN')}`]);
@@ -382,14 +382,14 @@ function writeSummarySheet(wb, rows, filters, meta) {
   kpi('Products in this export', rows.length);
   kpi('With at least one competitor match', withMatch.length);
   kpi('Match rate', pct(withMatch.length, rows.length), PCT);
-  kpi('Reports still fresh', rows.filter((r) => r.fresh).length);
+  kpi('Compared within the saved period', rows.filter((r) => r.fresh).length);
   if (meta.unavailable) kpi('Not available on Tata CLIQ', meta.unavailable);
   if (meta.duplicates) kpi('Duplicate rows in the upload', meta.duplicates);
   sheet.addRow([]);
 
   // Where the extremes actually sit, by platform — the portfolio version of
   // the two columns the Comparison sheet now leads with.
-  section('Who is cheapest, who is dearest');
+  section('Cheapest and dearest site');
   const tallyBy = (key) => {
     const m = new Map();
     for (const r of rows) if (r[key]) m.set(r[key], (m.get(r[key]) || 0) + 1);
@@ -413,12 +413,12 @@ function writeSummarySheet(wb, rows, filters, meta) {
   kpi('Tata CLIQ is cheapest', winning.length);
   kpi('A competitor undercuts CLIQ', undercut.length);
   kpi('Price parity', parity.length);
-  kpi('CLIQ cheapest — share of compared', pct(winning.length, withMatch.length), PCT);
+  kpi('CLIQ cheapest, share of matched products', pct(winning.length, withMatch.length), PCT);
   sheet.addRow([]);
 
-  section('Exposure — where a rival is cheaper');
-  kpi('Total gap on undercut SKUs', sum(undercut, (r) => r.priceGap), MONEY);
-  kpi('Average gap per undercut SKU', undercut.length ? Math.round(sum(undercut, (r) => r.priceGap) / undercut.length) : 0, MONEY);
+  section('Where a competitor is cheaper');
+  kpi('Total gap on undercut products', sum(undercut, (r) => r.priceGap), MONEY);
+  kpi('Average gap per undercut product', undercut.length ? Math.round(sum(undercut, (r) => r.priceGap) / undercut.length) : 0, MONEY);
   kpi('Largest single gap', undercut.length ? Math.max(...undercut.map((r) => r.priceGap)) : 0, MONEY);
   sheet.addRow([]);
 
@@ -460,11 +460,12 @@ function writeSummarySheet(wb, rows, filters, meta) {
     ['CHEAPEST', 'Lowest of the three prices for that product', GREEN_BG, GREEN],
     ['MIDDLE', 'Neither cheapest nor dearest', AMBER_BG, AMBER],
     ['DEAREST', 'Highest of the three prices for that product', RED_BG, RED],
-    ['No match', 'No comparable listing was proven on that platform — not that the product is unavailable', null, null],
-    ['Pending review', 'A close look-alike was found but not proven the same product: no price until a reviewer confirms it', null, null],
-    ['Not fully checked', 'The platform limited our requests before every listing near this MRP was read: check again later', null, null],
-['Size Charts', 'Each site\'s chart in inches, for proven matches only. Same: the values or ranges agree within 0.4". Slightly different: under 1" apart. Different: 1" or more apart. Not comparable: the sites measured in different ways', null, null],
-    ['Sizes', 'Per platform: sizes in stock, then any listed but out of stock. Blank = no match; "Not available" = matched, size list not readable', null, null],
+    ['No match', 'No listing on that site was proven to be this product', null, null],
+    ['Waiting for review', 'A close listing was found but not proven to be the same product. Its price is shown once a reviewer confirms it', null, null],
+    ['Not fully checked', 'The site did not answer for every listing near this MRP. Compare the product again later', null, null],
+    ['Size Charts', 'Each site\'s chart in inches, for proven matches only. Same: the values or ranges agree within 0.4". Slightly different: under 1" apart. Different: 1" or more apart. Not comparable: the sites measured in different ways', null, null],
+    ['Data Notes', 'Prices that are out of date, values that came from a file, and sites or files that disagree', null, null],
+    ['Sizes', 'Sizes in stock on each site, then any listed but out of stock. Blank: no match. Not available: matched, but its size list could not be read', null, null],
   ]) {
     const r = sheet.addRow([swatch, text]);
     r.getCell(1).font = { bold: true, size: 10, color: { argb: `FF${fg ?? MUTED}` } };
@@ -474,7 +475,7 @@ function writeSummarySheet(wb, rows, filters, meta) {
   sheet.addRow([]);
 
   const note = sheet.addRow([
-    `Prices are as at the time each comparison was run, not live quotes. Saved comparisons are replayed for ${meta.ttlHours} hours before re-scraping.`,
+    'Each price is the one read when its product was last compared. Data Notes says where a price is out of date.',
   ]);
   note.font = { size: 9, italic: true, color: { argb: `FF${MUTED}` } };
   return sheet;
@@ -485,9 +486,9 @@ function writeSummarySheet(wb, rows, filters, meta) {
  * Pure and synchronous apart from exceljs's own serialisation — every number
  * here comes from an already-saved comparison, so nothing touches the network.
  */
-export async function buildWorkbook(rows, { filters = {}, ttlHours = 168, sheets = null } = {}) {
+export async function buildWorkbook(rows, { filters = {}, sheets = null } = {}) {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'PriceLens — Tata CLIQ Price Intelligence';
+  wb.creator = 'PriceLens';
   wb.created = new Date();
 
   // `sheets` (an import): one comparison sheet per uploaded sheet, in the
@@ -495,7 +496,7 @@ export async function buildWorkbook(rows, { filters = {}, ttlHours = 168, sheets
   // The summary counts products, not uploaded rows: repeats are left out.
   const listed = (sheets ? sheets.flatMap((s) => s.rows) : rows).filter((r) => !r.duplicateOf);
   const compared = listed.filter((r) => !r.unavailable);
-  const meta = { generatedAt: new Date().toISOString(), ttlHours, unavailable: listed.filter((r) => r.unavailable && r.position === 'Not available').length,
+  const meta = { generatedAt: new Date().toISOString(), unavailable: listed.filter((r) => r.unavailable && r.position === 'Not available').length,
     duplicates: sheets ? sheets.reduce((n, s) => n + s.rows.filter((r) => r.duplicateOf).length, 0) : 0 };
 
   writeSummarySheet(wb, compared, filters, meta);

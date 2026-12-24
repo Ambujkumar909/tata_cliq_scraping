@@ -57,7 +57,7 @@ async function entries() {
   return (await readFile(file(), 'utf8')).trimEnd().split('\n').filter(Boolean).map((l) => JSON.parse(l));
 }
 
-/** Newest first, filtered. ponytail: reads the whole file; index it when it passes ~100 MB. */
+/** Newest first, filtered. Reads the whole file, which is fine up to about 100 MB. */
 export async function queryAudit({ q = '', action = '', actor = '', outcome = '', since = null, until = null, page = 1, pageSize = 50 } = {}) {
   const needle = String(q).toLowerCase();
   const rows = (await entries()).reverse().filter((e) =>

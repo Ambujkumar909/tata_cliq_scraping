@@ -127,7 +127,7 @@ function parseInWorker(buf, region) {
   });
 }
 
-// ponytail: unbounded-ish Map capped by clear-at-limit; an LRU if memory ever matters.
+// Emptied when it reaches its limit.
 const memo = new Map();
 const stats = { parsed: 0, parseMs: 0, cacheHits: 0 };
 /** Garment-parse cost so far: how many images were parsed, and CPU time per parse. */

@@ -212,7 +212,7 @@ export default async function authRoutes(fastify) {
 
   fastify.delete('/auth/sessions/:id', async (req, reply) => {
     const ok = await revokeRef(req.user.id, req.params.id);
-    if (!ok) return reply.code(404).send({ error: 'session_not_found' });
+    if (!ok) return reply.code(404).send({ error: 'session_not_found', message: 'That session has already ended.' });
     audit({ actor: req.user, action: 'auth.session.revoke', target: req.params.id, ...ctx(req) });
     return { ok: true };
   });

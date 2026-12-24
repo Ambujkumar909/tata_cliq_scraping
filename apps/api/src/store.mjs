@@ -62,7 +62,7 @@ class Store {
      * cache.
      *
      * Without this check the fingerprint protects only Redis and the file
-     * cache, and a `npm run match` artifact from an older engine walks straight
+     * cache, and a `npm run match` artifact from an older engine gets
      * past it into memory — serving verdicts the current matcher would never
      * reach, which is exactly what the fingerprint exists to prevent. A snapshot
      * with no fingerprint at all predates the field, so it is stale by
@@ -391,8 +391,8 @@ class Store {
           matchedAt: c.matchedAt ?? null,
           ageHours: age == null ? null : Math.round(age * 10) / 10,
           fresh: isFresh(c),
-          // How long this stays replayable. Negative would read as nonsense, so
-          // a stale entry reports 0: the next view re-scrapes it.
+          // How long this stays replayable. Never negative:
+          // a stale entry reports 0, and the next view re-scrapes it.
           expiresInHours:
             age == null ? null : Math.max(0, Math.round((config.reportTtlHours - age) * 10) / 10),
           // Whether this product is in the ingested catalog or arrived as a link.
@@ -428,7 +428,7 @@ class Store {
    * never "comparisons whose myntra competitor has status=matched".
    *
    * Rows are derived on read rather than stored: a comparison is the durable
-   * artefact, and deriving keeps the export honest when the taxonomy or the
+   * artefact, and deriving keeps the export right when the taxonomy or the
    * recommendation logic changes.
    */
   exportRows(filters = {}) {

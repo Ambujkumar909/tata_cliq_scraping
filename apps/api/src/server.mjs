@@ -58,7 +58,7 @@ export async function build() {
   // Token check first: nothing but our own web server reaches a route or the rate limiter's budget.
   // Then who is asking (their session), and whether their role allows this route.
   app.addHook('onRequest', async (req, reply) => {
-    if (!authorized(req.url, req.headers.authorization)) return reply.code(401).send({ error: 'unauthorized' });
+    if (!authorized(req.url, req.headers.authorization)) return reply.code(401).send({ error: 'unauthorized', message: 'This request is not allowed.' });
     const session = sessionFor(req.headers['x-pricelens-session']);
     const user = session ? getUser(session.userId) : null;
     req.user = user?.status === 'active' ? user : null;
@@ -95,6 +95,17 @@ export async function build() {
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) reply.header(k, v);
     return payload;
   });
+
+  // Whatever goes wrong, the answer is a code and a sentence; the detail is logged.
+  const SAY = { 400: ['bad_request', 'That request could not be read.'], 413: ['too_large', `That file is larger than ${config.importMaxUploadMb} MB.`],
+    415: ['unsupported_format', 'That kind of file is not supported.'], 429: ['too_many_requests', 'Too many requests. Wait a minute and try again.'] };
+  app.setErrorHandler((err, req, reply) => {
+    const status = err.statusCode >= 400 && err.statusCode < 500 ? err.statusCode : 500;
+    req.log[status === 500 ? 'error' : 'warn']({ err }, 'request failed');
+    const [error, message] = status === 500 ? ['internal_error', 'Something went wrong. Try again in a moment.'] : SAY[status] ?? SAY[400];
+    return reply.code(status).send({ error, message });
+  });
+  app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: 'not_found', message: 'There is nothing at this address.' }));
 
   await app.register(cors, { origin: config.corsOrigin.split(','), credentials: true });
   await app.register(rateLimit, {

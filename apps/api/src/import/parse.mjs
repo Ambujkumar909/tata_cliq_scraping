@@ -125,7 +125,7 @@ function parseCsv(buffer) {
  * Duplicates are collapsed: the same product listed twice is one comparison,
  * not two, and the extra source rows are remembered so the export can still
  * report per-original-row. Returns everything the UI needs to show the user
- * what it found *before* committing to hours of scraping.
+ * what it found before starting a long run.
  */
 export async function parseSheet(buffer, filename = '') {
   const isCsv = /\.csv$/i.test(filename);

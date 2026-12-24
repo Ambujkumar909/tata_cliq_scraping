@@ -15,6 +15,7 @@
  */
 import { fetchJson, fetchText, extractJsonAfter } from '../lib/http.mjs';
 import { parseMeasurement, unitOf } from '../lib/format.mjs';
+import { reasonOf } from '../lib/reasons.mjs';
 
 const SEARCH = 'https://searchbff.tatacliq.com/products/mpl/search';
 // Base for every per-product endpoint. DETAIL appends the productDetails
@@ -87,7 +88,7 @@ export async function searchTataCliq(query, { page = 0, pageSize = 40 } = {}) {
     };
   } catch (err) {
     if (err.status === 403) return { blocked: true, reason: 'blocked', total: 0, candidates: [] };
-    return { error: err.message, total: 0, candidates: [] };
+    return { error: reasonOf(err, 'tatacliq search'), total: 0, candidates: [] };
   }
 }
 
@@ -183,7 +184,7 @@ export async function fetchCliqAnchor(productId) {
   try {
     d = await fetchPdp(productId);
   } catch (err) {
-    return { ok: false, reason: err.status === 404 ? 'not_found' : err.message };
+    return { ok: false, reason: reasonOf(err, 'tatacliq product') };
   }
   const title = (d.productName || d.productTitle || '').trim();
   if (!title) return { ok: false, reason: 'not_found' };
@@ -454,6 +455,6 @@ export async function fetchCliqDetail(productId) {
       reviewCount: d.numberOfReviews ?? null,
     };
   } catch (err) {
-    return { available: false, reason: err.status === 403 ? 'blocked' : err.message };
+    return { available: false, reason: reasonOf(err, 'tatacliq page') };
   }
 }

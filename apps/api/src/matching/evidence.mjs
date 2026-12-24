@@ -282,33 +282,34 @@ export function classify(score, minScore = 0.58) {
  * Human-readable rationale for the report's "Match Reason" and the decision
  * sidebar. Built from what the evidence actually showed, never boilerplate.
  */
+const FIELD_NAMES = { material: 'Fabric', washCare: 'Wash care', countryOfOrigin: 'Country of origin', fade: 'Wash effect', fit: 'Fit', rise: 'Rise', pattern: 'Pattern', neck: 'Neck', distress: 'Distressing', sleeve: 'Sleeve', closure: 'Closure', pockets: 'Pockets', stretch: 'Stretch', weave: 'Weave', occasion: 'Occasion' };
 export function explain(ev, gates) {
   const s = ev.parts || {};
   const why = [], diff = [];
 
-  if (s.brand >= 0.99) why.push('Identical brand');
+  if (s.brand >= 0.99) why.push('Same brand');
   else if (s.brand >= BRAND_MIN) why.push('Brand matches');
   else diff.push('Brand is different');
 
-  if (s.mrpExact === 1) why.push('Exact MRP match');
-  else if (s.mrpExact != null && s.mrpExact >= 0.55) why.push('Near-identical MRP');
-  else if (s.mrpExact != null) diff.push('MRP differs materially');
+  if (s.mrpExact === 1) why.push('Same MRP');
+  else if (s.mrpExact != null && s.mrpExact >= 0.55) why.push('Nearly the same MRP');
+  else if (s.mrpExact != null) diff.push('MRP is different');
 
   const am = ev.detail?.attributes?.match;
   if (am?.score != null) {
     if (am.score >= 0.85) why.push(`Specifications agree (${am.agreed}/${am.compared})`);
     else if (am.score >= 0.6) why.push('Most specifications agree');
-    for (const f of (am.differing || []).slice(0, 3)) diff.push(`${f.key}: ${f.a} vs ${f.b}`);
+    for (const f of (am.differing || []).slice(0, 3)) diff.push(`${FIELD_NAMES[f.key] ?? f.key}: ${f.a} and ${f.b}`);
   }
 
-  if (s.title != null && s.title >= 0.7) why.push('Highly similar titles');
-  if (s.description != null && s.description >= 0.7) why.push('Descriptions describe the same item');
-  else if (s.description != null && s.description < 0.4) diff.push('Descriptions diverge');
+  if (s.title != null && s.title >= 0.7) why.push('Very similar titles');
+  if (s.description != null && s.description >= 0.7) why.push('Descriptions agree');
+  else if (s.description != null && s.description < 0.4) diff.push('Descriptions differ');
 
   const img = ev.detail?.image;
-  if (img?.colorConfirmed) why.push(`Colour verified from image (Δe ${img.deltaE})`);
-  else if (img?.colorRejected) diff.push(`Image colour differs (Δe ${img.deltaE})`);
-  if (img?.structure != null && img.structure >= 0.8) why.push('Highly similar product images');
+  if (img?.colorConfirmed) why.push('Same colour in the photos');
+  else if (img?.colorRejected) diff.push('Colour differs in the photos');
+  if (img?.structure != null && img.structure >= 0.8) why.push('Very similar product photos');
 
   if (gates?.reasons?.garment?.ok && gates.reasons.garment.known) {
     why.push(`Same garment type (${gates.reasons.garment.anchor})`);

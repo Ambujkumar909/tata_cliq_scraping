@@ -51,9 +51,9 @@ const STATUS_LABELS = {
   no_match: 'No match',
   no_results: 'Not listed',
   blocked: 'Not checked: the shop did not answer',
-  ambiguous: 'Ambiguous — verify',
-  color_mismatch: 'Different colourway',
-  pending_review: 'Pending review',
+  ambiguous: 'Several look alike, not proven',
+  color_mismatch: 'Only other colours found',
+  pending_review: 'Waiting for review',
   not_fully_checked: 'Not fully checked',
   error: 'Not checked: the shop did not answer',
 };
@@ -117,7 +117,7 @@ export function genderOf(anchor) {
 /**
  * Sizes carried by a comparison.
  *
- * Tata CLIQ's PDP payload does not publish a size list, so the only honest
+ * Tata CLIQ's PDP payload does not publish a size list, so the only
  * source is the listings we matched it to on Myntra and Ajio — those do carry
  * one. A size filter therefore means "this product is sold in that size on a
  * platform we matched", which is exactly the question a merchandiser asks
@@ -265,7 +265,7 @@ export function toExportRow(raw) {
   // "Cheapest" and "dearest" only mean something when there are at least two
   // DIFFERENT prices. With a single listing, or at parity, naming a winner
   // reports Tata CLIQ as both the cheapest and the dearest on the same row —
-  // true arithmetically, nonsense to a reader.
+  // true arithmetically, and of no use to a reader.
   const lo = market.length ? Math.min(...market.map((m) => m.price)) : null;
   const hi = market.length ? Math.max(...market.map((m) => m.price)) : null;
   const ranked = market.length > 1 && lo !== hi;

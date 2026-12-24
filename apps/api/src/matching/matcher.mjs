@@ -36,6 +36,7 @@ import { canonicalAttributes, contentQuality } from '../lib/attributes.mjs';
 import { summarize } from './proof.mjs';
 import { anchorGallery, garmentScore, garmentScoreFrames, garmentVector, sharedPhotos } from '../lib/garmentsim.mjs';
 import { getVerdict, learnedThresholds } from './verdicts.mjs';
+import { reasonOf } from '../lib/reasons.mjs';
 
 const SOURCES = {
   myntra: { search: searchMyntra, detail: fetchMyntraDetail, probe: probeMyntraListing },
@@ -71,7 +72,7 @@ const IMAGE_DOMINANCE = 0.12;
 // Garment identity is checked on at most this many viable candidates, best
 // first, stopping at the first verified ditto. Each check costs one garment
 // parse (~0.8s CPU) unless the image is already cached.
-// ponytail: fixed cap; raise it (or pre-warm galleries on import) if audits show dittos ranked lower.
+// A fixed cap: raise it if an audit shows real pairs ranked lower.
 const GARMENT_TOP = 4;
 // A candidate whose hero lands in the doubtful band gets its other listing
 // frames checked too (same thresholds): up to this many. 0 disables.
@@ -111,7 +112,7 @@ const photoPasses = (score) => score == null || score >= PHOTO_PREFILTER;
 // fetches its PDP (specs, size chart for the report). LAZY_DETAIL=false restores
 // fetching every candidate's PDP.
 const LAZY_DETAIL = process.env.LAZY_DETAIL !== 'false';
-const DEFERRED = { available: false, reason: 'deferred' };
+const DEFERRED = { available: false, reason: 'not_checked' };
 // Photo sweep: when nothing is proven, how many further gate survivors (by
 // text rank) get a cheap photo fingerprint, and how many of the most
 // photo-alike then get the full check. Same-brand line-ups of 100+ black
@@ -229,7 +230,7 @@ export function garmentProves(g, threshold, { mrpGap = 0, floor = 0 } = {}) {
 // A plain dark garment on white fingerprints like any other in the same pose
 // (wide-leg black jeans "matched" a cropped pair at fingerprint 4), so the
 // proof also needs the same list price: all 7 audited same-photo dittos had it.
-// ponytail: an equal-MRP look-alike still passes (one seen, fingerprint 2); a
+// An equal-MRP look-alike can still pass (one seen, fingerprint 2); a
 // finer fingerprint than the 9x8 dHash is the upgrade if it recurs.
 function samePhotoProves(g, aSig, cSig, mrpGap = 0) {
   const h = hamming(aSig?.dhash, cSig?.dhash);
@@ -499,7 +500,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
   const runQueries = async (qs, opts) =>
     Promise.all(
       qs.map((q) =>
-        search(q, opts).then((r) => ({ q, ...r })).catch((err) => ({ q, error: err.message, candidates: [] })),
+        search(q, opts).then((r) => ({ q, ...r })).catch((err) => ({ q, error: reasonOf(err, `${sourceName} search`), candidates: [] })),
       ),
     );
 
@@ -620,7 +621,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
     // Sample the candidate's image in the SAME garment region as the anchor —
     // comparing a chest crop against a leg crop is meaningless.
     const [detail, imageSig] = await Promise.all([
-      LAZY_DETAIL ? DEFERRED : fetchDetail(f.c).catch(() => ({ available: false, reason: 'detail_error' })),
+      LAZY_DETAIL ? DEFERRED : fetchDetail(f.c).catch(() => ({ available: false, reason: 'page_not_read' })),
       fetchImageSignature(f.c.image, { region: anchorCtx.imageRegion }),
     ]);
     const candCtx = { product: f.c, detail, imageSig };
@@ -908,7 +909,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
   // size chart for the report, and its full-evidence score.
   if (best.candCtx?.detail === DEFERRED && verification.level !== 'none') {
     const t0 = Date.now();
-    const detail = await fetchDetail(best.c).catch(() => ({ available: false, reason: 'detail_error' }));
+    const detail = await fetchDetail(best.c).catch(() => ({ available: false, reason: 'page_not_read' }));
     const candCtx = { ...best.candCtx, detail };
     best = { ...best, candCtx, ev: await fullEvidence(anchorCtx, candCtx, best.g) };
     timing.detailMs = Date.now() - t0;
@@ -942,9 +943,9 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
     : verification.level === 'review' ? { type: 'NEEDS REVIEW', surfaced: true }
     : classify(best.ev.score, minScore);
   const reason = explain(best.ev, best.g);
-  if (dittoProven) reason.why.unshift(verification.level === 'human' ? 'Confirmed same product by a reviewer' : `Same garment verified from photos (${Math.round(verification.score * 100)}%)`);
+  if (dittoProven) reason.why.unshift(verification.level === 'human' ? 'Confirmed same product by a reviewer' : `Same garment in the photos (${Math.round(verification.score * 100)}%)`);
   if (verification.via === 'gate_rescue') {
-    reason.differences.unshift(`The sites describe it differently (${verification.overruled.join(', ')}); the photos show the same garment`);
+    reason.differences.unshift(`The sites describe the ${verification.overruled.map((k) => (k === 'garment' ? 'product type' : k)).join(' and ')} differently; the photos ${dittoProven ? 'show the same garment' : 'look like the same garment'}`);
   }
 
   // A surviving colour-label conflict can never be an EXACT/CLOSE match. The
@@ -953,7 +954,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
   if (best.g.colorConflict && cls.surfaced && !dittoProven && verification.level !== 'review') {
     cls = { type: 'PARTIAL MATCH', surfaced: true };
     reason.differences.unshift(
-      `Colour label differs (${best.g.reasons.color.anchor} vs ${best.g.reasons.color.cand}) — verify manually`,
+      `The sites name different colours (${best.g.reasons.color.anchor} and ${best.g.reasons.color.cand}). Please check`,
     );
   }
 
@@ -998,7 +999,7 @@ async function matchOnePlatform(anchorCtx, sourceName, { minScore, strictSku, pa
           timing,
           query,
           scanned: byId.size,
-          reason: `${rivals.length + 1} near-identical candidates with different prices — the exact SKU is not provable from public data`,
+          reason: 'several_alike',
           candidates: [best, ...rivals].slice(0, 3).map((v) => ({
             title: v.c.title, brand: v.c.brand, price: v.c.price, mrp: v.c.mrp,
             color: v.c.color, url: v.c.url, image: v.c.image,
@@ -1093,7 +1094,7 @@ export async function matchAnchor(anchorRaw, { minScore = 0.58, strictSku = true
   // already names the garment (the common case), detail and image fetch fly in
   // parallel; only a garment-silent title serializes them, because then the
   // region must wait for the PDP breadcrumb.
-  const detailPromise = fetchCliqDetail(anchor.id).catch(() => ({ available: false, reason: 'detail_error' }));
+  const detailPromise = fetchCliqDetail(anchor.id).catch(() => ({ available: false, reason: 'page_not_read' }));
   let detail, imageSig, imageRegion;
   if (anchor.garment) {
     imageRegion = regionForGarment(anchor.garment);
@@ -1196,8 +1197,9 @@ export async function matchMany(anchors, { concurrency = 5, minScore, strictSku,
         results[i] = await matchAnchor(anchors[i], { minScore, strictSku });
       } catch (err) {
         // One bad anchor must never abort a batch run.
+        console.error(`[match] ${anchors[i]?.id}:`, err);
         results[i] = {
-          anchor: anchors[i], error: err.message, competitors: {},
+          anchor: anchors[i], error: 'internal_error', competitors: {},
           summary: { prices: {}, cheapest: null, matchedCount: 0 },
         };
       }

@@ -41,7 +41,7 @@ const PLATFORM_LABEL = { tatacliq: 'Tata CLIQ', myntra: 'Myntra', ajio: 'Ajio' }
  * "Length" is intentionally NOT folded into "Front Length": on a kurta or a
  * dress those are different measurements, and silently equating them would
  * manufacture both false matches and false mismatches. Unmatched axes render
- * as "not published" instead, which is honest.
+ * as "not published" instead.
  */
 const AXIS_ALIASES = {
   Chest: ['chest', 'bust', 'chest width', 'bust width', 'chest size', 'bust size'],

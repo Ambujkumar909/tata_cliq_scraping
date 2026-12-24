@@ -8,6 +8,7 @@ import { readFresh } from '../cache/fetch-cache.mjs';
 import { setListingStock } from '../matching/listing-stock.mjs';
 import { listingKey } from '../matching/verdicts.mjs';
 import { suggestDitto } from '../matching/registry.mjs';
+import { anchorErrorMessage } from '../lib/anchor.mjs';
 import { inScope, scoped } from '../auth/scope.mjs';
 
 export default async function productRoutes(fastify) {
@@ -29,7 +30,7 @@ export default async function productRoutes(fastify) {
     if (!id) {
       return reply.code(400).send({
         error: 'invalid_url',
-        message: 'That does not look like a Tata CLIQ product link. Expected a URL containing "/p-<id>".',
+        message: 'That is not a Tata CLIQ product link. Its address should contain /p- and a product number.',
       });
     }
 
@@ -43,11 +44,7 @@ export default async function productRoutes(fastify) {
 
     const res = await fetchCliqAnchor(id);
     if (!res.ok) {
-      const message =
-        res.reason === 'not_found'
-          ? `Tata CLIQ has no product with id ${id}. Check the link is a live product page.`
-          : `Could not read that product from Tata CLIQ (${res.reason}).`;
-      return reply.code(404).send({ error: 'product_not_found', id, reason: res.reason, message });
+      return reply.code(404).send({ error: 'product_not_found', id, reason: res.reason, message: anchorErrorMessage(id, res.reason) });
     }
     store.addTransient(res.anchor);
     const searchedAt = store.markRecent(id);
@@ -131,14 +128,14 @@ export default async function productRoutes(fastify) {
    */
   fastify.post('/products/:id/prefetch', async (req, reply) => {
     const anchor = await store.resolve(req.params.id);
-    if (!anchor) return reply.code(404).send({ error: 'product_not_found' });
+    if (!anchor) return reply.code(404).send({ error: 'product_not_found', message: 'That product is not in PriceLens yet.' });
     const saved = await store.getFreshComparison(anchor.id);
     if (saved) return reply.code(200).send({ status: 'cached' });
     startMatch(anchor).catch(() => {});
     return reply.code(202).send({ status: inFlight.has(anchor.id) ? 'matching' : 'started' });
   });
 
-  // Cache provenance the UI can be honest with: a replayed report says so, and
+  // Cache provenance for the screens: a replayed report says so, and
   // says how old it is, instead of implying the prices were just fetched.
   const provenance = (cmp, cached) => ({
     cached,
@@ -150,7 +147,7 @@ export default async function productRoutes(fastify) {
   // Product detail with full 3-way comparison. Matches live on cache miss.
   fastify.get('/products/:id', async (req, reply) => {
     const anchor = await store.resolve(req.params.id);
-    if (!anchor) return reply.code(404).send({ error: 'product_not_found' });
+    if (!anchor) return reply.code(404).send({ error: 'product_not_found', message: 'That product is not in PriceLens yet.' });
 
     const { cmp, cached } = await comparisonFor(anchor, req.query.refresh === 'true');
     return { ...cmp, ...provenance(cmp, cached) };
@@ -164,7 +161,7 @@ export default async function productRoutes(fastify) {
    */
   fastify.get('/products/:id/report', async (req, reply) => {
     const anchor = await store.resolve(req.params.id);
-    if (!anchor) return reply.code(404).send({ error: 'product_not_found' });
+    if (!anchor) return reply.code(404).send({ error: 'product_not_found', message: 'That product is not in PriceLens yet.' });
 
     const { cmp, cached } = await comparisonFor(anchor, req.query.refresh === 'true');
     return { ...buildReport(cmp), ...provenance(cmp, cached) };
@@ -177,11 +174,11 @@ export default async function productRoutes(fastify) {
    */
   fastify.post('/products/:id/suggest', async (req, reply) => {
     const anchor = await store.resolve(req.params.id);
-    if (!anchor) return reply.code(404).send({ error: 'product_not_found' });
+    if (!anchor) return reply.code(404).send({ error: 'product_not_found', message: 'That product is not in PriceLens yet.' });
     const url = String(req.body?.url || '');
     const platform = /(^|\.)myntra\.com\//.test(url.replace(/^https?:\/\//, '')) ? 'myntra' : /(^|\.)ajio\.com\//.test(url.replace(/^https?:\/\//, '')) ? 'ajio' : null;
     const hint = platform && await suggestDitto(anchor.id, platform, url, anchor.image);
-    if (!hint) return reply.code(400).send({ error: 'bad_listing_url', message: 'Give a Myntra or Ajio product page URL.' });
+    if (!hint) return reply.code(400).send({ error: 'bad_listing_url', message: 'Paste the address of a Myntra or Ajio product page.' });
     return startMatch(anchor, { fresh: true });
   });
 
@@ -189,7 +186,7 @@ export default async function productRoutes(fastify) {
   // answers are used. Joins a fresh match that is already running.
   fastify.post('/products/:id/match', async (req, reply) => {
     const anchor = await store.resolve(req.params.id);
-    if (!anchor) return reply.code(404).send({ error: 'product_not_found' });
+    if (!anchor) return reply.code(404).send({ error: 'product_not_found', message: 'That product is not in PriceLens yet.' });
     return startMatch(anchor, { fresh: true });
   });
 
@@ -207,7 +204,7 @@ export default async function productRoutes(fastify) {
       .map((s) => ({ size: String(s?.size ?? '').trim(), available: s?.available !== false }))
       .filter((s) => s.size && s.size.length <= 12);
     if (!['myntra', 'ajio'].includes(platform) || !sizes.length || sizes.length > 60) {
-      return reply.code(400).send({ error: 'bad_sizes', message: 'platform must be myntra or ajio, with 1-60 sizes of { size, available }.' });
+      return reply.code(400).send({ error: 'bad_sizes', message: 'Give a Myntra or Ajio listing and between 1 and 60 sizes.' });
     }
     // File it under the listing (its URL code on Ajio), which the id given may
     // be one size of; the saved comparisons know the URL.
@@ -221,7 +218,7 @@ export default async function productRoutes(fastify) {
     // listing one of their own products points at.
     if (scoped() && !updated && ![...store.comparisons.values()].some((c) => inScope(c?.anchor)
       && c.competitors?.[platform]?.product && listingKey(platform, c.competitors[platform].product) === listingKey(platform, id))) {
-      return reply.code(404).send({ error: 'listing_not_found' });
+      return reply.code(404).send({ error: 'listing_not_found', message: 'That listing is not in PriceLens yet.' });
     }
     await setListingStock(platform, listing, sizes);
     return { ok: true, updated };

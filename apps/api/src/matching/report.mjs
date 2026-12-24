@@ -20,6 +20,7 @@ import { sizeChartOf } from './chart-store.mjs';
 import { withSupplied } from './supplied.mjs';
 import { isProven, notChecked } from './proof.mjs';
 import { priceFreshness } from '../lib/freshness.mjs';
+import { reasonText, toReason } from '../lib/reasons.mjs';
 
 const PLATFORMS = { tatacliq: 'Tata CLIQ', myntra: 'Myntra', ajio: 'Ajio' };
 
@@ -115,7 +116,7 @@ function buildColumns(cmp) {
       imageCheck: m.imageCheck || null,
       attributeDetail: m.attributeDetail || null,
       detailAvailable: Boolean(m.detailAvailable),
-      detailReason: m.detailReason || (m.status !== 'matched' ? m.status : null),
+      detailReason: toReason(m.detailReason || (m.status !== 'matched' ? m.status : null)),
       notChecked: notChecked(m),
       nearest: m.nearest || null,
       conflicts: m.conflicts || [],
@@ -432,7 +433,7 @@ function scoresGroup(cols) {
 
   return {
     id: 'scores',
-    title: 'AI Comparison Scores',
+    title: 'Comparison Scores',
     rows: [
       mk('Title Similarity', 'title'),
       mk('Description Similarity', 'description'),
@@ -464,12 +465,12 @@ function decisionSummary(cols, cmp) {
       insights.push(`${t.label} could not be checked for this product. Refresh to try again.`);
     } else if (t.status === 'ambiguous') {
       insights.push(
-        `${t.label} has several near-identical listings at different prices — the exact SKU cannot be proven from public data. Verify manually.`,
+        `${t.label} has several listings that look the same at different prices, so none is shown as the match. Please check them.`,
       );
     } else if (t.status === 'color_mismatch') {
-      insights.push(`${t.label} has a same-style listing in a different colourway — not treated as a match.`);
+      insights.push(`${t.label} has a same-style listing in another colour, which is not a match.`);
     } else {
-      insights.push(`No confident ${t.label} match was found for this product.`);
+      insights.push(`No listing on ${t.label} could be confirmed as this product.`);
     }
   }
 
@@ -478,7 +479,7 @@ function decisionSummary(cols, cmp) {
   const rivals = matched
     .map((c) => ({ label: c.label, price: c.product?.price ?? null }))
     .filter((r) => typeof r.price === 'number');
-  let action = 'Insufficient competitor data for a pricing recommendation.';
+  let action = 'No competitor price to compare with yet.';
   let posture = 'unknown';
 
   if (srcPrice != null && rivals.length) {
@@ -487,15 +488,15 @@ function decisionSummary(cols, cmp) {
     if (gap > 0) {
       posture = 'undercut';
       insights.push(`${cheapest.label} undercuts Tata CLIQ by ${inr(gap)} on the same item.`);
-      action = `${cheapest.label} is ${inr(gap)} cheaper — review pricing or promotion on this SKU.`;
+      action = `${cheapest.label} is ${inr(gap)} cheaper. Review the price or promotion of this product.`;
     } else if (gap < 0) {
       posture = 'winning';
       insights.push(`Tata CLIQ is ${inr(Math.abs(gap))} cheaper than the closest competitor.`);
-      action = `Tata CLIQ holds the best price by ${inr(Math.abs(gap))} — safe to promote as a price win.`;
+      action = `Tata CLIQ holds the best price by ${inr(Math.abs(gap))} and can be promoted on price.`;
     } else {
       posture = 'parity';
-      insights.push('Price parity with the closest competitor.');
-      action = 'Priced at parity — differentiate on delivery, offers or content quality.';
+      insights.push('The price is the same as the closest competitor.');
+      action = 'Prices are the same. Compete on delivery, offers or product content.';
     }
   }
 
@@ -505,7 +506,7 @@ function decisionSummary(cols, cmp) {
   const sc = cmp?.sizeChart;
   if (sc?.summary?.major) {
     insights.push(
-      `Size charts disagree on ${sc.summary.major} measurement${sc.summary.major > 1 ? 's' : ''} — ${sc.flags[0].text}`,
+      `Size charts disagree on ${sc.summary.major} measurement${sc.summary.major > 1 ? 's' : ''}: ${sc.flags[0].text}`,
     );
   } else if (sc?.summary?.minor) {
     insights.push(
@@ -520,7 +521,7 @@ function decisionSummary(cols, cmp) {
   for (const t of matched) {
     const ti = t.content?.imageCount ?? 0;
     if (ti > srcImages) {
-      insights.push(`${t.label} shows ${ti} images vs Tata CLIQ's ${srcImages} — richer content.`);
+      insights.push(`${t.label} shows ${ti} photos and Tata CLIQ shows ${srcImages}.`);
       break;
     }
   }
@@ -562,7 +563,7 @@ function sizeChartFlag(cmp) {
     label: major ? 'Size chart differs' : 'Size chart varies slightly',
     detail:
       `${count} measurement${count > 1 ? 's' : ''} differ${count > 1 ? '' : 's'}` +
-      `${sc.flags[0] ? ` — ${sc.flags[0].text}` : '.'}`,
+      `${sc.flags[0] ? `: ${sc.flags[0].text}` : '.'}`,
     counts: { major, minor, compared: comparedCells },
   };
 }
@@ -573,7 +574,7 @@ function header(cols, summary, cmp) {
   const best = summary.bestMatch;
   const reasonBits = [];
   if (best) {
-    reasonBits.push((summary.whyThisMatch || []).slice(0, 3).join(', ') || 'Matched on core attributes');
+    reasonBits.push((summary.whyThisMatch || []).slice(0, 3).join(', ') || 'Matched on brand, type and photos');
     if ((summary.differencesFound || []).length) {
       reasonBits.push(`Differences: ${summary.differencesFound.slice(0, 2).join('; ')}.`);
     }
@@ -625,6 +626,7 @@ export function buildReport(raw) {
       url: c.product?.url ?? null,
       detailAvailable: c.detailAvailable,
       detailReason: c.detailReason,
+      detailReasonText: reasonText(c.detailReason),
       // Values that came in a file: { price: { source, at }, ... }.
       sources: c.product?.sources ?? {},
       conflicts: c.conflicts ?? [],

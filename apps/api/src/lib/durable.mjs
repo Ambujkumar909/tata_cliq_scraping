@@ -1,10 +1,9 @@
 /**
- * Saved state that survives a power cut. tmp + rename alone does not: on
- * 2026-10-14 the PC went down mid-run and Windows had committed the rename
- * before the data, leaving comparison-cache.json and registry.json as files
- * of zero bytes. So the data is flushed to disk before the rename makes it
- * the file, and a file that still cannot be read is moved aside on boot, so
- * the next save never writes over what could be recovered by hand.
+ * Saved state that survives a power cut. Writing a temporary file and renaming
+ * it is not enough: the system can commit the rename before the data, and the
+ * file is then empty. So the data is flushed to disk before the rename, and a
+ * file that still cannot be read is moved aside on start, so the next save
+ * never writes over what could be recovered by hand.
  */
 import { open, rename } from 'node:fs/promises';
 import { renameSync } from 'node:fs';

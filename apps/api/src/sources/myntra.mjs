@@ -11,6 +11,7 @@ import { extractJsonAfter, getProxyDispatcher } from '../lib/http.mjs';
 import { parseMeasurement, unitOf } from '../lib/format.mjs';
 import { cached, cacheKey, TTL } from '../cache/fetch-cache.mjs';
 import { pace, penalize, reward } from '../lib/pacer.mjs';
+import { reasonOf } from '../lib/reasons.mjs';
 
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
@@ -355,7 +356,7 @@ export async function fetchMyntraDetail(product, opts = {}) {
 
 async function fetchMyntraDetailLive(product, { timeoutMs } = {}) {
   const url = product?.url || (product?.id ? `https://www.myntra.com/product/${product.id}` : null);
-  if (!url) return { available: false, reason: 'no_product_url' };
+  if (!url) return { available: false, reason: 'no_product_page' };
   try {
     const res = await fetchWithTimeout(
       url,
@@ -368,7 +369,7 @@ async function fetchMyntraDetailLive(product, { timeoutMs } = {}) {
     const html = await res.text();
     const root = extractJsonAfter(html, 'window.__myx =') || extractJsonAfter(html, 'window.__myx=');
     const d = root?.pdpData;
-    if (!d) return { available: false, reason: 'no_pdp_payload' };
+    if (!d) return { available: false, reason: 'page_not_read' };
 
     // articleAttributes uses the literal string "NA" for absent values — drop
     // those so they never read as a real difference in the report.
@@ -435,7 +436,7 @@ async function fetchMyntraDetailLive(product, { timeoutMs } = {}) {
       mrp: d.price?.mrp ?? null,
     };
   } catch (err) {
-    return { available: false, reason: err.name === 'AbortError' ? 'timeout' : err.message };
+    return { available: false, reason: reasonOf(err, 'myntra page') };
   }
 }
 
@@ -530,7 +531,7 @@ async function searchMyntraLive(query, { limit = 100, pages = 1 } = {}) {
   // Breaker armed → don't even try the gateway; the HTML fallback answers in
   // ~1s while the gateway would hang to its timeout.
   // Neither path answering is an error, not an empty shelf.
-  const fallback = () => htmlFallback(query, limit, pages).catch((err) => ({ total: 0, candidates: [], error: err.message || 'unreachable' }));
+  const fallback = () => htmlFallback(query, limit, pages).catch((err) => ({ total: 0, candidates: [], error: reasonOf(err, 'myntra search') }));
   if (gatewayTarpitted()) return fallback();
   try {
     const byId = new Map();

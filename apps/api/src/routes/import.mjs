@@ -33,8 +33,8 @@ export default async function importRoutes(fastify) {
    * Upload a spreadsheet. Parses immediately (fast, no network) and starts the
    * comparison run in the background, returning a job id to poll.
    *
-   * `?dryRun=true` parses and reports what was found WITHOUT scraping — the
-   * honest way to let someone confirm a 5,000-row sheet was read correctly
+   * `?dryRun=true` parses and reports what was found without asking any shop: the
+   * way to let someone confirm a 5,000-row sheet was read correctly
    * before committing to hours of work.
    */
   fastify.post('/import', async (req, reply) => {
@@ -65,15 +65,15 @@ export default async function importRoutes(fastify) {
       return reply.code(400).send({
         error: 'no_links_found',
         message:
-          `Scanned ${parsed.rowsScanned} rows but found no Tata CLIQ product links. ` +
-          'Cells should contain a link like tatacliq.com/…/p-mp000000024358256, or a bare product id.',
+          `No Tata CLIQ product links were found in ${parsed.rowsScanned} rows. ` +
+          'Each product needs its Tata CLIQ link, or its ID, like MP000000024358256.',
         rowsScanned: parsed.rowsScanned,
       });
     }
     if (parsed.total > config.importMaxRows) {
       return reply.code(413).send({
         error: 'too_many_rows',
-        message: `That sheet has ${parsed.total} products; the limit is ${config.importMaxRows}.`,
+        message: `That file has ${parsed.total.toLocaleString('en-IN')} products. The limit is ${config.importMaxRows.toLocaleString('en-IN')}.`,
       });
     }
 
@@ -97,7 +97,7 @@ export default async function importRoutes(fastify) {
    */
   fastify.get('/import/:id', async (req, reply) => {
     const job = importJobs.get(req.params.id);
-    if (!job) return reply.code(404).send({ error: 'job_not_found' });
+    if (!job) return reply.code(404).send({ error: 'job_not_found', message: 'That import is no longer here.' });
 
     const includeItems = req.query.items === 'true';
     if (!includeItems) return jobView(job, { items: false });
@@ -129,13 +129,13 @@ export default async function importRoutes(fastify) {
 
   fastify.post('/import/:id/cancel', async (req, reply) => {
     const job = importJobs.cancel(req.params.id);
-    if (!job) return reply.code(404).send({ error: 'job_not_found' });
+    if (!job) return reply.code(404).send({ error: 'job_not_found', message: 'That import is no longer here.' });
     return jobView(job, { items: false });
   });
 
   fastify.post('/import/:id/resume', async (req, reply) => {
     const job = importJobs.resume(req.params.id);
-    if (!job) return reply.code(404).send({ error: 'job_not_found' });
+    if (!job) return reply.code(404).send({ error: 'job_not_found', message: 'That import is no longer here.' });
     return jobView(job, { items: false });
   });
 
@@ -155,7 +155,7 @@ export default async function importRoutes(fastify) {
    */
   fastify.get('/import/:id/export.xlsx', async (req, reply) => {
     const job = importJobs.get(req.params.id);
-    if (!job) return reply.code(404).send({ error: 'job_not_found' });
+    if (!job) return reply.code(404).send({ error: 'job_not_found', message: 'That import is no longer here.' });
 
     const bySheet = new Map();
     for (const item of job.items) {
@@ -179,7 +179,7 @@ export default async function importRoutes(fastify) {
     if (!sheets.some((s) => s.rows.some((r) => !r.unavailable))) {
       return reply.code(409).send({
         error: 'nothing_to_export',
-        message: 'This job has not produced any comparisons yet.',
+        message: 'This import has no results yet.',
       });
     }
 
@@ -194,7 +194,6 @@ export default async function importRoutes(fastify) {
       : await buildWorkbook([], {
         sheets,
         filters: { q: `Imported from ${job.filename}` },
-        ttlHours: config.reportTtlHours,
       });
     const safe = job.filename.replace(/\.[^.]+$/, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
     return reply

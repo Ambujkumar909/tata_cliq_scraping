@@ -21,6 +21,7 @@ import { ajioPdpFetch, ajioBrowserEnabled } from './ajio-session.mjs';
 import { config } from '../config.mjs';
 import { cached, cacheKey, TTL } from '../cache/fetch-cache.mjs';
 import { wantChart } from './ajio-chart-harvester.mjs';
+import { reasonOf } from '../lib/reasons.mjs';
 
 const API = 'https://www.ajio.com/api/search';
 const HEADERS = {
@@ -130,7 +131,7 @@ export async function searchAjio(query, opts = {}) {
 // page of it can be read. Ajio has no custom price range, only fixed buckets;
 // a twin sells at or below its MRP, so buckets above MRP x (1 + spread) are
 // skipped. The matcher keeps the listings at CLIQ's MRP.
-const AJIO_BUCKETS = [ // as Ajio names them (2026-10-18), with each bucket's lowest price
+const AJIO_BUCKETS = [ // as Ajio names them, with each bucket's lowest price
   ['Below Rs.500', 0], ['Rs.500-1000', 500], ['Rs.1001-1500', 1001], ['Rs.1501-2000', 1501],
   ['Rs.2001-2500', 2001], ['Rs.2501-5000', 2501], ['Above Rs.5000', 5001],
 ];
@@ -175,9 +176,9 @@ async function searchAjioLive(query, { limit = 40 } = {}) {
     return { total: data.pagination?.totalCount ?? products.length, candidates: products.slice(0, limit).map(mapProduct) };
   } catch (err) {
     if (err.status === 403) {
-      return { blocked: true, reason: 'akamai-ip-block', total: 0, candidates: [] };
+      return { blocked: true, reason: 'blocked', total: 0, candidates: [] };
     }
-    return { error: err.message, total: 0, candidates: [] };
+    return { error: reasonOf(err, 'ajio search'), total: 0, candidates: [] };
   }
 }
 
@@ -194,7 +195,7 @@ async function searchAjioLive(query, { limit = 40 } = {}) {
 /**
  * Ajio's size chart, in the canonical cross-platform shape.
  *
- * VERIFIED against a live PDP on 2026-08-19 (MAX polo, code 460942193001),
+ * Checked against a live product page (MAX polo, code 460942193001),
  * fetched from a real browser session — the earlier shape-tolerant guesser it
  * replaces was written blind while the endpoint was unreachable.
  *
@@ -296,9 +297,9 @@ export const ajioPdpBreaker = () => ({ ...breaker, open: breaker.refusals >= BRE
 
 async function fetchAjioDetailLive(product) {
   const code = product?.id;
-  if (!code) return { available: false, reason: 'no_product_code' };
+  if (!code) return { available: false, reason: 'no_product_page' };
   if (!ajioBrowserEnabled() && breaker.refusals >= BREAKER_TRIP) {
-    if (Date.now() < breaker.openUntil) { breaker.skipped++; return { available: false, reason: 'akamai-ip-block' }; }
+    if (Date.now() < breaker.openUntil) { breaker.skipped++; return { available: false, reason: 'blocked' }; }
     breaker.openUntil = Date.now() + BREAKER_PROBE_MS; // this call is the probe; the rest wait for it
   }
   try {
@@ -308,7 +309,7 @@ async function fetchAjioDetailLive(product) {
       // ajio-session.mjs for the measurements. Seed the page on this product's
       // own PDP so the first call warms and reads in one navigation.
       data = await ajioPdpFetch(code, product.url);
-      if (!data) return { available: false, reason: 'browser_session_unavailable' };
+      if (!data) return { available: false, reason: 'page_not_read' };
     } else {
       data = await fetchJson(`${API.replace('/search', '')}/p/${code}?fields=SITE`, {
         headers: HEADERS,
@@ -356,8 +357,8 @@ async function fetchAjioDetailLive(product) {
   } catch (err) {
     if (err.status === 403) {
       if (++breaker.refusals === BREAKER_TRIP) breaker.openUntil = Date.now() + BREAKER_PROBE_MS;
-      return { available: false, reason: 'akamai-ip-block' };
+      return { available: false, reason: 'blocked' };
     }
-    return { available: false, reason: err.message };
+    return { available: false, reason: reasonOf(err, 'ajio page') };
   }
 }

@@ -43,7 +43,8 @@ export default async function adminRoutes(fastify) {
     try {
       user = await createUser({ email, name, role, scope, createdBy: req.user.email });
     } catch (err) {
-      return fail(reply, err.status || 400, 'invalid', err.message);
+      if (!err.status) throw err; // not one of our own messages: the error handler answers
+      return fail(reply, err.status, 'invalid', err.message);
     }
     const invite = await issueReset(user.id, INVITE_MS);
     audit({ actor: req.user, action: 'user.create', target: user.email, ...ctx(req), details: { role, scope: user.scope } });
@@ -68,7 +69,8 @@ export default async function adminRoutes(fastify) {
     try {
       user = await updateUser(target.id, patch);
     } catch (err) {
-      return fail(reply, err.status || 400, 'invalid', err.message);
+      if (!err.status) throw err; // not one of our own messages: the error handler answers
+      return fail(reply, err.status, 'invalid', err.message);
     }
     // Less access, or none: their open sessions end now, not when they next idle out.
     const narrowed = (patch.role && ROLES[patch.role].rank < ROLES[before.role].rank) || patch.status === 'disabled' || 'scope' in patch;

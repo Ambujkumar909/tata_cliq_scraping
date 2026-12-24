@@ -89,7 +89,7 @@ export default async function exportRoutes(fastify) {
    * Both formats are built in memory and sent whole rather than streamed: the
    * row count is bounded by saved comparisons (thousands, not millions), and a
    * partially written xlsx or pdf is a corrupt file — an all-or-nothing
-   * response is the honest shape for this payload.
+   * response is the right shape for this payload.
    *
    * They are separate routes rather than a `?format=` switch so the extension
    * in the URL matches the bytes; browsers, proxies and mail clients all guess
@@ -103,11 +103,11 @@ export default async function exportRoutes(fastify) {
       if (!rows.length) {
         return reply.code(404).send({
           error: 'no_rows',
-          message: `No saved comparisons match this filter (${describeFilters(filters)}). Generate comparisons first, or widen the filter.`,
+          message: `No saved comparisons match this filter (${describeFilters(filters)}). Compare some products first, or widen the filter.`,
         });
       }
 
-      const buffer = await build(rows, { filters, ttlHours: config.reportTtlHours });
+      const buffer = await build(rows, { filters });
       return reply
         .header('Content-Type', contentType)
         .header('Content-Disposition', `attachment; filename="${name(filters)}"`)

@@ -61,7 +61,7 @@ test('only a proven twin is a price; a look-alike awaiting review and a cut-shor
   ));
   assert.equal(r.competitors.myntra.price, 1999);
   assert.equal(r.competitors.ajio.price, null, 'a review-band pair is no price');
-  assert.equal(r.competitors.ajio.statusLabel, 'Pending review');
+  assert.equal(r.competitors.ajio.statusLabel, 'Waiting for review');
   assert.equal(r.matchedCount, 1);
   assert.equal(r.position, 'Undercut', 'position reads the proven price only');
   const cut = toExportRow(cmp({ status: 'no_match', timing: { sweepIncomplete: true } }, { status: 'no_match' }));

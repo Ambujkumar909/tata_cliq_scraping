@@ -86,7 +86,7 @@ export default async function reviewRoutes(fastify) {
     const { cliqId, platform, verdict } = req.body || {};
     const m = store.getComparison(cliqId)?.competitors?.[platform];
     if (!m || m.status !== 'matched' || !m.product?.id) {
-      return reply.code(404).send({ error: 'pair_not_found', message: 'No matched pair to review for this product and platform.' });
+      return reply.code(404).send({ error: 'pair_not_found', message: 'That pair is no longer waiting for review.' });
     }
     try {
       let v = null;
@@ -112,7 +112,8 @@ export default async function reviewRoutes(fastify) {
       }
       return { ok: true, verdict: v, applied: ids.size, thresholds: learnedThresholds(), remaining: queue().length };
     } catch (err) {
-      return reply.code(err.status || 500).send({ error: 'verdict_failed', message: err.message });
+      req.log.error({ err }, 'a review decision could not be saved');
+      return reply.code(err.status || 500).send({ error: 'verdict_failed', message: err.status === 400 ? 'Choose Same or Different for one of the listed pairs.' : 'Your decision could not be saved. Try again.' });
     }
   });
 
