@@ -83,6 +83,10 @@ export function listingOf(raw) {
   return code ? { platform: 'ajio', listing: code.toLowerCase(), url: `https://www.ajio.com${u.pathname}` } : null;
 }
 
+/** Products made in one size: no shop prints a chart for them, so none is asked for. */
+const ONE_SIZE = new Set(['watch', 'bag', 'saree']);
+const oneSize = (product, like) => ONE_SIZE.has(like?.garment || detectGarment(stripBrand(product?.title || '', product?.brand || ''), product?.articleType));
+
 /** What a chart depends on, read off a listing. `like` fills in what an older saved listing did not record. */
 export function chartKeyOf(product, like = null) {
   const brand = normalizeBrand(product?.brand || like?.brand || '');
@@ -130,6 +134,7 @@ export function sizeChartOf(cmp) {
     if (m.status !== 'matched') { input[platform] = { guide: null, reason: notChecked(m) ? 'not_checked' : m.status || 'no_match' }; continue; }
     if (needsReview(m)) { input[platform] = { guide: null, reason: 'pending_review' }; continue; }
     if (m.product?.sizeGuide?.table?.length) { input[platform] = { guide: withStock(m.product.sizeGuide, m.product) }; continue; }
+    if (oneSize(m.product, a)) { input[platform] = { guide: null, reason: 'one_size' }; continue; }
     const pasted = pastedChartFor(platform, m.product, a);
     input[platform] = pasted?.guide ? pasted
       : { guide: m.product?.sizeGuide ?? null, reason: pasted?.conflict ? 'charts_conflict' : platform === 'ajio' ? 'needs_chart' : m.detailAvailable === false ? 'page_unavailable' : 'not_published' };
@@ -197,7 +202,7 @@ export function missingCharts(comparisons, { platform = 'ajio', limit = 50 } = {
   let products = 0;
   for (const cmp of comparisons) {
     const a = cmp?.anchor, m = cmp?.competitors?.[platform];
-    if (!a || !isProven(m) || m.product?.sizeGuide?.table?.length) continue;
+    if (!a || !isProven(m) || m.product?.sizeGuide?.table?.length || oneSize(m.product, a)) continue;
     const have = pastedChartFor(platform, m.product, a);
     if (have?.guide) continue;
     const where = platform === 'ajio' ? listingOf(m.product?.url) : null;

@@ -2,14 +2,18 @@
  * The accuracy check.
  *
  *   npm run accuracy                         the two labelled audits in data/, and what the title rules do to them
+ *   npm run accuracy -- --rerun [count]      match the held-out products again with today's engine, then score them
  *   npm run accuracy -- --run <run.json> <truth.json>   score another run-batch result against a labelled set
  *   npm run accuracy -- --sheet 100 [file]   a sheet of 100 random saved products for a person to check
  *   npm run accuracy -- --check <file>       score the filled sheet, one kind of data at a time
  *   npm run accuracy -- --coverage           how much of the saved results is filled in and current
  *
- * Asks no shop for anything.
+ * Only --rerun asks the shops anything. It goes at the app's own pace, one
+ * product at a time, keeps what it has when stopped, and stops by itself when a
+ * shop does not answer. It starts with an empty memory, so nothing found
+ * earlier helps it.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { range95 } from '../src/accuracy/check.mjs';
@@ -70,6 +74,53 @@ async function textRules(name, run, truth) {
   console.log(`\n${name}: real pairs the title rules refuse, left to the photo check: ${Object.values(d.why).reduce((a, b) => a + b, 0)} of ${d.n} ${JSON.stringify(d.why)}`);
 }
 
+async function rerun(count) {
+  const dir = resolve(DATA, '..', 'accuracy-run'), out = resolve(dir, 'heldout.json');
+  mkdirSync(dir, { recursive: true });
+  process.env.CACHE_DIR = dir;
+  process.env.REDIS_URL = '';
+  // Plain requests only, whatever the shell has set.
+  process.env.AJIO_BROWSER_COOKIES = 'false';
+  delete process.env.SCRAPE_PROXY;
+  const models = process.env.MODEL_DIR || resolve(DATA, '..', '.cache', 'models');
+  if (!existsSync(models)) { console.log('The photo models are missing. Run "npm run models" first.'); return; }
+  const { resolveOrFetchAnchor } = await import('../src/lib/anchor.mjs');
+  const { matchAnchor } = await import('../src/matching/matcher.mjs');
+  const truth = json(resolve(DATA, 'truth-batch-heldout.json'));
+  const known = new Set([...truth.dittos, ...(truth.extra ?? [])].map((t) => t.id));
+  // Products known to be on another shop: the ones a recall figure needs.
+  const list = json(resolve(DATA, 'audit-batch-heldout.json')).filter((r) => known.has(r.id)).slice(0, count);
+  const done = existsSync(out) ? json(out).filter((r) => !r.error && r.myntra?.status !== 'error' && r.ajio?.status !== 'error') : [];
+  const silent = { myntra: 0, ajio: 0 };
+  for (const [n, p] of list.entries()) {
+    if (done.some((r) => r.id === p.id)) continue;
+    const t = Date.now(), row = { id: p.id, brand: p.brand, title: p.title, mrp: p.mrp, color: p.color, garment: p.garment };
+    const res = await resolveOrFetchAnchor(p.id);
+    if (!res.ok) row.error = res.reason;
+    else {
+      const cmp = await matchAnchor(res.anchor);
+      for (const k of ['myntra', 'ajio']) {
+        const m = cmp.competitors[k], x = m.product || m.nearest || {};
+        row[k] = { level: m.verification?.level ?? null, status: m.status, rejectedBy: m.rejectedBy ?? null, score: m.verification?.score ?? null, dE: m.verification?.dE ?? null, via: m.verification?.via ?? null, title: x.title ?? null, mrp: x.mrp ?? null, url: x.url ?? null, image: x.image ?? null };
+        silent[k] = ['error', 'blocked'].includes(m.status) ? silent[k] + 1 : 0;
+      }
+    }
+    row.seconds = Math.round((Date.now() - t) / 1000);
+    done.push(row);
+    writeFileSync(out, JSON.stringify(done, null, 1));
+    const say = (k) => (row[k]?.level === 'verified' ? 'found' : row[k]?.level === 'review' ? 'to review' : ['error', 'blocked'].includes(row[k]?.status) ? 'no answer' : 'not found');
+    console.log(`${n + 1} of ${list.length}  ${p.brand}: ${row.error ? 'no longer on Tata CLiQ' : `Myntra ${say('myntra')}, Ajio ${say('ajio')}`} (${row.seconds} s)`);
+    const refused = Object.keys(silent).find((k) => silent[k] >= 5);
+    if (refused) { console.log(`\n${refused === 'ajio' ? 'Ajio' : 'Myntra'} did not answer for 5 products in a row, so the run stopped. Run it again later: it goes on from here.`); break; }
+  }
+  // Only products still on sale at Tata CLiQ, and only shops that answered, can be scored.
+  const asked = new Set(done.filter((r) => !r.error).flatMap((r) => ['myntra', 'ajio'].filter((k) => !['error', 'blocked'].includes(r[k].status)).map((k) => `${r.id}|${k}`)));
+  const only = (xs) => (xs ?? []).filter((t) => asked.has(`${t.id}|${t.k}`));
+  printRun(`${done.length} held-out products, matched again today`, done, { ...truth, dittos: only(truth.dittos), extra: only(truth.extra) });
+  console.log(`  Left out: ${done.filter((r) => r.error).length} products no longer on Tata CLiQ. A listing the shop has since removed still counts as missed.`);
+  console.log(`  "Not confirmed by the labels" means a person should look: open the links in ${out}.`);
+}
+
 async function savedComparisons() {
   const { store } = await import('../src/store.mjs');
   await store.load();
@@ -77,7 +128,8 @@ async function savedComparisons() {
 }
 
 async function main() {
-  if (at('--sheet') >= 0) {
+  if (at('--rerun') >= 0) await rerun(Number(args[at('--rerun') + 1]) || Infinity);
+  else if (at('--sheet') >= 0) {
     const { buildCheckSheet } = await import('../src/accuracy/check.mjs');
     const count = Math.max(1, Number(args[at('--sheet') + 1]) || 100), out = resolve(args[at('--sheet') + 2] ?? 'accuracy-check.xlsx');
     const all = await savedComparisons();
@@ -106,7 +158,7 @@ async function main() {
     const sets = [['80 products the limits were tuned on (September 2026)', 'audit-batch-80b-v2.json', 'truth-batch-80b.json'], ['80 products kept out of tuning (September 2026)', 'audit-batch-heldout.json', 'truth-batch-heldout.json']];
     for (const [name, r, t] of sets) printRun(name, json(resolve(DATA, r)), json(resolve(DATA, t)));
     for (const [name, r, t] of sets) await textRules(name, json(resolve(DATA, r)), json(resolve(DATA, t)));
-    console.log('\nThese score results saved in September, so they do not move when the engine changes.\nFor today\'s engine: re-run the same products with scripts/run-batch.mjs --refresh, then use --run.\nThere is no labelled data for prices, sizes, fabric or size charts: use --sheet to make some.');
+    console.log('\nThese score results saved in September, so they do not move when the engine changes.\nFor today\'s engine: use --rerun.\nThere is no labelled data for prices, sizes, fabric or size charts: use --sheet to make some.');
   }
   process.exit(0);
 }

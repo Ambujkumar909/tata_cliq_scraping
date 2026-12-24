@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import ExcelJS from 'exceljs';
 
 process.env.CACHE_DIR = mkdtempSync(join(tmpdir(), 'pl-files-'));
-Object.assign(process.env, { CATALOG_DIR: process.env.CACHE_DIR, AUTH_DISABLED: 'true' });
+Object.assign(process.env, { CATALOG_DIR: process.env.CACHE_DIR });
 
 let read, readTime, supplied, buildSuppliedTemplate, buildReport, toExportRow, sizeChartOf, charts, csvRows;
 before(async () => {

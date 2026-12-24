@@ -14,3 +14,6 @@ apps/api/data/*.json
 ChatGPT Image*.png
 Screenshot*.png
 apps/api/.cache/
+
+# results of npm run accuracy -- --rerun
+apps/api/accuracy-run/

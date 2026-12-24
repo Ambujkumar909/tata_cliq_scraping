@@ -29,8 +29,8 @@ services:
       redis:
         condition: service_healthy
     # Every tunable is read from ./.env with the documented default as fallback.
-    # Hardcoding them here would silently ignore .env — the file the README
-    # tells you to edit — which is how STRICT_SKU used to have no effect.
+    # Hardcoding them here would silently ignore .env, the file the README
+    # tells you to edit.
     environment:
       NODE_ENV: production
       PORT: 4010
@@ -38,6 +38,11 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       # Only the web server holds this; every API route but /health demands it.
       API_TOKEN: ${API_TOKEN:?set API_TOKEN in .env (32+ characters)}
+      # Protects two-factor secrets and the audit log. Keep it: a new value locks both.
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env (32+ characters)}
+      # Optional: the owner account made on the very first start.
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
       SCRAPE_RATE_MAX: ${SCRAPE_RATE_MAX:-60}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
       # Fetching / scraping tuning (pure HTTP — no headless browser)
@@ -92,6 +97,7 @@ services:
       RECENT_TTL_HOURS: ${RECENT_TTL_HOURS:-48}
       RECENT_LIMIT: ${RECENT_LIMIT:-12}
       # Bulk import of a sheet of links.
+      IMPORT_PAUSE_AFTER: ${IMPORT_PAUSE_AFTER:-25}
       IMPORT_CONCURRENCY: ${IMPORT_CONCURRENCY:-4}
       IMPORT_MAX_ROWS: ${IMPORT_MAX_ROWS:-20000}
       IMPORT_MAX_UPLOAD_MB: ${IMPORT_MAX_UPLOAD_MB:-25}
@@ -125,9 +131,6 @@ services:
       # The browser calls /api on this server, which forwards here with the token.
       API_INTERNAL_BASE: http://api:4010/api
       API_TOKEN: ${API_TOKEN:?set API_TOKEN in .env (32+ characters)}
-      # Sign-in for the app (HTTP Basic; put HTTPS in front of any real deployment).
-      APP_USER: ${APP_USER:-admin}
-      APP_PASSWORD: ${APP_PASSWORD:?set APP_PASSWORD in .env}
     ports:
       - "3000:3000"
 

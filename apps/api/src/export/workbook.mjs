@@ -290,6 +290,7 @@ export const CHART_MISSING = {
   page_unavailable: 'could not be read this time',
   no_table: 'published as a picture only',
   not_published: 'not published',
+  one_size: 'not needed, it comes in one size',
 };
 export function writeSizeChartSheet(wb, rows) {
   const blocks = new Map();

@@ -125,6 +125,8 @@ const twin = (code, title, over = {}) => ({ anchor: { id: `MP${code}`, brand: 'A
 
 test('one paste serves its brand, gender, category and fit, and says so', async () => {
   const slim1 = twin('460000001', 'Men Slim Fit Shirt'), slim2 = twin('460000002', 'Men Slim Fit Shirt'), relaxed = twin('460000003', 'Men Relaxed Fit Shirt');
+  const watch = structuredClone(slim1); watch.anchor.garment = 'watch';
+  assert.equal(missingCharts([watch]).total, 0, 'a watch has no size chart to ask for');
   const before = missingCharts([slim1, slim2, relaxed]);
   assert.deepEqual([before.total, before.products, before.items[0].products, before.items[0].fit], [2, 3, 2, 'slim']);
   assert.equal(sizeChartOf(slim1).unavailable.ajio, 'needs_chart');

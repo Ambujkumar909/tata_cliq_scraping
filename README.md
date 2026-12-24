@@ -1,418 +1,98 @@
-<div align="center">
+# PriceLens
 
-# 🔍 PriceLens
+Competitive price intelligence for Tata CLiQ. Give it a Tata CLiQ product and it finds the same product on Myntra and Ajio, proves it is the same one, and compares price, details and size charts.
 
-### Competitive Price Intelligence for Tata CLIQ
+*Built by Ambuj Kumar*
 
-**For every Tata CLIQ product, find the *exact same SKU* on Myntra and Ajio, prove it is the same item, and show its live price — so CLIQ knows instantly where it wins on price and where dealers undercut it.**
+## What it does
 
-![Node](https://img.shields.io/badge/Node-%E2%89%A520-339933?logo=node.js&logoColor=white)
-![Next.js](https://img.shields.io/badge/Next.js-14-000000?logo=next.js&logoColor=white)
-![Fastify](https://img.shields.io/badge/Fastify-4-202020?logo=fastify&logoColor=white)
-![Precision](https://img.shields.io/badge/exact--SKU_precision-96%25-10b981)
-![No Headless Browser](https://img.shields.io/badge/scraping-pure_HTTP-2f80ed)
+- **Exact product matching.** A pair counts as proven only when the garment in the photos matches too, not just the title.
+- **Paste a link or upload a sheet.** One product at a time, or thousands of links from an Excel or CSV file.
+- **Review queue.** Pairs that are too close to call go to a person, and their decision is remembered.
+- **Full comparison report.** Price, offers, specifications, content, sizes and size charts, side by side.
+- **Size charts lined up.** Tata CLiQ's and Myntra's charts are read automatically. Ajio's is pasted in from the product page, and one chart serves every product of the same brand, gender, category and fit.
+- **Files from brands and data suppliers.** Fabric, fit, wash care and size charts from a brand's form, prices and stock from a supplier's file. Every row is checked and nothing is overwritten silently.
+- **Fast lists.** Filter, sort and count over 10,000 products.
+- **Excel and PDF exports.** Import results can also be written into a seller catalogue template.
+- **Accounts.** Sign-in, two-factor codes, five roles, access limited by brand and category, and an audit log.
 
-*Built by **Ambuj Kumar***
-
-</div>
-
----
-
-## Why this exists
-
-Marketplace pricing teams fly blind: the same style sells on three platforms under three different titles, three different colour names, and sometimes three different MRPs. PriceLens turns any Tata CLIQ product link into a **provable, evidence-backed three-way comparison** — matched at the SKU level, not the "looks similar" level, with every claim one click from the live listing.
+## How it is built
 
 ```
-┌──────────────┐     HTTP      ┌─────────────────────────────┐
-│  Next.js web │ ────────────▶ │  Fastify API (modular)      │
-│  (port 3000) │               │  • catalog store            │
-└──────────────┘               │  • matching engine (v5)     │
-                               │  • comparison report        │
-                               │  • source adapters ─────────┼──▶ Tata CLIQ  (searchbff + PDP)
-                               │                             │──▶ Myntra     (gateway + PDP)
-                               └─────────────────────────────┘──▶ Ajio       (search API)
+Browser ──▶ Next.js web (port 3000) ──▶ Fastify API (port 4010) ──▶ Tata CLiQ, Tata CLiQ Luxury
+             sign-in pages, API proxy     matching, imports,          Myntra
+                                          exports, accounts           Ajio
+                                                │
+                                                ▼
+                                   Redis, or JSON files if Redis is not used
 ```
 
-## Highlights
+The browser never talks to the API directly. The web server forwards each call with a shared token and the signed-in session.
 
-- 🎯 **Exact-SKU matching, measured** — 96% precision on independent live audits (details below)
-- 🔗 **Paste any CLIQ link** — products outside the ingested catalog are fetched and matched live
-- 📊 **Full comparison report** — Product · Pricing & Offers · Specifications · Content Quality · AI scores, with an AI decision summary and one-click *Verify on Myntra/Ajio* links
-- 🖨️ **One-page PDF export** — compact, print-optimised, empty fields auto-omitted
-- 📗 **Excel *and* PDF export for the business** — dropdown filters (category, gender, brand, competitive position, price band), then download a 3-sheet workbook or a landscape PDF report. Both lead with who is cheapest and who is dearest, the ₹ gap and the recommendation — not a raw comparison dump
-- 🌓 **Dual theme** — light/dark with a top-right toggle, persisted, flash-free
-- 🧠 **Semantic matching without an ML model** — IDF-weighted tokens + character trigrams + domain-concept overlap; a `setEmbedder()` seam exists for upgrading
-- 🧬 **Category-universal by design** — vocabulary is data (`taxonomy.mjs` + drop-in JSON), brand-issued model codes (`541`, `WH-CH520`) work for any category, and unknown vocabulary can never produce a wrong verdict
-- 🚦 **Honest by construction** — the engine says **no match** or **ambiguous — verify** instead of guessing; *missing data ≠ different data* everywhere
-
-## How the data works (verified, not theoretical)
-
-Every source has a **listing tier** (find candidates) and a **PDP detail tier** (specs, description, fulfilment):
-
-| Source | Listing tier | Detail tier |
+| Source | Search | Product details |
 |---|---|---|
-| **Tata CLIQ** | `searchbff` gateway — the anchor catalog | ✅ attributes, fabric, wash care, origin, returns, delivery, stock |
-| **Myntra** | cookie-warmed search gateway + HTML fallback | ✅ `articleAttributes`, descriptors, offers, serviceability, media |
-| **Ajio** | ✅ search API | ❌ Akamai-blocked from datacenter IPs — needs `SCRAPE_PROXY` |
+| **Tata CLiQ** | Yes | Yes. The main site is tried first, then luxury.tatacliq.com |
+| **Myntra** | Yes | Yes |
+| **Ajio** | Yes | Off by default. Size charts are pasted in, and fabric, fit and wash care can come from a brand's file |
 
-Everything is **pure HTTP** — no headless browser anywhere in the stack. Ajio's blocked detail tier renders as *"not available"*, never as a fabricated difference (verify proxy setup any time with `node scripts/test-proxy.mjs`).
+Prices and matching work without Ajio's product pages. A missing value is shown as missing and never treated as a difference.
 
-## The matching engine (v5)
+## How a match is decided
 
-```
-Layer 1  RETRIEVAL   complementary queries per source, unioned + deduped
-Layer 2  HARD GATES  brand · gender (sex AND age) · garment · fit    ← only "proves a different product"
-Layer 3  EVIDENCE    MRP · specs · title · image · model codes · description → weighted score
-```
+1. **Known pairs first.** A pair proven earlier is looked up again and re-checked, so search can be skipped.
+2. **Search.** Several queries per shop, then a sweep of listings near the product's MRP when nothing is proven yet.
+3. **Gates.** Brand, gender, garment type and fit must not contradict each other.
+4. **Text evidence.** MRP, specifications, title, colour, model codes and description are weighed. Missing signals are left out, not scored as zero.
+5. **Garment photos.** The garment is cut out of each photo and compared on shape and colour, using two small models that run on the server.
+6. **Gate rescue.** A listing that failed only on garment type or fit wording can still pass, but only on near-certain photo proof.
+7. **A wider look.** When nothing is proven, more listings at the same MRP are photo-checked. These are approved only at the strictest limit, and otherwise go to a reviewer.
 
-Signals that are missing get **renormalised away**, never zeroed — so Ajio isn't punished for hiding its PDP. Confidence tiers: **EXACT ≥ 0.85 · CLOSE ≥ 0.72 · PARTIAL ≥ 0.58**.
+Each pair ends in one of these states:
 
-### What makes it exact-SKU rather than "similar"
+| State | Meaning |
+|---|---|
+| `verified` | Proven by the photo rules |
+| `human` | Confirmed by a reviewer |
+| `review` | Too close to call, waiting for a reviewer |
+| `none` | Not the same product. The nearest listing is kept for reference |
+| `unchecked` | The photo check could not run, for example because the models are missing |
 
-- **Strict mode** (default): nothing below 0.70 surfaces, MRP must agree within 6% (15% when a shared model code + agreeing colour proves identity), colour-family conflicts are rejected outright, conflicting model codes are rejected
-- **Ambiguity detection**: when near-tied candidates disagree on price ("navy slim jeans" and its siblings), the engine refuses to pick and lists them for a human glance — same-price ties surface normally since the price answer is identical
-- **Backdrop-learned image colour**: the garment shade is read from the dominant pixel cluster after excluding the studio backdrop (learned from the image border) — this is what catches wrong-colourway look-alikes that share every text attribute
-- **Colour-truth hierarchy**: two retailers *agreeing* on a colour name outranks noisy pixels (model-shot vs flat-lay lighting); *conflicting* names demand strict pixel proof
-- **Gender is read, never inferred from a code** (v5): the anchor's gender comes from the title, then CLIQ's PDP `gender` field, then the breadcrumb — and stays **unknown** when none of them says. Earlier versions fell back to the category code's first letter, which CLIQ's hierarchy does not encode (`MSH10` holds women's product, `MSH21` kids'), so every gender-silent title resolved to "men" — arming the gender gate backwards *and* searching the wrong department (`lov men top` for a women's top). `scripts/verify-gender.mjs` now proves the prefix rule false against the live catalog rather than assuming it
+The main limits, all set in `apps/api/src/matching/matcher.mjs` and `apps/api/src/lib/garmentsim.mjs`:
 
-### Canonical attributes
-
-Platforms describe one garment three ways; PriceLens compares meaning, not phrasing:
-
-```
-CLIQ    Fabric:  "Single Jersey, 100% Cotton"   →  cotton @ 100%  ┐
-Myntra  Fabrics: "Pure Cotton"                  →  cotton @ 100%  ┘  match
-```
-
-Plus the discriminators that separate commodity denim: **fade / wash / distress / rise / stretch**.
-
-## Measured accuracy
-
-Three audit rounds, each on a **fresh random 110 live CLIQ products** (220 anchor×source decisions, zero overlap with the ingested catalog), graded by an independent identity checklist — STRICT is a knowingly conservative lower bound, STANDARD the upper bound. Reproduce any time:
-
-```bash
-node scripts/audit-accuracy.mjs 110
-```
-
-| Round | Engine | Precision (std) | Recall (std) |
-|---|---|---|---|
-| 1 | weighted evidence | 89% | 86% |
-| 2 | + strict gates | 94% | 73% |
-| 3 | + recall fixes (label-agree colour, deeper enrichment, model-code override, footwear taxonomy) | **96%** | **78%** |
-
-Round 3 per source: **Myntra 95% · Ajio 97%** precision — 5 false positives in 220 decisions, all borderline. Thresholds (0.70 tier, 6% MRP) were **derived from the audit's bucket analysis**, not invented, and are re-derivable whenever the category mix changes.
-
-> **The honest ceiling:** 100% exact-SKU certainty is not achievable by anyone from public storefront data — retailers publish contradictory labels and no platform exposes EAN/GTIN publicly (verified empirically). PriceLens's differentiator is that it is **never confidently wrong**: unprovable cases surface as `no match` / `ambiguous`, with the nearest candidates linked for manual verification.
-
-## Quick start
-
-```bash
-# Option A — Docker
-cp .env.example .env
-docker compose up --build      # web → :3000 · api → :4010/api/health
-
-# Option B — Local dev
-cd apps/api && npm install
-npm run ingest                 # ~2000 CLIQ products → data/tatacliq.products.json
-npm run match 150              # precompute comparisons → data/comparisons.json
-npm start                      # http://localhost:4010
-
-cd ../web && npm install
-npm run dev                    # http://localhost:3000
-```
-
-Then paste any Tata CLIQ product link into the dashboard — products outside the precomputed batch match live on demand.
-
-## Configuration (`.env`)
-
-| Var | Default | Purpose |
+| Setting | Code default | Used for |
 |---|---|---|
-| `PORT` | `4010` | API port |
-| `MATCH_MIN_SCORE` | `0.58` | Min evidence score to surface (PARTIAL tier) |
-| `STRICT_SKU` | `true` | Exact-SKU mode — reject colour-family conflicts outright |
-| `INGEST_TARGET_COUNT` | `2000` | CLIQ products to ingest |
-| `INGEST_TERMS` | *(20 categories)* | Seed search terms |
-| `SCRAPE_PROXY` | — | Indian residential proxy; unlocks Ajio's detail tier |
-| `PROXY_HOSTS` | `ajio.com` | Hosts routed through the proxy (suffix match) |
-| `HTTP_TIMEOUT_MS` | `20000` | Per-request deadline (every network call has one) |
-| `REPORT_TTL_HOURS` | `168` (7 days) | How long a saved comparison is replayed before re-scraping |
-| `RECENT_TTL_HOURS` | `48` (2 days) | How long a link-compared product stays pinned as a recent search (`0` disables the strip) |
-| `RECENT_LIMIT` | `12` | Cards the recent-searches strip shows |
-| `CACHE_DIR` | `apps/api/data` | Where the fallback comparison snapshot is written |
+| `GARMENT_DITTO` | 0.92 | Shape score to verify a pair |
+| `GARMENT_DITTO_CONFLICT` | 0.95 | The same, when the two shops name the colour differently |
+| `GARMENT_DITTO_SHIFTED` | 0.95 | The same, when the garment colour looks shifted |
+| `GARMENT_DITTO_MRP_DIFF` | 0.96 | The same, when the MRPs differ |
+| `GATE_RESCUE_MIN` | 0.94 | Photo proof needed to overrule the title |
+| `WIDE_MIN` | 0.96 | Photo proof needed for listings found only by the wider look |
+| `AUDIT_MIN` | 0.85 | Lowest score that goes to review (0.80 for footwear) |
 
-Every one of these is read from `.env` by both `npm run dev` and `docker compose`
-(the compose file interpolates them rather than hardcoding), so `.env` is the
-single place to change behaviour.
+**What is remembered**
 
-## Saved comparisons
+- **Proven pairs** are kept in a match registry and re-checked first next time.
+- **"No match" answers** are kept for 7 days (`NO_DITTO_DAYS`), so the same search is not repeated.
+- **Reviewer decisions** never expire. "Different" blocks that pair for good, and decisions can tighten the limits but not loosen them.
 
-A comparison costs three storefronts' worth of scraping plus image hashing —
-seconds of wall time and a slice of the proxy budget — so **every generated
-comparison is persisted and replayed** instead of being recomputed:
+### One result per product
 
-- **Written through** on every live match, to Redis (per-key TTL, named volume)
-  or to a JSON snapshot in `CACHE_DIR` when Redis is unreachable.
-- **Survives** API restarts, container rebuilds and redeploys; the store replays
-  the cache on boot, so the catalog grid keeps its comparison badges.
-- **Expires after `REPORT_TTL_HOURS`** (168h — 7 days). This is a pricing tool: a saved
-  report is a recording, not a live quote, and the UI labels it as such
-  ("Saved report · matched 3 h ago"). **Refresh live** always bypasses it.
-- **Fingerprinted** by matcher version + `STRICT_SKU` + `MATCH_MIN_SCORE`, so
-  changing how matching works re-matches rather than serving verdicts the
-  current settings would never have produced.
-- **Ad-hoc anchors** (products pasted as URLs, absent from the catalog) are
-  persisted too, so a shared `/report/<id>` link keeps working after a restart.
-
-**Where to see them:** `/reports` lists every saved comparison — newest first,
-with match verdict, confidence, the three prices, how long ago it was matched
-and how much of its TTL is left. Searchable, filterable to still-fresh, and
-linked from the dashboard nav. It reads the comparison store rather than the
-catalog on purpose: link-sourced products are deliberately absent from the
-catalog grid, so this page is the only way back to those reports.
-
-Cache state is visible at `GET /api/cache`. Losing the cache costs time, never
-correctness.
-
-## What the report compares
-
-Every field the comparison can prove, banded into Product · Pricing & Offers ·
-Specifications · Content Quality · AI Comparison Scores.
-
-| Band | Rows |
+| Result | Meaning |
 |---|---|
-| Product | Image · Name · Brand · Category · Fit · Rise · Colour · Material · Pattern · **Description** |
-| Pricing & Offers | MRP · Selling Price · Discount % · Offer/Coupon · Delivery · Return Policy · Availability · **Seller** |
-| Specifications | Fabric Composition · Closure · Pockets · Neck/Collar · Sleeve · Stretch · Wash Care · Country of Origin · **Sizes Available** · **Size Chart** |
-| Content Quality | Description Length · Bullet Points · Specifications Listed · Image Count · **Rating** · **Ratings Count** · **Reviews Count** · Video Available |
+| `matched` | Proven on at least one shop |
+| `review` | A close listing was found and waits for a person. It has no price and is not counted as a match |
+| `no_match` | Both shops answered, and neither has a listing that could be proven |
+| `not_checked` | A shop did not answer. It is never reported as "not sold there" |
 
-**Sizes carry live per-size stock.** CLIQ publishes them on the PDP's
-`variantOptions` — one entry per seller-variant, so the same size can appear a
-dozen times; they are collapsed by size (available if *any* variant has it) and
-rendered as `S, M, L, XL, XXL (3XL out of stock)`.
+### Where a value comes from
 
-**The size chart is a second endpoint** (`/products/{id}/sizeGuide`), fetched in
-parallel with the PDP so it costs no extra latency. It returns a measurement
-image *and* a dimension table, reported as `Chart image · Chest, Across Shoulder`.
+- Every price keeps its shop or file and the time it was read. After `PRICE_MAX_AGE_HOURS` it is shown as out of date.
+- The newest reading is shown. When two current sources disagree, the product is flagged for a person with both values.
+- A file never turns an unproven pair into a match.
 
-Two rules still govern every cell:
+### New categories
 
-1. **MISSING ≠ DIFFERENT.** A value the competitor never published renders grey
-   ("not available"), never as a mismatch. Myntra publishes no seller, so that
-   cell is blank rather than a difference — inventing one would be worse than
-   showing nothing.
-2. **The star rating is not scored higher-is-better.** A 4.9 from 3 buyers is
-   not better than a 4.2 from 900, so Rating renders neutral beside its own
-   count; only the counts are compared.
-
-Sizes are likewise **not** a match signal — two genuine listings of the same SKU
-routinely stock different sizes.
-
-## Bulk import — a sheet of thousands of links
-
-**Import sheet** in the dashboard nav takes an `.xlsx`, `.xlsm` or `.csv` and
-compares every Tata CLIQ product in it.
-
-**Parsing is layout-agnostic.** Client sheets arrive with headers on row 2, a
-numbering column, blank spacer rows and links spread across differently-named
-columns, so rather than demanding a template the parser scans *every cell of
-every sheet* and keeps whatever resolves to a CLIQ product — full URLs, hyperlink
-targets, or bare listing ids. Getting a column name wrong should never mean
-importing nothing. Duplicates collapse to one comparison, with the original row
-numbers remembered.
-
-**A template is available** at `GET /api/import/template.xlsx` (and from the
-import dialog) — a `Products` sheet with worked examples of all three accepted
-forms, plus a `How this works` sheet. It is *generated on demand from the same
-config the importer enforces*, so it can never advertise a limit the API no
-longer honours. It is a convenience, not a requirement: your own sheet almost
-certainly works as-is.
-
-**Nothing is scraped until you confirm.** The upload first returns a dry-run
-preview — rows scanned, links found, duplicates merged, and a time estimate. A
-5,000-row sheet is hours of scraping; showing what was understood *before*
-starting is the difference between a mistake that costs a click and one that
-costs an afternoon.
-
-**Then it runs in the background.** Measured throughput is ~1.6s per uncached
-product at `IMPORT_CONCURRENCY=4` — roughly 27 min per 1,000 links.
-
-- **Progress is persisted**, so closing the browser (or redeploying) does not
-  lose the run. A job left `running` when the process died is **requeued on
-  boot** and continues from where it stopped, not from row one.
-- **Rows are isolated** — one dead product id cannot abort the other 4,999.
-- **Cache first.** Re-uploading last week's sheet mostly replays saved
-  comparisons instead of re-asking the storefronts.
-- **Stop and resume** at any point; the remaining rows stay queued.
-- **Download** the finished workbook — the same Excel export the rest of the app
-  produces, scoped to that job.
-
-**Free accuracy evidence.** Where a row also carries a Myntra or Ajio URL (as in
-the client's own sample sheet), it is recorded as a *hint*: matching still runs
-normally, and the result reports whether the engine independently landed on the
-product the sheet named. Agreements are proof the matcher works on their data;
-disagreements are a shortlist worth reading.
-
-Concurrency is bounded by Myntra's and Ajio's tolerance rather than by CPU — a
-burst is exactly what trips Akamai. Raise `IMPORT_CONCURRENCY` only behind a
-residential proxy.
-
-### Measured at 10,000 links
-
-`node scripts/stress-import.mjs 10000` builds a 10k-row workbook and exercises
-everything scale actually stresses. Against the Docker stack:
-
-| | |
-|---|---|
-| Parse a 10,000-row workbook | **0.5 s** (+35 MB heap) |
-| Dry-run round trip over HTTP | **0.79 s** |
-| Persisted job document | **1.65 MB** in Redis |
-| Checkpoint write | **1 ms** |
-| Progress poll on a 9,711-row job | **1 ms / 367 bytes** |
-| Peak heap for the whole run | **82 MB** |
-
-The poll payload is constant-size because job rows are stripped from it — the
-counters live on the job, so a progress bar never transfers 10k rows. Row detail
-is a separate paginated call (`?items=true`), ~9 KB per 50-row page.
-
-**Verified survival:** a live 10,000-row job was interrupted with
-`docker restart pricelens-api` at row 746 and resumed at 855 — continuing from
-where it stopped, not from row one. Checkpointing every 25 rows caps the worst
-case at ~25 repeated comparisons, and those are cache hits anyway.
-
-## Recent searches
-
-Paste a CLIQ link, and the product it resolves to is **pinned to the top of the
-catalog for two days** (`RECENT_TTL_HOURS`) under *Recent searches* — image,
-price, the competitor strip, and how long ago you looked at it.
-
-This exists because a link-sourced product is deliberately kept *out* of the
-catalog: letting ad-hoc lookups into `products` would inflate the KPIs, the
-brand facets and pagination with things nobody ingested. That leaves it with no
-route back once the report tab is closed, short of `/reports` or the original
-URL. The strip is that route — and for a product that *is* in the catalog it
-still saves hunting through a 10k grid for the thing you compared an hour ago.
-
-- **Re-searching moves a card to the front** rather than adding a second one, so
-  the strip is a list of distinct products in last-seen order.
-- **Survives restarts** (Redis key with its own TTL, or the same JSON snapshot
-  the comparisons use). It is stored *outside* the matcher fingerprint: "someone
-  looked this up" is a fact about the session, not a verdict, so changing the
-  matcher must not clear it.
-- **Ages out on read** — no sweeper to keep running for correctness.
-- **Dismissable** (× on the card). That unpins it only; the saved comparison
-  behind it is expensive and stays in `/reports`.
-
-Set `RECENT_TTL_HOURS=0` to turn the strip off entirely.
-
-## Export — Excel and PDF
-
-The screen answers "is this the same product?". The spreadsheet answers "what
-do we do about it?" — so **Export to Excel** (dashboard nav, and `/reports`)
-turns saved comparisons into a workbook a category manager can pivot.
-
-**Built to be read as analysis, not as a data dump.** A comparison carries
-specifications, content-quality counts, four sub-scores and per-attribute
-agreement; all of that justifies the verdict on screen and buries the decision
-in a sheet. What survives is what changes a decision:
-
-| Block | Columns |
-|---|---|
-| What it is | Brand, product, category, gender, MRP |
-| What the market charges | Tata CLIQ, Myntra, Ajio — side by side, ranked in place by colour: **cheapest green, middle orange, dearest red** |
-| The verdict | Position (CLIQ cheapest / Undercut / Parity), carrying the same three colours |
-| What to do | Match confidence, and the **recommendation** — the same `recommendedAction` string the report UI shows, reused rather than re-derived |
-| Provenance | The date each row was priced, and a link to each live listing |
-
-"Cheapest on", "Dearest on", the rupee gap, the gap percentage and the price
-index were all removed. Not because they were wrong — because the three-tier
-colour already says which platform is cheapest and which is dearest, and the
-recommendation states the gap in words. Six columns restating what the reader
-can already see is what stops a sheet being scanned.
-
-A blank competitor price says *why* it is blank ("Not listed", "Blocked —
-retry") rather than reading as free. Cheapest and dearest are left empty when
-there is only one listing or the prices are equal — naming a winner there
-reported Tata CLIQ as simultaneously cheapest and dearest.
-
-**Three sheets:**
-
-| Sheet | What it is |
-|---|---|
-| `Summary` | The filters used (so a forwarded file explains itself), coverage and match rate, price-position split, total ₹ exposure, then the same questions broken down by category, gender and brand |
-| `Comparison` | One row per product, frozen header + autofilter, real number formats (sums work), red/green fills on position and gap |
-| `Action List` | Only the SKUs a rival undercuts, worst first — omitted when it would duplicate sheet 2 |
-
-**Filters** are dropdown menus — multi-select for category, gender and brand
-(with a search box once a list runs long), single-select for position, match
-status and freshness, plus a price band and free-text search. All combinable,
-all reflected in the filename and in the file itself. The dialog shows the row
-count, the ₹ exposure and a five-row sample **before** building anything — no
-one should have to open a file to discover it was empty.
-
-The PDF leads with a KPI strip and a **who-is-cheapest / who-is-dearest split
-by platform**, then the largest gaps, then the full table across landscape
-pages. It needs a font carrying ₹, so the API image installs `font-noto`; the
-exporter falls back to "Rs." rather than printing blank boxes if that is ever
-missing.
-
-Category and gender are derived, not stored: category from the PDP breadcrumb
-then the brand-stripped title (the taxonomy's garment rules, so extending
-`taxonomy.custom.json` extends the filter too). Gender reads the title and
-breadcrumb only — the CLIQ category code is *not* a gender marker on this
-catalog (`MSH10` holds women's product), so a product that never says gets
-`Unspecified` rather than a confident wrong answer.
-
-## API
-
-| Method | Route | Description |
-|---|---|---|
-| `GET` | `/api/health` | Liveness + catalog size |
-| `GET` | `/api/cache` | Saved-comparison backend, entry count, TTL, fingerprint |
-| `GET` | `/api/reports?q=&page=&freshOnly=` | Saved comparisons, newest first (backs `/reports`) |
-| `GET` | `/api/stats` | Dashboard KPIs |
-| `GET` | `/api/insights?limit=` | Biggest dealer undercuts / CLIQ wins |
-| `GET` | `/api/resolve?url=` | Resolve a pasted CLIQ product link (fetches live if uncatalogued); pins it as a recent search |
-| `GET` | `/api/import/template.xlsx` | Blank import template with worked examples |
-| `POST` | `/api/import?filename=&dryRun=` | Upload a sheet (raw body). `dryRun=true` parses and reports without scraping; otherwise returns `202` + a job id |
-| `GET` | `/api/import` | Every import job, newest first |
-| `GET` | `/api/import/:id?items=&filter=&page=` | Job progress. `items=true` adds paginated rows; `filter` = `matched`/`unmatched`/`failed`/`disagreed` |
-| `POST` | `/api/import/:id/cancel` · `/resume` | Stop a run, or requeue whatever is still pending |
-| `GET` | `/api/import/:id/export.xlsx` | The finished workbook for that job |
-| `GET` | `/api/recent?limit=` | Products compared by link in the last `RECENT_TTL_HOURS`, newest first |
-| `DELETE` | `/api/recent/:id` | Unpin one recent search (the saved comparison survives) |
-| `GET` | `/api/products?q=&brand=&sort=&page=` | Paginated catalog + summaries |
-| `GET` | `/api/products/:id` | 3-way comparison (live on cache miss) |
-| `GET` | `/api/products/:id/report` | **Full comparison report** (`?refresh=true` re-matches) |
-| `POST` | `/api/products/:id/match` | Force a fresh live re-match |
-| `GET` | `/api/brands` | Brand facets |
-| `GET` | `/api/export/facets` | Export filter vocabulary with counts (only values that have rows) |
-| `GET` | `/api/export/preview?…` | Row count, ₹ exposure and a sample for a filter set — no file built |
-| `GET` | `/api/export/comparisons.xlsx?…` | **The workbook.** `category`, `gender`, `brand` (repeatable or comma-separated), `position`, `matched`, `freshOnly`, `minPrice`, `maxPrice`, `q` |
-| `GET` | `/api/export/comparisons.pdf?…` | **The PDF report.** Same filter vocabulary, same rows |
-
-## Project layout
-
-```
-apps/
-  api/
-    src/
-      lib/         taxonomy (ALL category vocab, runtime-extensible) · normalize · attributes
-                   semantic · imagecolor · imagesim · http · format
-      sources/     tatacliq · myntra · ajio      (each: listing tier + detail tier)
-      matching/    evidence (gates + weights) · matcher (orchestration) · report (builder)
-      export/      rows (comparison → business row) · workbook (xlsx) · pdf (report)
-      routes/      products · export · meta
-      store.mjs    in-memory catalog, comparison cache, IDF training
-    scripts/       ingest-cliq · match-competitors · audit-accuracy · test-proxy
-                   verify-gender · verify-lp · imgcolor-test
-  web/
-    app/           dashboard · reports (saved) · report/[id] (deep-linkable, print-optimised)
-    components/    MatchReport · CompareModal · ExportModal · UrlLookup · ThemeToggle · StatsBar · …
-```
-
-### Extending to a new category — zero code
-
-Drop a `apps/api/data/taxonomy.custom.json`:
+Garment and colour words live in `apps/api/src/lib/taxonomy.mjs`. Add your own without touching code in `apps/api/data/taxonomy.custom.json`:
 
 ```json
 {
@@ -421,37 +101,226 @@ Drop a `apps/api/data/taxonomy.custom.json`:
 }
 ```
 
-Unknown vocabulary degrades to the universal signals (brand, MRP, model codes, semantics, image) — it can *add* precision but never *create* a wrong verdict.
+## Measured accuracy
 
-## Verification & tooling
+These figures come from the saved runs of September 29 and 30, 2026, scored against matches confirmed by eye.
+
+| Run | Verified pairs | Wrong | Known matches verified | Including the review queue |
+|---|---|---|---|---|
+| 80 products (`audit-batch-80b-v2`) | 60 | 0, plus 1 that can't be proven | 59 of 81 (73%) | 64 of 81 (79%) |
+| 80 held-out products (`audit-batch-heldout`) | 64 | 0 | 64 of 87 (74%) | 66 of 87 (76%) |
+
+- The engine changed in October and December 2026, and there is no saved labelled run for those versions yet.
+- The share of matches found is an upper estimate, because matches nobody has found are not in the list.
+
+- There is no labelled data for prices, stock, fabric or size charts, so their accuracy has not been measured.
+
+### Measure it yourself
+
+From `apps/api`:
 
 ```bash
-node scripts/audit-accuracy.mjs 110   # full live accuracy audit with confusion matrix
-node scripts/verify-gender.mjs        # gender-compatibility matrix + leak audit
-node scripts/verify-lp.mjs            # the verified Louis Philippe cross-platform pair
-node scripts/verify-recent.mjs        # recent-searches: pinning, order, dedupe, expiry, dismissal
-node scripts/verify-import.mjs [xlsx] # bulk import: parse, dry run, job, resume-after-crash, export
-node scripts/stress-import.mjs 10000  # bulk import at 10k rows: parse time, job size, poll latency
-node scripts/test-proxy.mjs           # Ajio proxy self-test
+npm run accuracy                                   # score the two labelled runs above
+npm run accuracy -- --sheet 100 check.xlsx         # 100 random saved products, for a person to check
+npm run accuracy -- --check check.xlsx             # score the filled sheet: matches, prices, MRP, sizes, fabric, charts
+npm run accuracy -- --coverage                     # how much is filled in and current
+npm run accuracy -- --rerun                        # match the held-out products again with today's engine and score them
 ```
 
-## Roadmap
+`--rerun` is the only one that asks the shops anything. It needs the photo models (`npm run models`), does one product at a time, and goes on where it stopped when you run it again.
 
-- **EAN/style-code feeds** — CLIQ owns its half of the join internally; a seller-side column makes matching exact *by definition* (`eanMatch` signal slot is ready)
-- **Residential proxy** — unlocks Ajio specs, descriptions and style codes (`SCRAPE_PROXY`)
-- **Redis persistence** — the store is in-memory by design; the bundled Redis scales it horizontally
-- **Embedding upgrade** — `setEmbedder()` in `semantic.mjs` accepts any encoder when the latency budget allows
+## Set up
 
-## Ethics
+Needs Node 20 or later. The photo check needs two models, about 52 MB, downloaded once. The running server never downloads them.
 
-Prices are read from public storefronts for internal price intelligence. Respect target sites' terms and rate limits; prefer official partner feeds where available.
+### Local
 
----
+```bash
+# API, http://localhost:4010
+cd apps/api
+npm install
+npm run models        # the two photo models, once
+npm run ingest        # optional: about 2,000 CLiQ products for the catalogue
+npm run match 150     # optional: compare some of them ahead of time
+npm start
 
-<div align="center">
+# Web, http://localhost:3000, in a second terminal
+cd apps/web
+npm install
+npm run dev
+```
 
-**Author: Ambuj Kumar**
+Plain `npm start` does not read `.env`. Set variables in the shell, or run `node --env-file=../../.env src/server.mjs` from `apps/api`.
 
-*Fast, robust, and honest about where the data comes from — and where it is missing.*
+### Docker
 
-</div>
+1. Copy the settings file and fill in the secrets:
+
+   ```bash
+   cp .env.example .env
+   # makes one random value; run it once for each secret
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+   ```
+
+   Set `API_TOKEN`, `AUTH_SECRET` and `REDIS_PASSWORD`.
+
+2. Start it with `docker compose up --build`, then open http://localhost:3000.
+
+Put HTTPS in front of any real deployment. The production sign-in cookie is only accepted over a secure connection, though some browsers make an exception for localhost.
+
+### First sign-in
+
+With no accounts yet, the API prints a setup code in its log. Open the app, enter the code and create the owner account.
+
+You can seed the owner instead by giving the API `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` on its first start. That password must be changed at first sign-in.
+
+## Roles
+
+| Role | Can do |
+|---|---|
+| **Owner** | Everything, including managing admins and other owners |
+| **Admin** | Everything except managing owners |
+| **Analyst** | Search, compare, import and export |
+| **Reviewer** | Decide review pairs, read reports and imports, export |
+| **Viewer** | Read reports and export them |
+
+Any account can also be limited to certain brands or categories. Every API route names the permission it needs in `apps/api/src/auth/policy.mjs`, and a route that is missing from that table is refused.
+
+## Settings
+
+The settings you are most likely to change. `.env.example` explains the rest.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `API_TOKEN` | none | Shared between the web server and the API. 32 or more characters in production |
+| `AUTH_SECRET` | made locally in development | Protects two-factor secrets and the audit log. 32 or more characters in production |
+| `REDIS_URL` | none | Saved data goes to JSON files in `CACHE_DIR` when Redis isn't reachable at start |
+| `CACHE_DIR` | `apps/api/data` | Accounts, review decisions, the match registry and fallback files |
+| `SCRAPE_RATE_MAX` | 60 | Requests per minute, per user, that make the API read the shops |
+| `STRICT_SKU` | `true` | Reject pairs whose colour families conflict |
+| `REPORT_TTL_HOURS` | 168 | How long a saved comparison is kept |
+| `PRICE_REFRESH_HOURS` | 24 | Age after which a saved comparison is matched again on the next view or import |
+| `PRICE_MAX_AGE_HOURS` | 24 | Age after which a price is shown as out of date |
+| `RECENT_TTL_HOURS` | 48 | How long a pasted product stays in the recent list. 0 turns it off |
+| `IMPORT_CONCURRENCY` | 4 | Products compared at the same time in an import |
+| `IMPORT_PAUSE_AFTER` | 25 | An import pauses when one shop does not answer for this many products in a row |
+| `IMPORT_MAX_ROWS` | 20000 | Largest sheet accepted |
+| `IMPORT_JOB_TTL_HOURS` | 720 | How long finished imports are kept |
+| `EXPORT_TEMPLATE` | none | Path to a seller catalogue template for import downloads |
+
+## Using it
+
+| Page | What it is for |
+|---|---|
+| `/` | Dashboard, catalogue, recent searches and the box for pasting a link |
+| `/report/<id>` | One comparison in full |
+| `/reports` | Every saved comparison, newest first |
+| `/imports` | Every import, with progress, stop, resume and its Excel file |
+| `/review` | Pairs waiting for a decision |
+| `/account` | Password, two-factor codes and signed-in devices |
+| `/admin/users`, `/admin/audit` | Users and the audit log |
+
+### Saved comparisons
+
+A comparison is saved and shown again instead of being rebuilt. After `PRICE_REFRESH_HOURS` it is matched again the next time it is opened or imported. Changing the engine version or the main match settings also triggers a new match. **Refresh live** matches again straight away.
+
+### Importing a sheet
+
+- Upload an `.xlsx`, `.xlsm` or `.csv`. Every cell of every sheet is searched for CLiQ links or product ids, so no fixed layout is needed.
+- You see what was found before anything runs.
+- The import runs in the background, is saved as it goes, and carries on after a restart.
+- It pauses and says so when a shop stops answering. Resuming goes on without that shop, and those products stay "not checked".
+- A Myntra or Ajio link on the same row is used as a hint. It is looked at first and still has to pass the checks.
+- The Excel keeps one output sheet per uploaded sheet and one row per uploaded row. Repeats and unavailable products are marked.
+- Add `fresh=1` to the import call to run the engine again instead of reusing saved comparisons.
+
+Time depends on the shops. The saved September runs took a typical 45 to 71 seconds per new product, three at a time, so a large sheet of new products takes hours.
+
+### Ajio size charts
+
+`/size-charts/missing` lists the charts to add, the one that completes the most products first. Open the product page, copy the chart and paste it. PriceLens shows what it read, asks for the unit or for garment or body measurements if the chart doesn't say, and saves on confirmation. Values that cannot be right are refused. Charts that disagree are flagged and stop being shared.
+
+### Files from brands and suppliers
+
+1. Download a form from `/data-files/template.xlsx?kind=brand` or `?kind=supplier`. A supplier's own file works too when its headings are clear.
+2. Send the file. The answer lists the rows accepted, each rejected row with its reason, and every value that would change.
+3. Send it again with `confirm=true` to save. A saved file can be taken back.
+
+A supplier's rows need the date and time they were read. Dates that could be read two ways are refused.
+
+### Exports
+
+| Sheet | What it holds |
+|---|---|
+| `Summary` | Filters used, coverage, price position, and results by category, gender and brand |
+| `Comparison` | One row per product: prices, sizes, position, recommendation, notes on the data and links |
+| `Size Charts` | Each size and measurement beside its proven matches, with the difference |
+
+Only proven matches show a price. Other cells say why they are empty, such as "Waiting for review", "Not listed" or "Not fully checked". The PDF uses the same filters and rows.
+
+## API
+
+All routes sit under `/api` and need a signed-in session, apart from health and sign-in.
+
+| Area | Routes |
+|---|---|
+| **Products** | `GET /resolve?url=` · `GET /products` · `GET /products/:id` · `GET /products/:id/report` (`?refresh=true`) · `POST /products/:id/match` · `/prefetch` · `/suggest` · `POST /listings/:platform/:id/sizes` |
+| **Lists** | `GET /browse` (filters, sorting, counts) · `GET /reports` · `GET /recent` · `DELETE /recent/:id` · `GET /brands` · `GET /stats` · `GET /insights` |
+| **Size charts** | `GET /products/:id/size-chart` · `GET /size-charts` · `GET /size-charts/missing` · `POST /size-charts/preview` · `POST /size-charts` · `DELETE /size-charts/:id` |
+| **Data files** | `GET /data-files/template.xlsx` · `POST /data-files` (`?confirm=true`) · `GET /data-files` · `GET /data-files/conflicts` · `DELETE /data-files/:id` |
+| **Review** | `GET /review` · `POST /review/verdict` · `GET /review/verdicts` |
+| **Imports** | `GET /import/template.xlsx` · `POST /import` (`?dryRun=true`, `?fresh=1`) · `GET /import` · `GET /import/:id` · `POST /import/:id/cancel` · `/resume` · `GET /import/:id/export.xlsx` (`?format=pricelens`) |
+| **Exports** | `GET /export/facets` · `/preview` · `/comparisons.xlsx` · `/comparisons.pdf` |
+| **Account** | `/auth/*`: setup, login, two-factor, password, reset, sessions |
+| **Admin** | `/admin/users` · `/admin/roles` · `/admin/scopes` · `/admin/audit` · `/admin/audit/verify` |
+| **System** | `GET /health` · `GET /cache` · `GET /telemetry` · `POST /charts/harvest` |
+
+A failed request answers `{ "error": code, "message": sentence }`. Codes are stable, and the detail is in the server log. The reason codes are in `apps/api/src/lib/reasons.mjs`.
+
+## Project layout
+
+```
+apps/
+  api/
+    src/
+      accuracy/   the check sheet and its scoring
+      auth/       accounts, sessions, roles, access by brand and category, audit log
+      cache/      saved comparisons, jobs and shop responses
+      export/     Excel, PDF and catalogue template
+      import/     sheet reading, background jobs, brand and supplier files, blank forms
+      lib/        words and categories, photo comparison, request pacing, helpers
+      matching/   gates and evidence, matcher, match registry, review decisions, size charts, supplied data, report
+      routes/     API routes
+      sources/    Tata CLiQ, Myntra, Ajio
+      browse.mjs  the filtered product list
+      store.mjs   products and comparisons in memory
+    scripts/      catalogue loading, accuracy runs, checks
+    test/         automated tests
+    data/         labelled products and saved accuracy runs
+  web/
+    app/          pages and the API proxy
+    components/   screens and dialogs
+```
+
+## Tests and tools
+
+From `apps/api`:
+
+```bash
+npm test                              # automated tests
+node scripts/run-batch.mjs 80 out.xlsx    # compare 80 random live products
+npm run accuracy                      # see Measured accuracy
+node scripts/stress-import.mjs 10000  # a whole 10,000-product import with a crash in it, against stand-in shops
+```
+
+## Known limits
+
+- **Price freshness:** shop search answers are reused for up to 12 hours. The price keeps the time it was really read, and **Refresh live** reads it again.
+- **Ajio's sizes, stock and fabric** are not in its search results. They stay missing until a file or a person brings them in.
+- **One server process:** products, jobs and matches are held in memory, so run a single copy of the API.
+- **Outside changes:** the shops' web addresses used here are undocumented and can change or refuse requests at any time.
+- **No public barcode:** the shops don't publish one, so some pairs can't be proven either way.
+
+## Responsible use
+
+Prices are read from public shop pages for internal price comparison. Check each shop's terms before using this commercially, keep request rates low, and use official product feeds where you can get them.

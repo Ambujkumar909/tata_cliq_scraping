@@ -45,6 +45,7 @@ const REASON_TEXT: Record<string, string> = {
   not_published: 'publishes no size chart for this product',
   no_table: 'chart image only, no measurements',
   needs_chart: 'chart has not been added yet',
+  one_size: 'comes in one size, so it has no chart',
   charts_conflict: 'has saved charts that disagree and need a decision',
   pending_review: 'match is waiting for review',
   not_checked: 'could not be checked',
