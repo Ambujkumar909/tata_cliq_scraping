@@ -1,187 +1,156 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, Check, X, ExternalLink, ShieldCheck, Sparkles } from 'lucide-react';
-import { api, PLATFORM_META } from '@/lib/api';
-import type { ReviewItem, ReviewQueue } from '@/lib/types';
-import { inr, img } from '@/lib/format';
-import { Logo } from '@/components/ui';
-import { ThemeToggle } from '@/components/ThemeToggle';
-import { UserMenu, useMe, canDo } from '@/components/auth/chrome';
-
-function Photo({ src, label }: { src?: string | null; label: string }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="h-64 w-full overflow-hidden rounded-xl bg-slate-100 dark:bg-white/[0.06] sm:h-72">
-        {src ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={img(src)} alt={label} className="h-full w-full object-contain" />
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-function Side({ title, s, accent }: { title: string; s: ReviewItem['anchor']; accent: string }) {
-  return (
-    <div className="flex min-w-0 flex-1 flex-col gap-2">
-      <div className="flex items-center justify-between">
-        <span className="text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: accent }}>{title}</span>
-        {s.url ? (
-          <a href={s.url} target="_blank" rel="noreferrer" className="text-slate-400 hover:text-slate-700 dark:text-white/40 dark:hover:text-white">
-            <ExternalLink size={13} />
-          </a>
-        ) : null}
-      </div>
-      <Photo src={s.image} label={s.title ?? title} />
-      <div className="text-[11px] font-bold uppercase tracking-wide text-slate-400 dark:text-white/40">{s.brand}</div>
-      <div className="line-clamp-2 text-sm font-semibold text-slate-900 dark:text-white">{s.title}</div>
-      <div className="flex flex-wrap gap-x-3 text-[12px] text-slate-500 dark:text-white/55">
-        {s.price != null ? <span className="font-bold text-slate-900 dark:text-white">{inr(Math.round(s.price))}</span> : null}
-        {s.mrp != null ? <span>MRP {inr(Math.round(s.mrp))}</span> : null}
-        {s.color ? <span>{s.color}</span> : null}
-      </div>
-    </div>
-  );
-}
-
-function Card({ item, onDecide, canDecide }: { item: ReviewItem; onDecide: (v: 'same' | 'different') => void; canDecide: boolean }) {
-  const meta = PLATFORM_META[item.platform];
-  // CLIQ's other photos: the competitor's picture is often one of these frames.
-  const gallery = (item.anchor.images || []).filter((u) => u && u !== item.anchor.image).slice(0, 4);
-  return (
-    <motion.div layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -40 }}
-      className="glass rounded-2xl p-4 sm:p-5">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <span className="chip bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
-          Too close to call
-        </span>
-        {item.garmentScore != null ? (
-          <span className="text-[11px] text-slate-500 dark:text-white/50">
-            Garment match {Math.round(item.garmentScore * 100)}% · verified needs {Math.round((item.threshold ?? 0.9) * 100)}%
-          </span>
-        ) : null}
-        {(item.listings ?? 1) > 1 ? (
-          <span className="text-[11px] text-slate-500 dark:text-white/50">Covers {item.listings} CLIQ listings of this style</span>
-        ) : null}
-        {item.labelConflict ? (
-          <span className="text-[11px] text-amber-600 dark:text-amber-300">Colour names differ between sites</span>
-        ) : null}
-      </div>
-
-      <div className="flex gap-4">
-        <Side title="Tata CLIQ" s={item.anchor} accent={PLATFORM_META.tatacliq.color} />
-        <Side title={item.platformLabel} s={item.candidate} accent={meta?.color ?? '#888'} />
-      </div>
-
-      {gallery.length ? (
-        <div className="mt-3">
-          <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-white/40">More CLIQ photos</div>
-          <div className="grid grid-cols-4 gap-2">
-            {gallery.map((u) => (
-              <div key={u} className="h-24 overflow-hidden rounded-lg bg-slate-100 dark:bg-white/[0.06]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img(u)} alt="" className="h-full w-full object-contain" />
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      {!canDecide ? (
-        <p className="mt-4 rounded-xl bg-slate-100 px-3 py-2.5 text-center text-xs text-slate-500 dark:bg-white/[0.05] dark:text-white/50">Your role can view pairs; a reviewer or admin decides them.</p>
-      ) : (
-      <div className="mt-4 flex gap-2">
-        <button onClick={() => onDecide('same')}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700">
-          <Check size={16} /> Same product
-        </button>
-        <button onClick={() => onDecide('different')}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-200 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-rose-100 hover:text-rose-700 dark:bg-white/[0.08] dark:text-white/80 dark:hover:bg-rose-500/20 dark:hover:text-rose-200">
-          <X size={16} /> Different
-        </button>
-      </div>
-      )}
-    </motion.div>
-  );
-}
-
 /**
- * The audit queue. Only the highly doubtful pairs land here — clear dittos are
- * verified automatically and clear look-alikes are dropped. Every decision is
- * binding for that pair and retunes the automatic thresholds.
+ * The one place a person is needed. Everything that could not be decided
+ * automatically waits here, one thing at a time: doubtful matches first, since
+ * they hold back prices, then sources that disagree, then size charts.
  */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { Check, SkipForward, Undo2 } from 'lucide-react';
+import { api } from '@/lib/api';
+import type { MissingChart, ReviewEntry, ReviewItem, ReviewQueue } from '@/lib/types';
+import { errorFrom } from '@/lib/messages';
+import { canDo, useMe } from '@/lib/me';
+import { ChartWorkbench } from '@/components/ChartWorkbench';
+import { MatchTask } from '@/components/review/MatchTask';
+import { ChoiceTask } from '@/components/review/ChoiceTask';
+import { PageHead, Shell } from '@/components/Shell';
+import { Empty, Notice } from '@/components/ui';
+
+type Task = { kind: 'match'; key: string; item: ReviewItem } | { kind: 'conflict' | 'chart'; key: string; item: ReviewEntry };
+type Kind = Task['kind'];
+type Verdict = 'same' | 'different';
+const KINDS: { kind: Kind; label: string }[] = [{ kind: 'match', label: 'Matches' }, { kind: 'conflict', label: 'Sources' }, { kind: 'chart', label: 'Size charts' }];
+/** A chart nobody could find, in the shape the workbench takes. */
+const asMissing = (i: ReviewEntry): MissingChart => ({ key: i.id.slice(6), brand: null, gender: null, category: null, fit: null, ...i.group, products: i.products ?? 1, example: { cliqId: i.product?.cliqId ?? '', title: i.other?.title ?? null, url: i.other?.url ?? '', image: i.other?.image ?? null } });
+/** Answered from a list, unlike a missing chart, which is pasted in. */
+const asks = (t: Task) => t.kind === 'conflict' || (t.kind === 'chart' && t.item.issue === 'charts_disagree');
+/** How long an answer can be taken back before it is sent. */
+const UNDO_MS = 6000;
+
 export default function ReviewPage() {
   const me = useMe();
-  const [data, setData] = useState<ReviewQueue | null>(null);
+  const canDecide = canDo(me, 'review:decide'), canAddCharts = canDo(me, 'catalog:compare');
+  const [tasks, setTasks] = useState<Task[] | null>(null);
+  const [learned, setLearned] = useState<ReviewQueue['thresholds'] | null>(null);
+  const [only, setOnly] = useState<Kind | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  const [held, setHeld] = useState<{ task: Task; answer: string } | null>(null);
+  const waiting = useRef<typeof held>(null), timer = useRef<ReturnType<typeof setTimeout>>();
 
   const load = useCallback(async () => {
-    try { setData(await api.review()); setError(null); } catch (e) { setError((e as Error).message); }
+    try {
+      // Matches are the heart of the queue; the other two never keep them waiting or hide them.
+      const [m, s, c] = await Promise.all([api.review(), api.reviewItems('conflict').catch(() => null), api.reviewItems('chart').catch(() => null)]);
+      setLearned(m.thresholds);
+      setTasks([
+        ...m.items.map((item): Task => ({ kind: 'match', key: `m-${item.cliqId}-${item.platform}`, item })),
+        ...(s?.items ?? []).map((item): Task => ({ kind: 'conflict', key: item.id, item })),
+        ...(c?.items ?? []).map((item): Task => ({ kind: 'chart', key: item.id, item })),
+      ]);
+      setError(null);
+    } catch (e) { setError(errorFrom(e, 'The list could not be loaded. Please try again.')); }
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  const decide = async (item: ReviewItem, verdict: 'same' | 'different') => {
-    setData((d) => d && { ...d, total: d.total - 1, items: d.items.filter((x) => x !== item) });
+  const send = useCallback(async () => {
+    clearTimeout(timer.current);
+    const h = waiting.current;
+    waiting.current = null; setHeld(null);
+    if (!h) return;
     try {
-      const r = await api.verdict({ cliqId: item.cliqId, platform: item.platform, verdict });
-      setData((d) => d && { ...d, thresholds: r.thresholds });
-    } catch (e) {
-      setError((e as Error).message);
-      load();
+      if (h.task.kind === 'match') setLearned((await api.verdict({ cliqId: h.task.item.cliqId, platform: h.task.item.platform, verdict: h.answer as Verdict })).thresholds);
+      else await api.answerReview(h.task.item.id, h.answer);
     }
+    catch (e) { await load(); setError(errorFrom(e, 'Your last answer was not saved. Please give it again.')); }
+  }, [load]);
+  // Leaving the page is not taking the answer back.
+  useEffect(() => { window.addEventListener('pagehide', send); return () => { window.removeEventListener('pagehide', send); send(); }; }, [send]);
+
+  const decide = useCallback((task: Task, answer: string) => {
+    send();
+    setError(null); setSaid(null);
+    setTasks((t) => t && t.filter((x) => x.key !== task.key));
+    waiting.current = { task, answer }; setHeld(waiting.current);
+    timer.current = setTimeout(send, UNDO_MS);
+  }, [send]);
+  const undo = useCallback(() => {
+    const h = waiting.current;
+    if (!h) return;
+    clearTimeout(timer.current); waiting.current = null; setHeld(null);
+    setTasks((t) => [h.task, ...(t ?? [])]);
+  }, []);
+
+  const shown = (tasks ?? []).filter((t) => !only || t.kind === only), task = shown[0];
+  const skip = useCallback(() => { if (task) setTasks((t) => t && [...t.filter((x) => x !== task), task]); }, [task]);
+  const chartSaved = async (completed: number, conflict: boolean) => {
+    await load();
+    setSaid(conflict ? 'Saved, but it disagrees with another chart for the same kind of product. Settle it under all size charts.' : `Saved. ${completed} ${completed === 1 ? 'product now has' : 'products now have'} this chart.`);
   };
 
-  const items = data?.items ?? [];
-  const th = data?.thresholds;
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || (e.target as HTMLElement).closest?.('input, textarea, select')) return;
+      const k = e.key.toLowerCase();
+      if (task?.kind === 'match' && canDecide && k === 's') decide(task, 'same');
+      if (task?.kind === 'match' && canDecide && k === 'd') decide(task, 'different');
+      if (task && task.kind !== 'match' && canDecide && asks(task) && /^[1-9]$/.test(k) && task.item.answers[Number(k) - 1]) decide(task, task.item.answers[Number(k) - 1].value);
+      if (k === 'l') skip();
+      if (k === 'z') undo();
+    };
+    window.addEventListener('keydown', down);
+    return () => window.removeEventListener('keydown', down);
+  }, [task, canDecide, decide, skip, undo]);
 
+  const missing = useMemo(() => (task?.kind === 'chart' && !asks(task) ? asMissing(task.item) : null), [task]);
+  const all = tasks?.length ?? 0, more = shown.length > 1;
   return (
-    <main className="mx-auto max-w-4xl px-4 pb-20 pt-6 sm:px-6">
-      <nav className="mb-8 flex items-center justify-between">
-        <Logo />
-        <div className="flex items-center gap-2">
-          <Link href="/" className="flex items-center gap-1.5 rounded-full bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200 dark:bg-white/[0.06] dark:text-white/80 dark:hover:bg-white/[0.1]">
-            <ArrowLeft size={13} /> Back to catalog
-          </Link>
-          <ThemeToggle />
-          <UserMenu />
-        </div>
-      </nav>
+    <Shell wide>
+      <div className="mx-auto max-w-[1400px]">
+        <PageHead title={all ? `${all.toLocaleString('en-IN')} ${all === 1 ? 'decision' : 'decisions'} for you` : 'Review'} actions={<Link href="/size-charts" className="btn btn-bare">All size charts</Link>}>
+          Everything else runs by itself. Only what could not be settled automatically waits here.
+        </PageHead>
 
-      <header className="mb-6">
-        <h1 className="flex items-center gap-2 font-display text-3xl font-extrabold text-slate-900 dark:text-white">
-          <ShieldCheck className="text-emerald-500" /> Ditto review
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm text-slate-500 dark:text-white/55">
-          Only pairs too close to call automatically are here. Your answer is final for that pair, and every answer
-          makes the automatic check sharper.
-        </p>
-        {th ? (
-          <p className="mt-2 flex items-center gap-1.5 text-[12px] text-slate-400 dark:text-white/40">
-            <Sparkles size={12} /> Auto-verify at {Math.round(th.agree * 100)}% garment match
-            ({Math.round(th.conflict * 100)}% when colour names differ) · learned from {th.labels} review{th.labels === 1 ? '' : 's'}
-          </p>
-        ) : null}
-      </header>
+        {all > 0 && (
+          <div className="scroll-x -mx-4 mb-5 flex gap-2 px-4 py-0.5 md:mx-0 md:px-0.5" role="group" aria-label="Show">
+            {[{ kind: null, label: 'Everything' }, ...KINDS].map(({ kind, label }) => {
+              const n = kind ? tasks!.filter((t) => t.kind === kind).length : all;
+              if (!n && kind !== only) return null;
+              return <button key={label} type="button" aria-pressed={only === kind} onClick={() => setOnly(kind)} className={`btn flex-none !px-4 ${only === kind ? 'btn-main' : 'bg-surface ring-1 ring-inset ring-line hover:ring-edge'}`}>{label}<span className="num font-normal opacity-75">{n}</span></button>;
+            })}
+          </div>
+        )}
 
-      {error ? <div className="mb-4 rounded-xl bg-rose-500/10 px-4 py-3 text-sm text-rose-600 dark:text-rose-300">{error}</div> : null}
+        {error && <Notice>{error}</Notice>}
+        {said && <Notice tone="success">{said}</Notice>}
+        {!tasks && !error && <div className="skeleton h-[560px] rounded-lg" />}
+        {tasks && !task && <Empty icon={<Check size={26} aria-hidden />} title={only && all ? 'Nothing of this kind is waiting' : 'Nothing needs you'} action={only && all ? <button type="button" className="btn btn-main" onClick={() => setOnly(null)}>Show everything</button> : undefined}>Every match, source and size chart is settled. Anything that cannot be settled automatically will appear here.</Empty>}
 
-      {data && !items.length ? (
-        <div className="glass rounded-2xl px-6 py-14 text-center">
-          <Check className="mx-auto mb-3 text-emerald-500" size={28} />
-          <div className="font-semibold text-slate-900 dark:text-white">Nothing to review</div>
-          <div className="mt-1 text-sm text-slate-500 dark:text-white/50">Every compared pair was decided automatically.</div>
-        </div>
-      ) : null}
+        {task?.kind === 'match' && <MatchTask key={task.key} item={task.item} canDecide={canDecide} onDecide={(v) => decide(task, v)} onSkip={skip} more={more} />}
+        {task && task.kind !== 'match' && asks(task) && <ChoiceTask key={task.key} item={task.item} canDecide={canDecide} onAnswer={(v) => decide(task, v)} onSkip={skip} more={more} />}
+        {task?.kind === 'chart' && !asks(task) && (
+          <article className="card overflow-clip">
+            <div className="p-5 md:p-7 xl:p-9">
+              <p className="mb-6 max-w-[62ch] text-soft">No size chart was found automatically for this kind of product. Copy it from the Ajio page, or say it is not needed.</p>
+              {canAddCharts ? <ChartWorkbench target={missing} onSaved={chartSaved} /> : <p className="text-soft">Your role can see which charts are missing. An analyst or admin can add them.</p>}
+            </div>
+            {(more || canDecide) && <div className="flex justify-end gap-1 border-t border-line p-3 md:px-5">{canDecide && <button type="button" onClick={() => decide(task, 'none_needed')} className="btn btn-bare">Not needed</button>}{more && <button type="button" onClick={skip} className="btn btn-bare"><SkipForward size={18} aria-hidden />Later</button>}</div>}
+          </article>
+        )}
 
-      <div className="flex flex-col gap-4">
-        <AnimatePresence initial={false}>
-          {items.map((it) => (
-            <Card key={`${it.cliqId}-${it.platform}`} item={it} onDecide={(v) => decide(it, v)} canDecide={canDo(me, 'review:decide')} />
-          ))}
-        </AnimatePresence>
+        {task?.kind === 'match' && canDecide && (
+          <p className="mt-4 text-[14px] text-mute"><span className="lg:hidden">Swipe right for the same product, left for different.</span><span className="hidden lg:inline">On the keyboard: S same product, D different, L later, Z undo.</span>
+            {learned && <span className="num"> Photos {Math.round(learned.agree * 100)}% alike confirm a match by themselves, or {Math.round(learned.conflict * 100)}% when the colour names differ.{learned.labels ? ` Learned from ${learned.labels.toLocaleString('en-IN')} ${learned.labels === 1 ? 'decision' : 'decisions'}.` : ''}</span>}</p>
+        )}
       </div>
-    </main>
+
+      {held && (
+        <div role="status" className="fixed inset-x-4 bottom-[calc(72px+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-[460px] items-center justify-between gap-3 rounded-full bg-act py-1.5 pl-5 pr-1.5 text-on-act shadow-float md:bottom-6">
+          <span className="truncate text-[15px]">{held.answer === 'same' ? 'Marked as the same product' : held.answer === 'different' ? 'Marked as different' : held.answer === 'none_needed' ? 'Marked as not needed' : 'Answer noted'}</span>
+          <button type="button" onClick={undo} className="btn !text-on-act ring-1 ring-inset ring-on-act/40"><Undo2 size={17} aria-hidden />Undo</button>
+        </div>
+      )}
+    </Shell>
   );
 }

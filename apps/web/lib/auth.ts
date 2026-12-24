@@ -3,6 +3,8 @@
  * with their code (a sign-in screen must tell "locked" from "wrong password"),
  * and never redirect on their own.
  */
+import { errorText, OFFLINE, ReaderError } from './messages';
+
 export type Role = 'owner' | 'admin' | 'analyst' | 'reviewer' | 'viewer';
 export type Scope = { brands: string[]; categories: string[] } | null;
 export interface User {
@@ -17,18 +19,21 @@ export interface AuditEntry {
   seq: number; at: string; actor: { id: string; email: string; role: Role } | null; action: string;
   target: string | null; outcome: 'success' | 'failure' | 'denied'; ip: string | null; ua: string | null; details: Record<string, unknown> | null;
 }
-export class AuthError extends Error {
+export class AuthError extends ReaderError {
   constructor(message: string, public code: string, public status: number, public data: Record<string, any> = {}) { super(message); }
 }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`/api${path}`, {
-    method, cache: 'no-store',
-    ...(body !== undefined ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      method, cache: 'no-store',
+      ...(body !== undefined ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}),
+    });
+  } catch { throw new AuthError(OFFLINE, 'offline', 0); }
   let data: any = null;
   try { data = await res.json(); } catch { /* empty body */ }
-  if (!res.ok) throw new AuthError(data?.message || 'Something went wrong. Try again.', data?.error || 'error', res.status, data || {});
+  if (!res.ok) throw new AuthError(errorText(data?.error, res.status, data?.message), data?.error || 'error', res.status, data || {});
   return data as T;
 }
 

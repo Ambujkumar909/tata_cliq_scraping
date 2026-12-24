@@ -1,31 +1,32 @@
-import type { Metadata } from 'next';
-import { Inter, Sora } from 'next/font/google';
+import type { Metadata, Viewport } from 'next';
+import { Anek_Latin } from 'next/font/google';
 import './globals.css';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
-const sora = Sora({ subsets: ['latin'], variable: '--font-display', display: 'swap' });
+// One family with a width axis: expanded for prices and headlines, normal for
+// reading, condensed for dense tables. latin-ext carries the rupee sign.
+const anek = Anek_Latin({ subsets: ['latin', 'latin-ext'], axes: ['wdth'], variable: '--font-sans', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: 'PriceLens — Competitive Price Intelligence for Tata CLIQ',
-  description:
-    'See every Tata CLIQ product side-by-side with its live price on Myntra and Ajio. Know where you win and where dealers undercut you.',
+  title: { default: 'PriceLens for Tata CLiQ', template: '%s · PriceLens' },
+  description: 'Compare every Tata CLiQ product with the same item on Myntra and Ajio: price, sizes and proof of the match.',
+};
+
+export const viewport: Viewport = {
+  width: 'device-width', initialScale: 1, viewportFit: 'cover',
+  themeColor: [{ media: '(prefers-color-scheme: light)', color: '#f4f1f2' }, { media: '(prefers-color-scheme: dark)', color: '#120d12' }],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     // suppressHydrationWarning: the theme script may add .dark before React hydrates.
-    <html lang="en" className={`${inter.variable} ${sora.variable}`} suppressHydrationWarning>
-      <body className="min-h-screen font-sans antialiased selection:bg-cliq/20 dark:selection:bg-cliq/30">
-        {/* Apply the persisted theme before first paint — no flash. */}
+    <html lang="en-IN" className={anek.variable} suppressHydrationWarning>
+      <body>
+        {/* The saved theme is applied before first paint, so it never flashes. */}
         <script
           dangerouslySetInnerHTML={{
-            __html:
-              "try{if(localStorage.getItem('pl-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}",
+            __html: "try{if(localStorage.getItem('pl-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}",
           }}
         />
-        <div className="pointer-events-none fixed inset-0 -z-10 bg-mesh" />
-        {/* Dark-only vignette depth */}
-        <div className="pointer-events-none fixed inset-0 -z-10 hidden bg-[radial-gradient(ellipse_at_top,transparent_40%,rgba(0,0,0,0.5))] dark:block" />
         {children}
       </body>
     </html>

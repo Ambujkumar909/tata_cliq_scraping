@@ -2,264 +2,211 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ── Roles ──────────────────────────────────────────────────────
+   Light is the showroom by day: porcelain walls, white cards, plum-black ink.
+   Dark is the same room after hours: plum black, with blush for what you press.
+   Tata CLiQ always wears the ink; Myntra and Ajio each keep one hue, always
+   beside their letter or name, so no meaning rests on colour alone. */
 :root {
-  --font-sans: 'Inter', system-ui, sans-serif;
-  --font-display: 'Sora', system-ui, sans-serif;
-}
-
-/* ── Theme base ────────────────────────────────────────────────
-   Light is the default; adding .dark on <html> flips the whole app.
-   Theme-dependent values used from inline styles live in CSS variables. */
-html, body {
-  background-color: #f5f6fa;
-  color: #1e293b;
-  -webkit-font-smoothing: antialiased;
-}
-:root {
-  --card-border: rgba(226, 232, 240, 1);
-  --card-bg: #ffffff;
-  --ring-track: rgba(15, 23, 42, 0.08);
-}
-html.dark, html.dark body {
-  background-color: #07070c;
-  color: #e7e7ef;
+  color-scheme: light;
+  --ground: #f4f1f2; --surface: #ffffff; --sunk: #ebe6e8; --plate: #e9e5e6;
+  --ink: #1d141c; --soft: #574b55; --mute: #6f626b; --line: #e0d9dc; --edge: #8d7f88;
+  --act: #2b1727; --on-act: #fff6f2; --act-over: #43263d;
+  --cliq: #1d141c; --myntra: #b91f70; --ajio: #2558c7;
+  --win: #0b6b4b; --win-bg: #e0f1e9; --lose: #b3281d; --lose-bg: #fbe7e3; --warn: #7a5200; --warn-bg: #f8edd2;
+  --stage: #231320; --stage-2: #3a2035; --on-stage: #fbf3ef; --stage-soft: #cdbcc6; --stage-line: #57404f;
+  --shadow-lift: 0 1px 2px rgb(43 23 39 / .06), 0 10px 28px -14px rgb(43 23 39 / .22);
+  --shadow-float: 0 2px 6px rgb(43 23 39 / .08), 0 32px 80px -24px rgb(43 23 39 / .42);
+  --focus: #2558c7;
+  --ease: cubic-bezier(.2, .8, .2, 1);
 }
 html.dark {
-  --card-border: rgba(255, 255, 255, 0.08);
-  --card-bg: rgba(255, 255, 255, 0.02);
-  --ring-track: rgba(255, 255, 255, 0.08);
+  color-scheme: dark;
+  --ground: #120c11; --surface: #1c141b; --sunk: #0c080b; --plate: #2a2129;
+  --ink: #f8f0ec; --soft: #cbbcc4; --mute: #a5949d; --line: #342933; --edge: #857480;
+  --act: #f5ddd5; --on-act: #23131f; --act-over: #ffeee8;
+  --cliq: #f8f0ec; --myntra: #f583b8; --ajio: #8fb2ff;
+  --win: #5fd3a6; --win-bg: #12302a; --lose: #ff9484; --lose-bg: #3b1a1c; --warn: #f0c064; --warn-bg: #35280f;
+  --stage: #211420; --stage-2: #3b2338; --on-stage: #fbf3ef; --stage-soft: #cdbcc6; --stage-line: #57404f;
+  --shadow-lift: 0 1px 0 rgb(255 240 235 / .04) inset, 0 14px 34px -16px rgb(0 0 0 / .8);
+  --shadow-float: 0 1px 0 rgb(255 240 235 / .06) inset, 0 40px 90px -20px rgb(0 0 0 / .9);
+  --focus: #8fb2ff;
+}
+/* The stage is dark in both themes, so what stands on it uses the dark hues. */
+.stage {
+  --ink: #fbf3ef; --soft: #cdbcc6; --mute: #b3a0ab; --line: #57404f; --surface: #301b2c; --cliq: #fbf3ef; --myntra: #f583b8; --ajio: #8fb2ff;
+  --win: #5fd3a6; --win-bg: #1b3a34; --lose: #ff9484; --lose-bg: #4a2229; --warn: #f0c064; --warn-bg: #42321a; --focus: #fbf3ef;
+  --act: #f5ddd5; --on-act: #23131f; --act-over: #ffeee8; --plate: #4a3044; --edge: #9b8794;
+  color: var(--ink);
+  background: radial-gradient(90% 130% at 74% 0%, var(--stage-2), transparent 62%), var(--stage);
 }
 
-/* Dark-theme mesh (the light variant lives in tailwind.config.ts) */
-html.dark .bg-mesh {
-  background-image:
-    radial-gradient(60% 60% at 15% 10%, rgba(225, 29, 72, 0.18) 0%, transparent 60%),
-    radial-gradient(50% 50% at 85% 15%, rgba(47, 128, 237, 0.14) 0%, transparent 55%),
-    radial-gradient(60% 60% at 60% 100%, rgba(255, 63, 108, 0.12) 0%, transparent 60%);
+@layer base {
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 88px; }
+  body {
+    min-height: 100dvh; background: var(--ground); color: var(--ink);
+    font: 400 16px/1.5 var(--font-sans), system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { font-weight: 600; line-height: 1.12; text-wrap: balance; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  ::selection { background: var(--act); color: var(--on-act); }
+  dialog { color: inherit; }
 }
-
-/* Custom scrollbar */
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: #eef0f5; }
-::-webkit-scrollbar-thumb { background: #c8cedb; border-radius: 8px; }
-::-webkit-scrollbar-thumb:hover { background: #aab2c5; }
-html.dark ::-webkit-scrollbar-track { background: #0b0b14; }
-html.dark ::-webkit-scrollbar-thumb { background: #26263f; }
-html.dark ::-webkit-scrollbar-thumb:hover { background: #37375a; }
 
 @layer components {
-  .glass {
-    @apply bg-white border border-slate-200 shadow-sm dark:bg-white/[0.04] dark:border-white/[0.08] dark:shadow-none dark:backdrop-blur-xl;
+  /* Type. The width axis does the work a second typeface usually does. */
+  .display { font-stretch: 116%; font-variation-settings: 'wdth' 116; font-weight: 600; letter-spacing: -.018em; line-height: 1.04; }
+  .price { font-stretch: 112%; font-variation-settings: 'wdth' 112; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1.05; }
+  .num { font-variant-numeric: tabular-nums; }
+  .title-1 { font-size: clamp(28px, 1.5rem + 1.6vw, 44px); }
+  .title-2 { font-size: clamp(21px, 1.15rem + .5vw, 26px); }
+  .label { font-size: 13px; line-height: 1.35; color: var(--mute); }
+
+  /* Surfaces */
+  .card { background: var(--surface); border-radius: 16px; box-shadow: 0 0 0 1px var(--line); }
+  .plate { background: var(--plate); overflow: hidden; }
+  .plate > img { width: 100%; height: 100%; object-fit: cover; }
+  html.dark .plate > img { filter: brightness(.93); }
+
+  /* Controls: 44px targets on touch, 40px where there is a mouse. */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px;
+    border-radius: 999px; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer;
+    transition: background-color .18s, color .18s, box-shadow .18s, transform .18s var(--ease);
   }
-  .glass-hover {
-    @apply transition-all duration-300 hover:border-slate-300 hover:shadow-md dark:hover:bg-white/[0.06] dark:hover:border-white/[0.14] dark:hover:shadow-none;
+  .btn:active { transform: scale(.975); }
+  .btn:disabled, .btn[aria-disabled='true'] { opacity: .45; cursor: not-allowed; transform: none; }
+  .btn-main { background: var(--act); color: var(--on-act); }
+  .btn-main:not(:disabled):hover { background: var(--act-over); }
+  .btn-line { box-shadow: inset 0 0 0 1px var(--edge); color: var(--ink); }
+  .btn-line:not(:disabled):hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+  .btn-bare { color: var(--soft); padding: 0 12px; }
+  .btn-bare:not(:disabled):hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+  .btn-danger { box-shadow: inset 0 0 0 1px var(--lose); color: var(--lose); }
+  .btn-danger:not(:disabled):hover { background: var(--lose-bg); }
+  .btn-icon { width: 44px; padding: 0; flex: none; }
+  .btn-sm { min-height: 36px; padding: 0 14px; font-size: 14px; }
+  .btn-sm.btn-icon { width: 36px; padding: 0; }
+  @media (pointer: coarse) { .btn-sm { min-height: 44px; } .btn-sm.btn-icon { width: 44px; } }
+
+  .field {
+    display: block; width: 100%; min-height: 48px; padding: 0 14px; border-radius: 10px; background: var(--surface); font-size: 16px;
+    box-shadow: inset 0 0 0 1px var(--edge); outline: none; transition: box-shadow .16s;
   }
-  .chip {
-    @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium;
+  .field::placeholder { color: var(--mute); opacity: 1; }
+  .field:focus, .field:focus-within { box-shadow: inset 0 0 0 2px var(--focus); }
+  .field[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--lose); }
+  .field-row { display: flex; align-items: center; gap: 10px; }
+  .field-row > input { flex: 1; min-width: 0; height: 100%; min-height: inherit; background: none; outline: none; }
+  select.field { appearance: none; padding-right: 38px; background-image: linear-gradient(45deg, transparent 50%, var(--soft) 50%), linear-gradient(-45deg, transparent 50%, var(--soft) 50%); background-size: 6px 6px; background-position: right 20px center, right 14px center; background-repeat: no-repeat; }
+  select.field > option { background: var(--surface); color: var(--ink); }
+
+  .chip { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 1px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; line-height: 1.3; }
+  .tone-win { background: var(--win-bg); color: var(--win); }
+  .tone-lose { background: var(--lose-bg); color: var(--lose); }
+  .tone-warn { background: var(--warn-bg); color: var(--warn); }
+  .tone-none { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--soft); }
+
+  /* Segmented choice */
+  .segments { display: inline-flex; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .segments > button { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 16px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--soft); transition: background-color .18s, color .18s; }
+  .segments > button[aria-pressed='true'], .segments > button[aria-selected='true'] { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+  @media (pointer: coarse) { .segments > button { min-height: 44px; } }
+
+  /* Shop letter: the one mark that stands for a shop everywhere. */
+  .shop { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; font-size: 12px; font-weight: 700; line-height: 1; color: var(--surface); }
+  .shop-tatacliq { background: var(--cliq); } .shop-myntra { background: var(--myntra); } .shop-ajio { background: var(--ajio); }
+  .shop-lg { width: 26px; height: 26px; font-size: 15px; }
+
+  /* The price rail. Prices hang where they truly fall between lowest and highest. */
+  .rail { position: relative; }
+  .rail-bar { position: absolute; left: 0; right: 0; height: 2px; border-radius: 2px; background: var(--edge); }
+  .rail-gap { position: absolute; height: 4px; margin-top: -1px; border-radius: 4px; transform-origin: var(--from, left) center; animation: draw .5s var(--ease) .1s both; }
+  .rail-gap.lose { background: var(--lose); } .rail-gap.win { background: var(--win); }
+
+  .swing { position: absolute; transform: translateX(-50%); }
+  .swing > div { transform-origin: 50% -34px; animation: swing .95s var(--ease) both; animation-delay: var(--d, 0s); }
+  .tag { position: relative; width: 124px; padding: 22px 8px 12px; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--shadow-lift); text-align: center; }
+  .tag::before { content: ''; position: absolute; top: 8px; left: 50%; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--hole, var(--ground)); box-shadow: inset 0 0 0 1px var(--edge); }
+  .tag.best { box-shadow: 0 0 0 2px var(--ink), var(--shadow-lift); }
+
+  .skeleton { position: relative; overflow: hidden; background: color-mix(in srgb, var(--ink) 7%, transparent); }
+  .skeleton::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 65%, transparent), transparent); animation: sweep 1.5s infinite; }
+
+  /* Windows: a sheet on phones, a panel from the side or a centred window above that. */
+  .sheet { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--ground); overflow: auto; overscroll-behavior: contain; }
+  .sheet::backdrop { background: rgb(24 12 21 / .58); animation: fade .2s both; }
+  .sheet[open] { animation: rise .32s var(--ease) both; }
+  .sheet-bottom { top: auto; height: min(86dvh, 760px); border-radius: 24px 24px 0 0; box-shadow: var(--shadow-float); }
+  .sheet-bottom[open] { display: flex; flex-direction: column; overflow: hidden; }
+  @media (min-width: 760px) {
+    .sheet-bottom { inset: 0 0 0 auto; width: 420px; height: 100dvh; border-radius: 0; }
+    .sheet-bottom[open] { animation-name: from-right; }
+    .sheet-side { left: auto; right: 0; width: min(760px, 88vw); box-shadow: var(--shadow-float); }
+    .sheet-side[open] { animation-name: from-right; }
+    .sheet-centre { inset: 0; margin: auto; width: min(var(--w, 640px), calc(100vw - 48px)); height: fit-content; max-height: calc(100dvh - 48px); border-radius: 24px; box-shadow: var(--shadow-float); }
   }
-  .skeleton {
-    @apply relative overflow-hidden bg-slate-200/60 dark:bg-white/[0.04];
-  }
-  .skeleton::after {
-    content: '';
-    @apply absolute inset-0 -translate-x-full animate-shimmer;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.7), transparent);
-  }
-  html.dark .skeleton::after {
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent);
-  }
+
+  .scroll-x { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .scroll-x::-webkit-scrollbar { display: none; }
+  /* A shadow at the edge that still hides columns, gone once they are all in view. */
+  .scroll-hint { background: linear-gradient(90deg, var(--surface) 40%, transparent) left / 40px 100% no-repeat local, linear-gradient(-90deg, var(--surface) 40%, transparent) right / 40px 100% no-repeat local, linear-gradient(90deg, color-mix(in srgb, var(--ink) 22%, transparent), transparent) left / 14px 100% no-repeat, linear-gradient(-90deg, color-mix(in srgb, var(--ink) 22%, transparent), transparent) right / 14px 100% no-repeat, var(--surface); }
+  .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .grid-catalogue { display: grid; gap: 28px 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (min-width: 560px) { .grid-catalogue { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 18px; } }
+  @media (min-width: 1080px) { .grid-catalogue { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 22px; } }
+  @media (min-width: 1360px) { .grid-catalogue { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+  @media (min-width: 1600px) { .grid-catalogue { grid-template-columns: repeat(6, minmax(0, 1fr)); } .docked .grid-catalogue { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  /* Beside the filters there is room for one column fewer. */
+  @media (min-width: 1080px) { .filtered .grid-catalogue { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (min-width: 1360px) { .filtered .grid-catalogue { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (min-width: 1600px) { .filtered .grid-catalogue { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
+  .row-products { grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; column-gap: 16px; }
+  @media (min-width: 1080px) { .row-products { grid-template-columns: 48px minmax(0, 1fr) 76px 76px 76px 160px; } }
+  @media (min-width: 1360px) { .row-products { grid-template-columns: 48px minmax(0, 1fr) 84px 84px 84px 150px 170px; } }
+
+  /* One filter option: a full-width target, its count lined up at the end. */
+  .option { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 0 8px; border-radius: 8px; font-size: 15px; text-align: left; transition: background-color .15s; }
+  .option:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  .option[aria-pressed='true'] { font-weight: 600; }
+  .option .tick { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--edge); }
+  .option[aria-pressed='true'] .tick { background: var(--act); color: var(--on-act); box-shadow: none; }
+  @media (pointer: coarse) { .option { min-height: 46px; } }
+
+  /* Rows far off screen are not laid out until they come near. */
+  .lazy-row { content-visibility: auto; contain-intrinsic-size: auto 420px; }
 }
 
-.text-balance { text-wrap: balance; }
+@keyframes draw { from { transform: scaleX(0); } }
+@keyframes swing { 0% { opacity: 0; transform: translateY(-16px) rotate(-7deg); } 45% { opacity: 1; transform: rotate(4deg); } 72% { transform: rotate(-1.6deg); } 100% { transform: none; } }
+@keyframes sweep { to { transform: translateX(100%); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(26px); } }
+@keyframes from-right { from { opacity: .4; transform: translateX(48px); } }
+@keyframes turn { to { transform: rotate(1turn); } }
+.spin { animation: turn .9s linear infinite; }
 
-/* ── Print / Export-PDF ────────────────────────────────────────
-   The app is dark-themed; a printed report must be light, high-contrast
-   and paginate cleanly. Using the browser's own print pipeline keeps the
-   PDF vector + selectable-text and adds no dependencies (and no headless
-   browser, which this stack deliberately avoids).                        */
-@media print {
-  @page {
-    size: A4 landscape;
-    margin: 6mm 6mm;
-  }
-
-  /* ── SCOPE: THE REPORT, AND NOTHING ELSE ───────────────────
-     The report is reachable from two places — the standalone /report/[id]
-     page and the dashboard modal — so print scoping is done structurally
-     rather than per-page: everything that is neither the report root
-     (.report-scale), nor inside it, nor an ancestor of it, is dropped.
-     Without this, printing from the dashboard emitted the whole landing
-     page (hero, catalog grid, …) and the modal-borne report was itself
-     hidden by the `.fixed` rule below. */
-  body *:not(:has(.report-scale)):not(.report-scale):not(.report-scale *) {
-    display: none !important;
-  }
-
-  /* The surviving ancestor chain (main → modal overlay → scroll panel …)
-     carries viewport styling — fixed positioning, 92vh scroll clamp,
-     backdrop blur — that is meaningless on paper and would clip the
-     report. Flatten it to plain flow so the report owns the sheet. */
-  body :has(.report-scale) {
-    display: block !important;
-    position: static !important;
-    inset: auto !important;
-    z-index: auto !important;
-    overflow: visible !important;
-    max-height: none !important;
-    max-width: none !important;
-    width: auto !important;
-    height: auto !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    backdrop-filter: none !important;
-    transform: none !important;
-    opacity: 1 !important;
-  }
-
-  /* ── ONE-PAGE COMPACT MODE ─────────────────────────────────
-     The whole report must land on a single A4 landscape sheet.
-     Strategy: keep the on-screen two-column layout (table + sidebar),
-     compress every density knob (padding, font, imagery), then zoom the
-     whole canvas down. zoom (not transform) so the print engine reflows
-     page geometry correctly in Chromium. */
-  .report-scale {
-    zoom: 0.48;
-    gap: 6px !important;
-  }
-  .report-scale table th,
-  .report-scale table td {
-    padding: 2px 6px !important;
-    font-size: 11px !important;
-    line-height: 1.25 !important;
-  }
-  .report-scale table th div span,
-  .report-scale table td span {
-    font-size: 11px !important;
-  }
-  /* Product photos: thumbnails, not hero images. */
-  .report-scale img {
-    height: 44px !important;
-    width: 36px !important;
-    object-fit: cover;
-  }
-  /* Group band headers tighter. */
-  .report-scale td[colspan] {
-    padding-top: 6px !important;
-    padding-bottom: 2px !important;
-  }
-  /* Sidebar stays BESIDE the table (override the stacked fallback below)
-     and slims down. */
-  .report-scale .lg\:grid-cols-\[1fr_300px\] {
-    display: grid !important;
-    grid-template-columns: 1fr 240px !important;
-    gap: 8px !important;
-  }
-  .report-scale aside {
-    margin-top: 0 !important;
-    padding: 8px !important;
-    gap: 8px !important;
-    font-size: 10px !important;
-  }
-  .report-scale aside ul li,
-  .report-scale aside p {
-    font-size: 9.5px !important;
-    line-height: 1.3 !important;
-  }
-  /* The animated confidence donut never prints (replaced by a static text
-     badge via .print-only); sidebar icon SVGs keep their natural size. */
-  /* Header band compact. */
-  .report-scale h2 {
-    font-size: 15px !important;
-  }
-  .report-scale .grid.sm\:grid-cols-\[1\.4fr_auto_1\.4fr\] {
-    padding: 6px 10px !important;
-    gap: 8px !important;
-  }
-  /* Printed URLs: tiny but present. */
-  .report-scale .print-only p {
-    font-size: 7px !important;
-  }
-  /* One page means no page breaks — drop the keep-together rules that would
-     otherwise push overflow onto a second sheet. */
-  .report-scale tr,
-  .report-scale th,
-  .report-scale td,
-  .report-scale section,
-  .report-scale aside,
-  .report-scale .rounded-2xl {
-    page-break-inside: auto !important;
-    break-inside: auto !important;
-  }
-
-  html, body {
-    background: #fff !important;
-    color: #111 !important;
-  }
-  .bg-mesh, .fixed { display: none !important; }
-
-  /* Anything interactive or navigational is noise on paper. */
-  .no-print { display: none !important; }
-  .print-only { display: block !important; }
-
-  main { max-width: none !important; padding: 0 !important; }
-
-  /* Flatten the glassmorphism into printable surfaces. */
-  .glass {
-    background: #fff !important;
-    backdrop-filter: none !important;
-    border: 1px solid #d4d4d8 !important;
-    box-shadow: none !important;
-  }
-  [class*="rounded"] { box-shadow: none !important; }
-
-  /* Force text to ink. Verdict colours are re-applied below. */
-  .text-white, .text-white\/90, .text-white\/80, .text-white\/70,
-  .text-white\/60, .text-white\/50, .text-white\/45, .text-white\/40,
-  .text-white\/35, .text-white\/30, .text-white\/25 {
-    color: #18181b !important;
-  }
-
-  /* Keep the legend meaningful on paper. */
-  .text-emerald-400, .text-emerald-300 { color: #047857 !important; }
-  .text-amber-400, .text-amber-300     { color: #b45309 !important; }
-  .text-rose-400, .text-rose-300       { color: #be123c !important; }
-  .text-sky-400, .text-sky-300         { color: #0369a1 !important; }
-  .text-violet-400                     { color: #6d28d9 !important; }
-
-  /* Tables: visible rules, and never split a row across pages. */
-  table { width: 100% !important; border-collapse: collapse !important; }
-  th, td {
-    border-color: #d4d4d8 !important;
-    color: #18181b !important;
-    page-break-inside: avoid;
-    break-inside: avoid;
-  }
-  thead th { background: #f4f4f5 !important; }
-  tr { page-break-inside: avoid; break-inside: avoid; }
-
-  /* The comparison table must not be trapped in a scroll container. */
-  .overflow-x-auto, .overflow-y-auto {
-    overflow: visible !important;
-    max-height: none !important;
-  }
-
-  /* Sidebar drops below the table rather than squeezing it. */
-  .lg\:grid-cols-\[1fr_300px\] { display: block !important; }
-  aside { margin-top: 8mm; page-break-inside: avoid; break-inside: avoid; }
-
-  section, .rounded-2xl { page-break-inside: avoid; break-inside: avoid; }
-  img { max-width: 100% !important; }
-
-  /* Preserve chip/verdict backgrounds the report relies on. */
-  * {
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::backdrop { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+@media (forced-colors: active) { .shop, .chip, .btn, .rail-gap { forced-color-adjust: none; } }
 
-/* Hidden on screen, shown only on paper. */
+/* ── Paper ──────────────────────────────────────────────────────
+   A printed report is always the light theme (ThemeToggle lifts .dark while
+   printing), and only the report: .print-root and what is inside it. */
 .print-only { display: none; }
+@media print {
+  @page { size: A4 landscape; margin: 9mm; }
+  html, body { background: #fff; }
+  body *:not(:has(.print-root)):not(.print-root):not(.print-root *) { display: none !important; }
+  body :has(.print-root) { display: block !important; position: static !important; margin: 0 !important; padding: 0 !important; max-width: none !important; }
+  .no-print { display: none !important; }
+  .print-only { display: block; }
+  .print-root { font-size: 11px; zoom: .74; }
+  .print-root .stage { --ink: #1d141c; --soft: #574b55; --mute: #6f626b; --line: #cfc5ca; --surface: #fff; --cliq: #1d141c; --myntra: #b91f70; --ajio: #2558c7; --win: #0b6b4b; --lose: #b3281d; --plate: #eee; color: #1d141c; background: #fff !important; box-shadow: inset 0 0 0 1px #cfc5ca; }
+  tr, .keep { break-inside: avoid; }
+  * { animation: none !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

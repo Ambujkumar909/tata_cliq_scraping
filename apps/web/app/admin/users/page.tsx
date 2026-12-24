@@ -1,132 +1,143 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
-import { UserPlus, Search, ShieldCheck, ShieldOff, Lock, MoreHorizontal, Copy, Check, X, Link2, Unlock, LogOut, Pencil, Ban, RotateCcw, Users as UsersIcon } from 'lucide-react';
-import { admin, setPasswordLink, AuthError, type User, type Role, type Scope } from '../../../lib/auth';
-import { SettingsShell, useMe, canDo, Avatar, card, btnPrimary, btnGhost, when } from '../../../components/auth/chrome';
-import { Field, Notice } from '../../../components/auth/kit';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Ban, Check, Copy, KeyRound, Lock, LogOut, MoreHorizontal, Pencil, Search, ShieldAlert, ShieldCheck, Unlock, UserPlus } from 'lucide-react';
+import { admin, setPasswordLink, type Role, type Scope, type User } from '@/lib/auth';
+import { errorFrom } from '@/lib/messages';
+import { canDo, useMe } from '@/lib/me';
+import { Avatar, SettingsShell, useDismiss, when } from '@/components/Shell';
+import { Field } from '@/components/auth/kit';
+import { Busy, Notice, Window } from '@/components/ui';
 
 type RoleInfo = { value: Role; label: string; rank: number; description: string; permissions: string[] };
 type Scopes = { brands: string[]; categories: { value: string; label: string }[] };
+type Open = { kind: 'invite' } | { kind: 'edit'; user: User } | { kind: 'link'; link: string; expiresAt: string; name: string; invite?: boolean };
 
-const roleTone: Record<Role, string> = {
-  owner: 'bg-amber-500/10 text-amber-700 dark:text-gold', admin: 'bg-cliq/10 text-cliq dark:text-cliq-soft',
-  analyst: 'bg-ajio/10 text-ajio dark:text-ajio-soft', reviewer: 'bg-violet-500/10 text-violet-700 dark:text-violet-300',
-  viewer: 'bg-slate-500/10 text-slate-600 dark:text-white/60',
-};
+/** Who to look at, one press each. A group nobody is in is not shown. */
+const GROUPS: { key: string; label: string; in: (u: User) => boolean }[] = [
+  { key: 'all', label: 'Everyone', in: () => true }, { key: 'locked', label: 'Locked', in: (u) => Boolean(u.lockedUntil) },
+  { key: 'invited', label: 'Not signed in yet', in: (u) => !u.lastLoginAt && u.status === 'active' },
+  { key: 'nomfa', label: 'Two-step off', in: (u) => !u.mfa && u.status === 'active' }, { key: 'disabled', label: 'Disabled', in: (u) => u.status === 'disabled' },
+];
 
-function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', esc);
-    return () => document.removeEventListener('keydown', esc);
-  }, [onClose]);
-  return (
-    <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 backdrop-blur-sm sm:items-center sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={onClose}>
-      <motion.div role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()}
-        initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 24, opacity: 0 }} transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-        className={`max-h-[92vh] w-full overflow-y-auto rounded-t-3xl border border-slate-200 bg-white p-6 shadow-glow dark:border-white/10 dark:bg-ink-900 sm:rounded-3xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'}`}>
-        <div className="mb-5 flex items-center justify-between">
-          <h2 className="font-display text-xl font-semibold text-slate-900 dark:text-white">{title}</h2>
-          <button onClick={onClose} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/[0.06] dark:hover:text-white"><X size={18} /></button>
-        </div>
-        {children}
-      </motion.div>
-    </motion.div>
-  );
+const some = (list: string[], all: string) => (list.length ? list.slice(0, 2).join(', ') + (list.length > 2 ? ` and ${list.length - 2} more` : '') : all);
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+function sees(s: Scope, scopes: Scopes | null) {
+  if (!s) return 'All brands and categories';
+  const cats = s.categories.map((c) => scopes?.categories.find((x) => x.value === c)?.label ?? c).map(cap);
+  return `${some(s.brands, 'All brands')}; ${some(cats, 'all categories')}`;
 }
 
-function CopyLink({ link, expiresAt, invite }: { link: string; expiresAt: string; invite?: boolean }) {
+function CopyLink({ link, expiresAt, name, invite }: { link: string; expiresAt: string; name: string; invite?: boolean }) {
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const copy = async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { setFailed(true); } };
   return (
-    <div>
-      <Notice tone="success">
-        {invite ? 'Account created. Send this invite link to them' : 'Send this link to them'} privately. It works once and expires {new Date(expiresAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.
-      </Notice>
-      <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2 pl-3 dark:border-white/10 dark:bg-white/[0.03]">
-        <Link2 size={16} className="shrink-0 text-slate-400" />
-        <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Link" className="min-w-0 flex-1 bg-transparent font-mono text-xs text-slate-700 outline-none dark:text-white/75" />
-        <button className={btnPrimary} onClick={async () => { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>
-          {copied ? <Check size={16} /> : <Copy size={16} />}{copied ? 'Copied' : 'Copy'}
-        </button>
-      </div>
+    <div className="px-5 pb-7 md:px-7">
+      <p className="text-soft">Send this link to {name} privately. It works once, sets their password, and expires on {new Date(expiresAt).toLocaleString('en-IN', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}.</p>
+      <label className="mt-5 block text-[15px] font-semibold">{invite ? 'Invitation link' : 'Password link'}
+        <input readOnly value={link} onFocus={(e) => e.target.select()} className="field mt-1.5 text-[14px] font-normal" /></label>
+      <button type="button" onClick={copy} className="btn btn-main mt-4 !min-h-[50px] w-full">{copied ? <Check size={18} aria-hidden /> : <Copy size={18} aria-hidden />}<span aria-live="polite">{copied ? 'Copied' : 'Copy the link'}</span></button>
+      {failed && <p role="alert" className="mt-3 text-[14px] text-lose">The browser did not allow copying. Select the link above and copy it.</p>}
     </div>
   );
 }
 
-/** "All data" or a chosen set of brands and categories. */
+function Choice({ name, on, title, children, onPick }: { name: string; on: boolean; title: string; children: string; onPick: () => void }) {
+  return (
+    <label className={`cursor-pointer rounded-lg p-4 transition-shadow has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus ${on ? 'bg-surface ring-2 ring-inset ring-ink' : 'ring-1 ring-inset ring-line hover:ring-edge'}`}>
+      <input type="radio" name={name} className="sr" checked={on} onChange={onPick} />
+      <span className="flex items-center gap-2 font-semibold">{title}{on && <Check size={17} aria-hidden />}</span><span className="mt-0.5 block text-[14px] leading-snug text-soft">{children}</span>
+    </label>
+  );
+}
+
+const RolePicker = ({ value, onChange, roles, max }: { value: Role; onChange: (r: Role) => void; roles: RoleInfo[]; max: number }) => (
+  <fieldset>
+    <legend className="mb-2 text-[15px] font-semibold">What they can do</legend>
+    <div className="grid gap-2 md:grid-cols-2">{roles.filter((r) => r.rank <= max).sort((a, b) => a.rank - b.rank).map((r) => <Choice key={r.value} name="role" on={value === r.value} title={r.label} onPick={() => onChange(r.value)}>{r.description}</Choice>)}</div>
+  </fieldset>
+);
+
+/** Everything, or a chosen set of brands and categories. */
 function ScopePicker({ value, onChange, scopes }: { value: Scope; onChange: (s: Scope) => void; scopes: Scopes | null }) {
-  const limited = Boolean(value);
   const [q, setQ] = useState('');
   const s = value ?? { brands: [], categories: [] };
-  const toggle = (key: 'brands' | 'categories', v: string) => {
-    const list = s[key].includes(v) ? s[key].filter((x) => x !== v) : [...s[key], v];
-    onChange({ ...s, [key]: list });
-  };
-  const brands = (scopes?.brands ?? []).filter((b) => b.toLowerCase().includes(q.toLowerCase()));
+  const flip = (key: 'brands' | 'categories', v: string) => onChange({ ...s, [key]: s[key].includes(v) ? s[key].filter((x) => x !== v) : [...s[key], v] });
+  const pills = (key: 'brands' | 'categories', list: { value: string; label: string }[]) => (
+    <div className="flex max-h-[176px] flex-wrap gap-2 overflow-y-auto p-0.5">
+      {list.map((o) => { const on = s[key].includes(o.value); return <button key={o.value} type="button" aria-pressed={on} onClick={() => flip(key, o.value)} className={`btn btn-sm ${on ? 'btn-main' : 'btn-line'}`}>{on && <Check size={15} aria-hidden />}{o.label}</button>; })}
+      {!list.length && <p className="text-[15px] text-mute">Nothing by that name.</p>}
+    </div>
+  );
   return (
-    <fieldset className="mb-5">
-      <legend className="mb-2 text-sm font-medium text-slate-700 dark:text-white/80">What they can see</legend>
-      <div className="grid grid-cols-2 gap-2">
-        {[[false, 'All data', 'Every brand and category'], [true, 'Limited', 'Only the brands and categories you pick']].map(([v, t, d]) => (
-          <label key={t as string} className={`cursor-pointer rounded-xl border p-3 transition ${limited === v ? 'border-cliq bg-cliq/[0.04] ring-2 ring-cliq/15' : 'border-slate-200 hover:border-slate-300 dark:border-white/10'}`}>
-            <input type="radio" className="sr-only" checked={limited === v} onChange={() => onChange(v ? { brands: [], categories: [] } : null)} />
-            <div className="text-sm font-semibold text-slate-900 dark:text-white">{t as string}</div>
-            <div className="text-xs text-slate-500 dark:text-white/50">{d as string}</div>
-          </label>
-        ))}
+    <fieldset>
+      <legend className="mb-2 text-[15px] font-semibold">What they can see</legend>
+      <div className="grid gap-2 md:grid-cols-2">
+        <Choice name="scope" on={!value} title="Everything" onPick={() => onChange(null)}>Every brand and category, new ones included.</Choice>
+        <Choice name="scope" on={Boolean(value)} title="Selected only" onPick={() => onChange(value ?? { brands: [], categories: [] })}>Only the brands and categories chosen here.</Choice>
       </div>
-      {limited && (
-        <div className="mt-4 space-y-4">
+      {value && (
+        <div className="mt-5 grid gap-5">
           <div>
-            <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-slate-500 dark:text-white/50">
-              <span>Brands {s.brands.length ? `(${s.brands.length} chosen)` : '(none = all brands)'}</span>
-            </div>
-            <div className="relative mb-2">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search brands" aria-label="Search brands"
-                className="h-10 w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-sm outline-none focus:border-ajio focus:ring-4 focus:ring-ajio/15 dark:border-white/15 dark:bg-white/[0.04] dark:text-white" />
-            </div>
-            <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
-              {brands.map((b) => (
-                <button type="button" key={b} onClick={() => toggle('brands', b)} aria-pressed={s.brands.includes(b)}
-                  className={`chip border transition ${s.brands.includes(b) ? 'border-cliq bg-cliq text-white' : 'border-slate-200 text-slate-600 hover:border-slate-300 dark:border-white/10 dark:text-white/70'}`}>{b}</button>
-              ))}
-            </div>
+            <p className="mb-2 text-[14px] text-soft"><b className="font-semibold text-ink">Brands:</b> {s.brands.length ? `${s.brands.length} chosen` : 'none chosen, so all are visible'}</p>
+            {(scopes?.brands.length ?? 0) > 12 && <label className="field field-row mb-3 !min-h-[44px]"><Search size={17} className="text-mute" aria-hidden /><input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a brand" placeholder="Find a brand" /></label>}
+            {pills('brands', (scopes?.brands ?? []).filter((b) => b.toLowerCase().includes(q.trim().toLowerCase())).map((b) => ({ value: b, label: b })))}
           </div>
-          <div>
-            <div className="mb-1.5 text-xs font-medium text-slate-500 dark:text-white/50">Categories {s.categories.length ? `(${s.categories.length} chosen)` : '(none = all categories)'}</div>
-            <div className="flex flex-wrap gap-1.5">
-              {(scopes?.categories ?? []).map((c) => (
-                <button type="button" key={c.value} onClick={() => toggle('categories', c.value)} aria-pressed={s.categories.includes(c.value)}
-                  className={`chip border transition ${s.categories.includes(c.value) ? 'border-ajio bg-ajio text-white' : 'border-slate-200 text-slate-600 hover:border-slate-300 dark:border-white/10 dark:text-white/70'}`}>{c.label}</button>
-              ))}
-            </div>
-          </div>
+          <div><p className="mb-2 text-[14px] text-soft"><b className="font-semibold text-ink">Categories:</b> {s.categories.length ? `${s.categories.length} chosen` : 'none chosen, so all are visible'}</p>{pills('categories', (scopes?.categories ?? []).map((c) => ({ ...c, label: cap(c.label) })))}</div>
         </div>
       )}
     </fieldset>
   );
 }
 
-function RolePicker({ value, onChange, roles, max }: { value: Role; onChange: (r: Role) => void; roles: RoleInfo[]; max: number }) {
+/** Inviting someone and changing them ask for the same things. */
+function PersonForm({ user, roles, scopes, max, onClose, onDone }: { user?: User; roles: RoleInfo[]; scopes: Scopes | null; max: number; onClose: () => void; onDone: (r: Open | string) => void }) {
+  const [f, setF] = useState<{ email: string; name: string; role: Role; scope: Scope }>({ email: user?.email ?? '', name: user?.name ?? '', role: user?.role ?? 'viewer', scope: user?.scope ?? null });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setError(null);
+    try {
+      if (user) { await admin.update(user.id, { name: f.name, role: f.role, scope: f.scope }); onDone(`${f.name || user.name}’s access was updated. It applies from their next action.`); return; }
+      const r = await admin.invite(f);
+      onDone({ kind: 'link', link: setPasswordLink(r.invite.token, true), expiresAt: r.invite.expiresAt, name: f.name || f.email, invite: true });
+    } catch (x) { setError(errorFrom(x)); setBusy(false); }
+  }
   return (
-    <fieldset className="mb-5">
-      <legend className="mb-2 text-sm font-medium text-slate-700 dark:text-white/80">Role</legend>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {roles.filter((r) => r.rank <= max).sort((a, b) => b.rank - a.rank).map((r) => (
-          <label key={r.value} className={`cursor-pointer rounded-xl border p-3 transition ${value === r.value ? 'border-cliq bg-cliq/[0.04] ring-2 ring-cliq/15' : 'border-slate-200 hover:border-slate-300 dark:border-white/10'}`}>
-            <input type="radio" name="role" className="sr-only" checked={value === r.value} onChange={() => onChange(r.value)} />
-            <div className="text-sm font-semibold text-slate-900 dark:text-white">{r.label}</div>
-            <div className="text-xs leading-snug text-slate-500 dark:text-white/50">{r.description}</div>
-          </label>
-        ))}
-      </div>
-    </fieldset>
+    <Window title={user ? `Change ${user.name}` : 'Invite someone'} onClose={onClose} width={720}>
+      <form onSubmit={submit} noValidate>
+        <div className="grid gap-7 px-5 pb-7 md:px-7">
+          {error && <Notice className="">{error}</Notice>}
+          <div className="grid gap-x-4 md:grid-cols-2">
+            {!user && <Field label="Work email" type="email" autoComplete="off" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required />}
+            <Field label="Name" autoComplete="off" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+          </div>
+          <RolePicker value={f.role} onChange={(role) => setF({ ...f, role })} roles={roles} max={max} />
+          <ScopePicker value={f.scope} onChange={(scope) => setF({ ...f, scope })} scopes={scopes} />
+        </div>
+        <div className="sticky bottom-0 flex justify-end gap-2 border-t border-line bg-ground px-5 py-4 md:px-7" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+          <button type="button" className="btn btn-bare" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn btn-main" disabled={busy || (!user && !f.email.trim())}>{busy && <Busy />}{user ? 'Save changes' : 'Create the invitation'}</button>
+        </div>
+      </form>
+    </Window>
   );
 }
 
-const describeScope = (s: Scope) => !s ? 'All data' : [s.brands.length ? s.brands.slice(0, 2).join(', ') + (s.brands.length > 2 ? ` +${s.brands.length - 2}` : '') : 'All brands', s.categories.length ? `${s.categories.length} categor${s.categories.length > 1 ? 'ies' : 'y'}` : ''].filter(Boolean).join(' · ');
+function Actions({ name, items }: { name: string; items: { icon: typeof Ban; label: string; run: () => void; danger?: boolean }[] }) {
+  const [open, setOpen] = useState(false);
+  const box = useDismiss(open, () => setOpen(false));
+  return (
+    <div ref={box} className="relative">
+      <button type="button" aria-label={`Actions for ${name}`} aria-expanded={open} onClick={() => setOpen(!open)} className="btn btn-bare btn-icon"><MoreHorizontal size={20} /></button>
+      {open && (
+        <div className="card absolute right-0 top-full z-20 w-[248px] p-1.5 shadow-float">
+          {items.map(({ icon: Icon, label, run, danger }) => <button key={label} type="button" onClick={() => { setOpen(false); run(); }} className={`flex min-h-[44px] w-full items-center gap-3 rounded px-3 text-left text-[15px] hover:bg-sunk ${danger ? 'text-lose' : ''}`}><Icon size={18} aria-hidden />{label}</button>)}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function UsersPage() {
   const me = useMe();
@@ -134,186 +145,89 @@ export default function UsersPage() {
   const [roles, setRoles] = useState<RoleInfo[]>([]);
   const [scopes, setScopes] = useState<Scopes | null>(null);
   const [q, setQ] = useState('');
-  const [roleFilter, setRoleFilter] = useState<Role | ''>('');
-  const [modal, setModal] = useState<null | { kind: 'invite' } | { kind: 'edit'; user: User } | { kind: 'link'; link: string; expiresAt: string; invite?: boolean }>(null);
-  const [menu, setMenu] = useState<string | null>(null);
+  const [role, setRole] = useState<Role | ''>('');
+  const [group, setGroup] = useState('all');
+  const [open, setOpen] = useState<Open | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [flash, setFlash] = useState<string | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
 
-  const load = () => admin.users().then((r) => setUsers(r.items)).catch((e) => setError(e.message));
+  const load = useCallback(() => admin.users().then((r) => setUsers(r.items)).catch((e) => setError(errorFrom(e, 'The list of people could not be loaded. Please try again.'))), []);
   // Asked only once the role is known to allow it: no request that can only be refused.
   const allowed = canDo(me, 'users:manage');
   useEffect(() => {
     if (!allowed) return;
     load(); admin.roles().then((r) => setRoles(r.items)).catch(() => {}); admin.scopes().then(setScopes).catch(() => {});
-  }, [allowed]);
-  useEffect(() => { if (!flash) return; const t = setTimeout(() => setFlash(null), 3500); return () => clearTimeout(t); }, [flash]);
+  }, [allowed, load]);
+  useEffect(() => { if (!said) return undefined; const t = setTimeout(() => setSaid(null), 6000); return () => clearTimeout(t); }, [said]);
 
-  const myRank = roles.find((r) => r.value === me?.user.role)?.rank ?? 0;
-  const shown = useMemo(() => (users ?? []).filter((u) => (!roleFilter || u.role === roleFilter) && `${u.name} ${u.email}`.toLowerCase().includes(q.toLowerCase())), [users, q, roleFilter]);
-  const stats = users && { total: users.length, active: users.filter((u) => u.status === 'active').length, mfa: users.filter((u) => u.mfa).length, locked: users.filter((u) => u.lockedUntil).length };
+  const rankOf = (r?: Role) => roles.find((x) => x.value === r)?.rank;
+  const mine = rankOf(me?.user.role) ?? 0;
+  const groups = GROUPS.map((g) => ({ ...g, n: (users ?? []).filter(g.in).length })).filter((g) => g.key === 'all' || g.n > 0);
+  const inGroup = groups.find((g) => g.key === group) ?? groups[0];
+  const shown = useMemo(() => (users ?? []).filter((u) => inGroup.in(u) && (!role || u.role === role) && `${u.name} ${u.email}`.toLowerCase().includes(q.trim().toLowerCase())), [users, q, role, inGroup]);
 
-  async function act(fn: () => Promise<unknown>, ok: string) {
-    setMenu(null); setError(null);
-    try { await fn(); setFlash(ok); load(); } catch (e) { setError((e as AuthError).message); }
+  async function act(fn: () => Promise<unknown>, done?: string) {
+    setError(null); setSaid(null);
+    try { await fn(); if (done) setSaid(done); load(); } catch (e) { setError(errorFrom(e)); }
   }
+  const actionsFor = (u: User) => {
+    const self = u.id === me?.user.id, active = u.status === 'active';
+    return [
+      { icon: Unlock, label: 'Unlock account', show: Boolean(u.lockedUntil), run: () => act(() => admin.unlock(u.id), `${u.name} can sign in again.`) },
+      { icon: Pencil, label: 'Change role and access', show: !self, run: () => setOpen({ kind: 'edit', user: u }) },
+      { icon: KeyRound, label: 'Create a password link', show: true, run: () => act(async () => { const r = await admin.resetLink(u.id); setOpen({ kind: 'link', link: setPasswordLink(r.token), expiresAt: r.expiresAt, name: u.name }); }) },
+      { icon: LogOut, label: 'Sign out everywhere', show: !self, run: () => act(() => admin.signOut(u.id), `${u.name} was signed out on every device.`) },
+      { icon: active ? Ban : Check, label: active ? 'Disable account' : 'Enable account', danger: active, show: !self,
+        run: () => act(() => admin.update(u.id, { status: active ? 'disabled' : 'active' }), active ? `${u.name}’s account is disabled and signed out.` : `${u.name}’s account works again.`) },
+    ].filter((i) => i.show);
+  };
 
   return (
-    <SettingsShell need="users:manage" title="Users & access" subtitle="Invite people, decide what each role may do and which brands and categories each person can see. Every change is in the audit log."
-      actions={<button className={btnPrimary} onClick={() => setModal({ kind: 'invite' })}><UserPlus size={16} /> Invite user</button>}>
-      {stats && (
-        <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[['People', stats.total, UsersIcon], ['Active', stats.active, Check], ['Using 2-step', `${stats.mfa}/${stats.total}`, ShieldCheck], ['Locked now', stats.locked, Lock]].map(([label, v, I]) => {
-            const Icon = I as typeof Check;
-            return (
-              <div key={label as string} className={`${card} !p-4`}>
-                <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-white/50"><Icon size={14} />{label as string}</div>
-                <div className="mt-1 font-display text-2xl font-bold text-slate-900 dark:text-white">{v as number}</div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+    <SettingsShell need="users:manage" title="Users and access" subtitle="Who can use PriceLens, what they may do, and which brands and categories they see."
+      actions={<button type="button" className="btn btn-main" onClick={() => setOpen({ kind: 'invite' })}><UserPlus size={18} aria-hidden />Invite someone</button>}>
+      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Show">
+        {groups.map((g) => <button key={g.key} type="button" aria-pressed={g === inGroup} onClick={() => setGroup(g.key)} className={`btn !px-4 ${g === inGroup ? 'btn-main' : 'bg-surface ring-1 ring-inset ring-line hover:ring-edge'}`}>{g.label}<span className="num font-normal opacity-75">{users ? g.n : ''}</span></button>)}
+      </div>
       {error && <Notice>{error}</Notice>}
-      <AnimatePresence>{flash && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><Notice tone="success">{flash}</Notice></motion.div>}</AnimatePresence>
-
-      <div className={`${card} !p-0`}>
-        <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4 dark:border-white/[0.06]">
-          <div className="relative min-w-[220px] flex-1">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or email" aria-label="Search users"
-              className="h-10 w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-sm outline-none focus:border-ajio focus:ring-4 focus:ring-ajio/15 dark:border-white/15 dark:bg-white/[0.04] dark:text-white" />
-          </div>
-          <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value as Role | '')} aria-label="Filter by role"
-            className="h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-ajio dark:border-white/15 dark:bg-ink-900 dark:text-white">
-            <option value="">All roles</option>
-            {roles.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-          </select>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="text-xs uppercase tracking-wide text-slate-500 dark:text-white/40">
-              <tr>{['Person', 'Role', 'Can see', '2-step', 'Last active', 'Status', ''].map((h) => <th key={h} scope="col" className="px-4 py-3 font-medium">{h}</th>)}</tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06]">
-              {!users && [0, 1, 2].map((i) => <tr key={i}><td colSpan={7} className="px-4 py-4"><div className="skeleton h-8 rounded-lg" /></td></tr>)}
-              {shown.map((u) => {
-                const manageable = (roles.find((r) => r.value === u.role)?.rank ?? 99) <= myRank && (u.role !== 'owner' || me?.user.role === 'owner');
-                const self = u.id === me?.user.id;
-                return (
-                  <tr key={u.id} className={u.status === 'disabled' ? 'opacity-55' : ''}>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-3">
-                        <Avatar name={u.name} />
-                        <div className="min-w-0">
-                          <div className="truncate font-medium text-slate-900 dark:text-white">{u.name} {self && <span className="text-xs font-normal text-slate-400">(you)</span>}</div>
-                          <div className="truncate text-xs text-slate-500 dark:text-white/50">{u.email}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3"><span className={`chip ${roleTone[u.role]}`}>{u.roleLabel}</span></td>
-                    <td className="max-w-[200px] truncate px-4 py-3 text-slate-600 dark:text-white/65" title={describeScope(u.scope)}>{describeScope(u.scope)}</td>
-                    <td className="px-4 py-3">{u.mfa ? <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400"><ShieldCheck size={15} /> On</span> : <span className="inline-flex items-center gap-1 text-slate-400"><ShieldOff size={15} /> Off</span>}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-white/65">{u.lastLoginAt ? when(u.lastLoginAt) : <span className="text-amber-600 dark:text-amber-300">Invited</span>}</td>
-                    <td className="px-4 py-3">
-                      {u.lockedUntil ? <span className="chip bg-rose-500/10 text-rose-700 dark:text-rose-300"><Lock size={12} /> Locked</span>
-                        : u.status === 'disabled' ? <span className="chip bg-slate-500/10 text-slate-600 dark:text-white/60">Disabled</span>
-                        : <span className="chip bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">Active</span>}
-                    </td>
-                    <td className="relative px-4 py-3 text-right">
-                      {manageable && (
-                        <>
-                          <button aria-label={`Actions for ${u.name}`} aria-haspopup="menu" aria-expanded={menu === u.id} onClick={() => setMenu(menu === u.id ? null : u.id)}
-                            className="grid h-9 w-9 place-items-center rounded-full text-slate-500 transition hover:bg-slate-100 dark:text-white/50 dark:hover:bg-white/[0.06]"><MoreHorizontal size={18} /></button>
-                          {menu === u.id && (
-                            <div role="menu" className="absolute right-4 z-20 mt-1 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 text-left shadow-glow dark:border-white/10 dark:bg-ink-900">
-                              {[
-                                { icon: Pencil, label: 'Edit role & access', run: () => { setMenu(null); setModal({ kind: 'edit', user: u }); }, show: !self },
-                                { icon: RotateCcw, label: 'Send password reset link', run: () => act(async () => { const r = await admin.resetLink(u.id); setModal({ kind: 'link', link: setPasswordLink(r.token), expiresAt: r.expiresAt }); }, 'Reset link created.'), show: true },
-                                { icon: Unlock, label: 'Unlock account', run: () => act(() => admin.unlock(u.id), `${u.name} can sign in again.`), show: Boolean(u.lockedUntil) },
-                                { icon: LogOut, label: 'Sign out everywhere', run: () => act(() => admin.signOut(u.id), `${u.name} was signed out everywhere.`), show: !self },
-                                { icon: u.status === 'active' ? Ban : Check, label: u.status === 'active' ? 'Disable account' : 'Enable account', danger: u.status === 'active',
-                                  run: () => act(() => admin.update(u.id, { status: u.status === 'active' ? 'disabled' : 'active' }), u.status === 'active' ? `${u.name} is disabled and signed out.` : `${u.name} is active again.`), show: !self },
-                              ].filter((i) => i.show).map(({ icon: I, label, run, danger }) => (
-                                <button key={label} role="menuitem" onClick={run} className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition hover:bg-slate-100 dark:hover:bg-white/[0.06] ${danger ? 'text-rose-600 dark:text-rose-300' : 'text-slate-700 dark:text-white/80'}`}>
-                                  <I size={15} />{label}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-              {users && !shown.length && <tr><td colSpan={7} className="px-4 py-12 text-center text-sm text-slate-500 dark:text-white/50">No one matches that search.</td></tr>}
-            </tbody>
-          </table>
-        </div>
+      {said && <Notice tone="success">{said}</Notice>}
+      <div className="mb-4 flex flex-wrap gap-2">
+        <label className="field field-row !w-auto min-w-[220px] flex-1 !rounded-full !pl-5"><Search size={19} className="flex-none text-mute" aria-hidden /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or email" aria-label="Search people" /></label>
+        <select value={role} onChange={(e) => setRole(e.target.value as Role | '')} aria-label="Role" className="field !w-auto !rounded-full !pl-5 font-semibold"><option value="">Every role</option>{roles.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</select>
       </div>
 
-      <AnimatePresence>
-        {modal?.kind === 'invite' && <InviteModal roles={roles} scopes={scopes} max={myRank} onClose={() => setModal(null)}
-          onDone={(link, expiresAt) => { load(); setModal({ kind: 'link', link, expiresAt, invite: true }); }} />}
-        {modal?.kind === 'edit' && <EditModal user={modal.user} roles={roles} scopes={scopes} max={myRank} onClose={() => setModal(null)}
-          onDone={(msg) => { load(); setModal(null); setFlash(msg); }} />}
-        {modal?.kind === 'link' && <Modal title={modal.invite ? 'Invite ready' : 'Reset link ready'} onClose={() => setModal(null)}><CopyLink link={modal.link} expiresAt={modal.expiresAt} invite={modal.invite} /></Modal>}
-      </AnimatePresence>
+      {!users && !error && <div className="grid gap-2">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-[76px] rounded-lg" />)}</div>}
+      {users && (
+        <ul className="card divide-y divide-line">
+          {shown.map((u) => {
+            const can = (rankOf(u.role) ?? 99) <= mine && (u.role !== 'owner' || me?.user.role === 'owner');
+            return (
+              <li key={u.id} className="grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-x-3.5 gap-y-2.5 p-4 lg:grid-cols-[44px_minmax(0,1.2fr)_110px_minmax(0,1.2fr)_150px_44px]">
+                <Avatar name={u.name} size={44} />
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">{u.name}{u.id === me?.user.id && <span className="font-normal text-mute">(you)</span>}
+                    {u.lockedUntil ? <span className="chip tone-lose"><Lock size={13} aria-hidden />Locked</span> : u.status === 'disabled' ? <span className="chip tone-none">Disabled</span> : null}</p>
+                  <p className="truncate text-[14px] text-soft">{u.email}</p>
+                </div>
+                <dl className="contents text-[14px]">
+                  <div className="max-lg:order-4 max-lg:col-span-2 max-lg:col-start-2 max-lg:flex max-lg:gap-2"><dt className="text-mute lg:sr-only">Role</dt><dd className="text-[15px] font-semibold">{u.roleLabel}</dd></div>
+                  <div className="min-w-0 max-lg:order-5 max-lg:col-span-2 max-lg:col-start-2 max-lg:flex max-lg:gap-2"><dt className="flex-none text-mute lg:sr-only">Sees</dt><dd className="text-soft">{sees(u.scope, scopes)}</dd></div>
+                  <div className="max-lg:order-6 max-lg:col-span-2 max-lg:col-start-2 max-lg:flex max-lg:flex-wrap max-lg:gap-x-4"><dt className="sr">Activity</dt>
+                    <dd className={u.mfa ? 'flex items-center gap-1.5 text-win' : 'flex items-center gap-1.5 text-soft'}>{u.mfa ? <ShieldCheck size={16} aria-hidden /> : <ShieldAlert size={16} aria-hidden />}Two-step {u.mfa ? 'on' : 'off'}</dd>
+                    <dd className="text-mute">{u.lastLoginAt ? `Active ${when(u.lastLoginAt).replace(/^Just/, 'just')}` : 'Not signed in yet'}</dd></div>
+                </dl>
+                <div className="max-lg:order-2">{can && <Actions name={u.name} items={actionsFor(u)} />}</div>
+              </li>
+            );
+          })}
+          {!shown.length && <li className="px-6 py-12 text-center text-soft">Nobody fits that. <button type="button" className="font-semibold text-ink underline underline-offset-4" onClick={() => { setQ(''); setRole(''); setGroup('all'); }}>Show everyone</button></li>}
+        </ul>
+      )}
+
+      {(open?.kind === 'invite' || open?.kind === 'edit') && (
+        <PersonForm key={open.kind} user={open.kind === 'edit' ? open.user : undefined} roles={roles} scopes={scopes} max={mine} onClose={() => setOpen(null)}
+          onDone={(r) => { load(); if (typeof r === 'string') { setOpen(null); setSaid(r); } else setOpen(r); }} />
+      )}
+      {open?.kind === 'link' && <Window title={open.invite ? 'Invitation ready' : 'Password link ready'} onClose={() => setOpen(null)} width={520}><CopyLink {...open} /></Window>}
     </SettingsShell>
   );
 }
-
-function InviteModal({ roles, scopes, max, onClose, onDone }: { roles: RoleInfo[]; scopes: Scopes | null; max: number; onClose: () => void; onDone: (link: string, expiresAt: string) => void }) {
-  const [f, setF] = useState<{ email: string; name: string; role: Role; scope: Scope }>({ email: '', name: '', role: 'viewer', scope: null });
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  async function submit(e: React.FormEvent) {
-    e.preventDefault(); setBusy(true); setErr(null);
-    try { const r = await admin.invite(f); onDone(setPasswordLink(r.invite.token, true), r.invite.expiresAt); }
-    catch (e2) { setErr((e2 as AuthError).message); setBusy(false); }
-  }
-  return (
-    <Modal title="Invite someone" onClose={onClose} wide>
-      {err && <Notice>{err}</Notice>}
-      <form onSubmit={submit} noValidate>
-        <div className="grid gap-x-4 sm:grid-cols-2">
-          <Field label="Work email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoFocus required />
-          <Field label="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-        </div>
-        <RolePicker value={f.role} onChange={(role) => setF({ ...f, role })} roles={roles} max={max} />
-        <ScopePicker value={f.scope} onChange={(scope) => setF({ ...f, scope })} scopes={scopes} />
-        <div className="flex justify-end gap-2 border-t border-slate-100 pt-5 dark:border-white/[0.06]">
-          <button type="button" className={btnGhost} onClick={onClose}>Cancel</button>
-          <button type="submit" className={btnPrimary} disabled={busy || !f.email}>{busy ? 'Creating…' : 'Create invite'}</button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-function EditModal({ user, roles, scopes, max, onClose, onDone }: { user: User; roles: RoleInfo[]; scopes: Scopes | null; max: number; onClose: () => void; onDone: (msg: string) => void }) {
-  const [f, setF] = useState<{ name: string; role: Role; scope: Scope }>({ name: user.name, role: user.role, scope: user.scope });
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  async function submit(e: React.FormEvent) {
-    e.preventDefault(); setBusy(true); setErr(null);
-    try { await admin.update(user.id, f); onDone(`${f.name}'s role and access were updated. Less access takes effect immediately.`); }
-    catch (e2) { setErr((e2 as AuthError).message); setBusy(false); }
-  }
-  return (
-    <Modal title={`Edit ${user.name}`} onClose={onClose} wide>
-      {err && <Notice>{err}</Notice>}
-      <form onSubmit={submit}>
-        <Field label="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-        <RolePicker value={f.role} onChange={(role) => setF({ ...f, role })} roles={roles} max={max} />
-        <ScopePicker value={f.scope} onChange={(scope) => setF({ ...f, scope })} scopes={scopes} />
-        <div className="flex justify-end gap-2 border-t border-slate-100 pt-5 dark:border-white/[0.06]">
-          <button type="button" className={btnGhost} onClick={onClose}>Cancel</button>
-          <button type="submit" className={btnPrimary} disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-

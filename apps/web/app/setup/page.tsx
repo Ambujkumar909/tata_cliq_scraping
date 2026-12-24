@@ -1,11 +1,12 @@
 'use client';
+/** First run: the owner's account, claimed with the code from the server's log. */
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Crown } from 'lucide-react';
-import { auth, AuthError } from '../../lib/auth';
-import { AuthShell, AuthHeading, Field, PasswordField, PrimaryButton, Notice, StrengthMeter, passwordChecks } from '../../components/auth/kit';
+import { auth } from '@/lib/auth';
+import { errorFrom } from '@/lib/messages';
+import { AuthPage, Field, PasswordField, PasswordRules, SubmitButton, passwordChecks } from '@/components/auth/kit';
+import { Notice } from '@/components/ui';
 
-/** First run: the owner account, claimed with the code from the server log. */
 export default function SetupPage() {
   const router = useRouter();
   const [f, setF] = useState({ code: '', name: '', email: '', password: '' });
@@ -18,25 +19,20 @@ export default function SetupPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setError(null);
-    try { await auth.setup(f); router.replace('/'); router.refresh(); }
-    catch (err) { setError((err as AuthError).message); }
-    finally { setBusy(false); }
+    try { await auth.setup(f); router.replace('/'); router.refresh(); } catch (err) { setError(errorFrom(err)); } finally { setBusy(false); }
   }
-
   return (
-    <AuthShell>
-      <div className="mb-5 grid h-12 w-12 place-items-center rounded-2xl bg-gold/15 text-amber-600 dark:text-gold"><Crown size={22} /></div>
-      <AuthHeading title="Set up your workspace" subtitle="Create the owner account. The owner can invite everyone else and decide what each person may see." />
+    <AuthPage title="Set up PriceLens" lead="You are the first one in. Make the owner’s account, then invite everyone else."
+      notes={[{ title: 'Where is the setup code?', text: 'In the server’s log. It is printed there the first time PriceLens starts, so only someone who runs the server can do this.' }, { title: 'What the owner does', text: 'Invites people, and decides which brands and categories each of them sees.' }]}>
       {error && <Notice>{error}</Notice>}
       <form onSubmit={submit} noValidate>
-        <Field label="Setup code" value={f.code} onChange={set('code')} placeholder="XXXX-XXXX-XXXX" autoComplete="off" required className="font-mono uppercase tracking-widest"
-          hint="Printed in the server log when PriceLens started for the first time." />
+        <Field label="Setup code" value={f.code} onChange={set('code')} autoComplete="off" autoFocus required className="num uppercase tracking-[.12em]" />
         <Field label="Your name" value={f.name} onChange={set('name')} autoComplete="name" required />
         <Field label="Work email" type="email" value={f.email} onChange={set('email')} autoComplete="username" required />
         <PasswordField label="Password" value={f.password} onChange={set('password')} autoComplete="new-password" required />
-        <StrengthMeter password={f.password} email={f.email} name={f.name} />
-        <PrimaryButton type="submit" loading={busy} disabled={!ready}>Create owner account</PrimaryButton>
+        <PasswordRules password={f.password} email={f.email} name={f.name} />
+        <SubmitButton loading={busy} disabled={!ready}>Make the owner’s account</SubmitButton>
       </form>
-    </AuthShell>
+    </AuthPage>
   );
 }

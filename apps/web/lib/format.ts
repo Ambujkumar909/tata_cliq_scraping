@@ -1,5 +1,5 @@
 export function inr(n: number | null | undefined): string {
-  if (n == null) return '—';
+  if (n == null) return 'Not given';
   return '₹' + Math.round(n).toLocaleString('en-IN');
 }
 
@@ -14,13 +14,13 @@ export function pct(n: number | null | undefined): string {
  * Deliberately reads `matchedAt`/`searchedAt` rather than the API's `ageHours`:
  * that field is rounded to one decimal for display elsewhere, and multiplying a
  * 0.1-hour-resolution number back up to minutes quantises the answer to
- * 6-minute steps — a comparison made 4 minutes ago rendered as "6 min ago".
+ * 6-minute steps: a comparison made 4 minutes ago rendered as "6 min ago".
  * The precise instant is already on the wire, so use it.
  */
 export function since(iso: string | null | undefined): string {
-  if (!iso) return '—';
+  if (!iso) return 'Not given';
   const ms = Date.now() - new Date(iso).getTime();
-  if (!Number.isFinite(ms)) return '—';
+  if (!Number.isFinite(ms)) return 'Not given';
   const mins = Math.floor(ms / 60000);
   if (mins < 1) return 'moments ago';
   if (mins < 60) return `${mins} min ago`;

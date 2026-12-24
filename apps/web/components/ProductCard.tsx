@@ -1,139 +1,69 @@
 'use client';
-import { motion } from 'framer-motion';
-import { TrendingDown, TrendingUp, Minus, ArrowRight } from 'lucide-react';
-import type { ProductListItem, Platform } from '@/lib/types';
-import { inr, img } from '@/lib/format';
-import { api, PLATFORM_META } from '@/lib/api';
+import { memo } from 'react';
+import type { ProductListItem } from '@/lib/types';
+import { inr } from '@/lib/format';
+import { api } from '@/lib/api';
+import { verdictOf } from '@/lib/price';
+import { MiniRail } from './PriceRail';
+import { Photo } from './ui';
 
-// Hover = intent. Prefetch each uncompared product once per session so the
-// live match is already running (or done) by the time the click lands.
-const prefetched = new Set<string>();
-function prefetchOnHover(p: ProductListItem) {
-  if (p.comparison || prefetched.has(p.id)) return;
-  prefetched.add(p.id);
+// Pointing at a product usually means opening it. Each uncompared one is warmed
+// up once, so the comparison is running, or done, by the time it is pressed.
+const warmed = new Set<string>();
+export function warmUp(p: ProductListItem) {
+  if (p.comparison || warmed.has(p.id)) return;
+  warmed.add(p.id);
   api.prefetch(p.id);
 }
 
-function CheapestPill({ platform }: { platform: Platform }) {
-  const m = PLATFORM_META[platform];
-  return (
-    <span
-      className="chip font-semibold"
-      style={{ background: `${m.color}22`, color: m.soft, boxShadow: `inset 0 0 0 1px ${m.color}55` }}
-    >
-      Cheapest · {m.short}
-    </span>
-  );
+const TONE = { lose: 'text-lose', win: 'text-win', tie: 'text-soft', none: 'text-mute' };
+export function answer(p: ProductListItem) {
+  if (!p.comparison) return { kind: 'none' as const, text: 'Not compared yet', old: false };
+  const v = verdictOf(p.comparison.prices, p.comparison.outcome);
+  const old = v.kind !== 'none' && (p.comparison.pricesOutdated?.length ?? 0) > 0;
+  return { kind: v.kind, text: v.short, old };
 }
 
-export function ProductCard({
-  p,
-  onOpen,
-  index,
-  badge,
-}: {
-  p: ProductListItem;
-  onOpen: () => void;
-  index: number;
-  /** Optional caption laid over the foot of the image — used for "3h ago" on recent searches. */
-  badge?: React.ReactNode;
-}) {
-  const cmp = p.comparison;
-  const prices = cmp?.prices;
-  const competitorMin = prices
-    ? Math.min(...(['myntra', 'ajio'] as Platform[]).map((k) => prices[k] ?? Infinity))
-    : Infinity;
-  const cliq = p.price ?? Infinity;
-  const gap = competitorMin !== Infinity ? cliq - competitorMin : null;
-
+/** One product on the catalogue wall: the photo, the price, and who is cheaper. */
+export const ProductCard = memo(function ProductCard({ p, onOpen, current }: { p: ProductListItem; onOpen: (id: string) => void; current?: boolean }) {
+  const a = answer(p);
   return (
-    <motion.button
-      layout
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: Math.min(index * 0.02, 0.3) }}
-      whileHover={{ y: -6 }}
-      onMouseEnter={() => prefetchOnHover(p)}
-      onFocus={() => prefetchOnHover(p)}
-      onClick={onOpen}
-      className="group relative flex flex-col overflow-hidden rounded-2xl glass glass-hover text-left"
-    >
-      {/* Image */}
-      <div className="relative aspect-[3/4] overflow-hidden bg-slate-100 dark:bg-white/[0.06]">
-        {p.image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={img(p.image)}
-            alt={p.title}
-            loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-          />
-        ) : (
-          <div className="grid h-full w-full place-items-center text-slate-300 dark:text-white/25">No image</div>
-        )}
-        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/25 dark:from-ink-900 to-transparent" />
-        {p.discountPercent ? (
-          <span className="absolute left-3 top-3 chip bg-emerald-500/90 font-bold text-ink-950">
-            {p.discountPercent}% OFF
-          </span>
-        ) : null}
-        {cmp?.cheapest ? (
-          <div className="absolute right-3 top-3">
-            <CheapestPill platform={cmp.cheapest.platform} />
-          </div>
-        ) : null}
-        {/* Sits on the gradient the image already carries, so it stays readable
-            whatever the photo behind it. */}
-        {badge ? <div className="absolute bottom-2 left-3">{badge}</div> : null}
-      </div>
-
-      {/* Body */}
-      <div className="flex flex-1 flex-col gap-2 p-4">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-white/50">{p.brand}</span>
-          {p.rating ? <span className="text-xs text-emerald-600 dark:text-emerald-300">★ {p.rating.toFixed(1)}</span> : null}
-        </div>
-        <h3 className="line-clamp-2 text-sm font-medium text-slate-800 dark:text-white/90">{p.title}</h3>
-
-        <div className="mt-auto flex items-baseline gap-2 pt-1">
-          <span className="font-display text-xl font-bold text-slate-900 dark:text-white">{inr(p.price)}</span>
-          {p.mrp && p.mrp !== p.price ? (
-            <span className="text-sm text-slate-400 dark:text-white/40 line-through">{inr(p.mrp)}</span>
-          ) : null}
-        </div>
-
-        {/* Comparison strip */}
-        {cmp && cmp.matchedCount > 0 ? (
-          <div className="mt-1 flex items-center gap-3 border-t border-slate-200 dark:border-white/[0.08] pt-2 text-xs">
-            {(['myntra', 'ajio'] as Platform[]).map((k) =>
-              prices?.[k] != null ? (
-                <span key={k} className="flex items-center gap-1.5 text-slate-500 dark:text-white/50">
-                  <span className="h-2 w-2 rounded-full" style={{ background: PLATFORM_META[k].color }} />
-                  {inr(prices[k])}
-                </span>
-              ) : null,
-            )}
-            {gap != null && gap !== 0 ? (
-              <span
-                className={`ml-auto flex items-center gap-1 font-semibold ${
-                  gap > 0 ? 'text-rose-600 dark:text-rose-300' : 'text-emerald-600 dark:text-emerald-300'
-                }`}
-              >
-                {gap > 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
-                {gap > 0 ? `+${inr(gap)}` : inr(Math.abs(gap))}
-              </span>
-            ) : (
-              <span className="ml-auto flex items-center gap-1 text-slate-400 dark:text-white/40">
-                <Minus size={12} /> match
-              </span>
-            )}
-          </div>
-        ) : (
-          <div className="mt-1 flex items-center gap-1.5 border-t border-slate-200 dark:border-white/[0.08] pt-2 text-xs text-slate-400 dark:text-white/40">
-            <ArrowRight size={12} /> Tap to compare live
-          </div>
-        )}
-      </div>
-    </motion.button>
+    <button type="button" onClick={() => onOpen(p.id)} onPointerEnter={() => warmUp(p)} onFocus={() => warmUp(p)}
+      className="lazy-row group flex w-full flex-col rounded-lg text-left" aria-current={current || undefined}>
+      <span className={`relative block w-full overflow-hidden rounded-lg transition-shadow duration-300 group-hover:shadow-lift ${current ? 'ring-2 ring-ink ring-offset-4 ring-offset-ground' : ''}`}>
+        <Photo src={p.image} className="aspect-[4/5] [&>img]:transition-transform [&>img]:duration-700 [&>img]:ease-out motion-safe:group-hover:[&>img]:scale-[1.035]" />
+      </span>
+      <span className="mt-3 block text-[14px] font-semibold leading-tight">{p.brand}</span>
+      <span className="mt-0.5 line-clamp-2 min-h-[2.7em] text-[14px] leading-[1.35] text-soft lg:line-clamp-1 lg:min-h-0">{p.title.startsWith(p.brand) ? p.title.slice(p.brand.length).trim() : p.title}</span>
+      <span className="mt-2 flex flex-wrap items-baseline gap-x-2">
+        <span className="price text-[22px]">{inr(p.price)}</span>
+        {p.mrp && p.mrp !== p.price ? <span className="num text-[14px] text-mute line-through">{inr(p.mrp)}</span> : null}
+      </span>
+      <span className={`mt-1 block text-[14px] font-semibold num ${TONE[a.kind]}`}>{a.text}</span>
+      {a.old && <span className="block text-[13px] text-warn">Prices need a refresh</span>}
+      {p.comparison ? <span className="mt-2.5 block"><MiniRail prices={p.comparison.prices} /></span> : null}
+    </button>
   );
-}
+});
+
+/** The same product as a row, for reading many quickly. */
+export const ProductRow = memo(function ProductRow({ p, onOpen, current }: { p: ProductListItem; onOpen: (id: string) => void; current?: boolean }) {
+  const a = answer(p);
+  const prices = p.comparison?.prices;
+  const cell = (n: number | undefined, best: boolean) => <span className={`num hidden text-right text-[15px] lg:block ${n == null ? 'text-mute' : best ? 'font-bold' : 'text-soft'}`}>{n == null ? '–' : inr(n)}</span>;
+  const best = p.comparison?.cheapest?.platform;
+  return (
+    <button type="button" onClick={() => onOpen(p.id)} onPointerEnter={() => warmUp(p)} onFocus={() => warmUp(p)} aria-current={current || undefined}
+      className={`row-products grid w-full px-3 py-2.5 text-left transition-colors hover:bg-sunk ${current ? 'bg-sunk' : ''}`}>
+      <Photo src={p.image} className="h-[60px] w-12 rounded-sm" />
+      <span className="min-w-0">
+        <span className="block truncate text-[14px] font-semibold">{p.brand}</span>
+        <span className="line-clamp-2 text-[14px] leading-snug text-soft lg:line-clamp-1">{p.title.startsWith(p.brand) ? p.title.slice(p.brand.length).trim() : p.title}</span>
+      </span>
+      <span className="text-right lg:hidden"><span className="price block text-[17px]">{inr(p.price)}</span><span className={`num block text-[13px] font-semibold ${TONE[a.kind]}`}>{a.text}</span></span>
+      {cell(p.price ?? undefined, best === 'tatacliq')}{cell(prices?.myntra, best === 'myntra')}{cell(prices?.ajio, best === 'ajio')}
+      <span className="hidden xl:block">{prices ? <MiniRail prices={prices} /> : null}</span>
+      <span className={`num hidden text-right text-[14px] font-semibold lg:block ${TONE[a.kind]}`}>{a.text}</span>
+    </button>
+  );
+});
