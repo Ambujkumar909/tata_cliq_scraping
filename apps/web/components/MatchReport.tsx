@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Check, CircleAlert, ExternalLink, Lightbulb, Printer, RefreshCw } from 'lucide-react';
-import type { MatchReport as Report, ReportCell, ReportColumn, ReportGroup, ReportRow, Verdict } from '@/lib/types';
+import type { MatchReport as Report, ReportCell, ReportColumn, ReportGroup, ReportRow } from '@/lib/types';
 import { api } from '@/lib/api';
 import { since } from '@/lib/format';
 import { SHOP, verdictOf } from '@/lib/price';
@@ -19,12 +19,6 @@ import SizeChartTable from './SizeChartTable';
 import { AjioChart } from './AjioChart';
 import { Busy, Notice, Photo, ShopMark } from './ui';
 
-const VERDICT: Record<Verdict, { dot: string; said: string }> = {
-  best: { dot: 'bg-win', said: 'agrees or is better' },
-  moderate: { dot: 'bg-transparent', said: '' },
-  low: { dot: 'bg-lose', said: 'differs or is worse' },
-  na: { dot: 'bg-transparent', said: '' },
-};
 const GROUP: Record<ReportGroup['id'], { title: string; note?: string }> = {
   pricing: { title: 'Price and offers' }, product: { title: 'Product' }, specifications: { title: 'Specifications' },
   content: { title: 'Listing quality', note: 'How much each shop tells the shopper.' },
@@ -33,6 +27,8 @@ const GROUP: Record<ReportGroup['id'], { title: string; note?: string }> = {
 const ORDER: ReportGroup['id'][] = ['pricing', 'product', 'specifications', 'content', 'scores'];
 // Shown large on the stage, so the table does not repeat them.
 const ON_STAGE = new Set(['Product Image']);
+// Who is cheaper is said on the stage, in red or green. A mark here would call the dearer shop the odd one out.
+const UNMARKED = new Set(['Selling Price']);
 
 /** A found pair counts as matched only once it is proven. */
 const stateOf = (c: ReportColumn) => (c.status === 'matched' && c.proven === false ? 'pending_review' : c.status);
@@ -42,16 +38,16 @@ const isLow = (c: ReportCell | undefined, source?: ReportCell) => c?.verdict ===
 const differs = (r: ReportRow) => r.cells.some((c) => isLow(c, r.cells[0]));
 const tidy = (v: string) => v.replace(/% OFF$/, '% off').replace(/^In Stock$/i, 'In stock').replace(/^Out of Stock$/i, 'Out of stock').replace(/(\d)★/, '$1 of 5');
 
-function Value({ cell, first, column, source, strong }: { cell?: ReportCell; first?: ReportCell; column: ReportColumn; source: boolean; strong?: boolean }) {
+function Value({ cell, first, column, source, strong, unmarked }: { cell?: ReportCell; first?: ReportCell; column: ReportColumn; source: boolean; strong?: boolean; unmarked?: boolean }) {
   if (!filled(cell)) {
     if (source && cell?.value === '—') return <span className="text-mute">Reference</span>;
     return <span className="text-mute">{column.status !== 'matched' && !source ? 'No match' : 'Not available'}</span>;
   }
-  const v = VERDICT[cell!.verdict === 'low' && !isLow(cell, first) ? 'moderate' : cell!.verdict];
+  const marked = !source && !unmarked && isLow(cell, first);
   return (
     <span className={`flex items-start gap-2 ${strong ? 'font-bold' : ''}`}>
-      {!source && <span aria-hidden className={`mt-[.5em] h-2 w-2 flex-none rounded-full ${v.dot}`} />}
-      <span className="min-w-0 break-words">{tidy(cell!.value!)}{!source && v.said ? <span className="sr">, {v.said}</span> : null}</span>
+      {!source && <span aria-hidden className={`mt-[.5em] h-2 w-2 flex-none rounded-full ${marked ? 'bg-warn' : ''}`} />}
+      <span className="min-w-0 break-words">{tidy(cell!.value!)}{marked && <span className="sr">, differs or is the weaker figure</span>}</span>
     </span>
   );
 }
@@ -86,7 +82,7 @@ function Fields({ groups, columns, prices }: { groups: ReportGroup[]; columns: R
               {columns.map((c, i) => (
                 <td key={c.key} className="flex items-start gap-2 py-1 align-top md:table-cell md:border-t md:border-line md:py-3 md:pr-5">
                   <span className="md:hidden"><ShopMark shop={c.platform} /><span className="sr">{SHOP[c.platform]?.name}: </span></span>
-                  <Value cell={r.cells.find((x) => x.column === c.key)} first={r.cells[0]} column={c} source={i === 0} strong={r.emphasis} />
+                  <Value cell={r.cells.find((x) => x.column === c.key)} first={r.cells[0]} column={c} source={i === 0} strong={r.emphasis} unmarked={UNMARKED.has(r.label)} />
                 </td>
               ))}
             </tr>
@@ -203,13 +199,13 @@ export function MatchReport({ productId }: { productId: string }) {
           {old.length > 0 && <Notice tone="warn" className=""><b>These prices may have changed.</b> {old.map((c) => `${SHOP[c.platform].name} was read ${c.priceAt ? since(c.priceAt) : 'at an unknown time'}`).join(', ')}. Refresh to read today’s.</Notice>}
           {unproven.map((c) => <Notice key={c.key} tone="warn" className=""><b>{SHOP[c.platform].name}: {shopStatus(stateOf(c)).label.toLowerCase()}.</b> {shopStatus(stateOf(c)).detail}{stateOf(c) === 'pending_review' && <> <Link href="/review" className="no-print whitespace-nowrap font-semibold underline underline-offset-4">Go to review</Link></>}</Notice>)}
           {missing.length > 0 && <Notice tone="info" className="">Some {missing.map((c) => SHOP[c.platform].name).join(' and ')} details aren’t available yet. Fields marked “Not available” are missing, not different.</Notice>}
-          {sizes && sizesDiffer > 0 && <Notice tone={sizes.major ? 'error' : 'warn'} className=""><b>The size charts differ</b> on {sizesDiffer} of {sizes.comparedCells} shared measurements. <a href="#sizes" className="no-print whitespace-nowrap font-semibold underline underline-offset-4">See the size charts</a></Notice>}
+          {sizes && sizesDiffer > 0 && <Notice tone="warn" className=""><b>The size charts differ</b> on {sizesDiffer} of {sizes.comparedCells} shared measurements. <a href="#sizes" className="no-print whitespace-nowrap font-semibold underline underline-offset-4">See the size charts</a></Notice>}
         </div>
       )}
 
       {(why.length > 0 || against.length > 0 || notes.length > 0) && (
         <section className="card mt-5 grid gap-x-10 gap-y-7 p-5 md:grid-cols-2 md:p-7 lg:grid-cols-[.9fr_.9fr_1.3fr]" aria-label="Why this result">
-          <Points title="Why it is the same product" icon={<Check size={18} className="text-win" aria-hidden />} items={why} />
+          <Points title="Why it is the same product" icon={<Check size={18} className="text-mute" aria-hidden />} items={why} />
           <Points title="What differs" icon={<CircleAlert size={18} className="text-warn" aria-hidden />} items={against} />
           <Points title="Worth knowing" icon={<Lightbulb size={18} className="text-mute" aria-hidden />} items={notes} />
         </section>
@@ -224,10 +220,7 @@ export function MatchReport({ productId }: { productId: string }) {
           <button type="button" aria-pressed={onlyDifferent} disabled={!differences} onClick={() => setOnlyDifferent((x) => !x)} className={`btn no-print ${onlyDifferent ? 'btn-main' : 'btn-line'}`}>{differences ? <>Only what differs<span className="num opacity-70">{differences}</span></> : 'No differences found'}</button>
         </div>
         <Fields groups={groups} columns={columns} prices={data.summary.prices} />
-        <p className="mt-6 flex flex-wrap gap-x-6 gap-y-1 text-[14px] text-soft">
-          <span className="inline-flex items-center gap-2"><span aria-hidden className="h-2 w-2 rounded-full bg-win" />Agrees with Tata CLiQ, or the better figure</span>
-          <span className="inline-flex items-center gap-2"><span aria-hidden className="h-2 w-2 rounded-full bg-lose" />Differs, or the weaker figure</span>
-        </p>
+        <p className="mt-6 flex items-center gap-2 text-[14px] text-soft"><span aria-hidden className="h-2 w-2 flex-none rounded-full bg-warn" />Differs from Tata CLiQ, or is the weaker figure</p>
       </section>
 
       {/* Paper has no links to press, so the addresses are written out. */}

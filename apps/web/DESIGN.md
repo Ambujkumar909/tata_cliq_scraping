@@ -31,7 +31,7 @@ A click is a press or a choice from a list. Typing is counted as one.
 
 - **Photo, then the three prices on one rail.** People recognise a garment before they read its name. The prices share one scale, so the distance between them is the size of the gap: length is read faster and more exactly than digits.
 - **The lowest price is named in words as well as marked in colour.** Nothing rests on colour alone.
-- **Red and green are kept for one meaning each**: Tata CLiQ is dearer, Tata CLiQ is lowest. They appear nowhere else, so they are noticed.
+- **Red and green are kept for one meaning each**: Tata CLiQ is dearer, Tata CLiQ is lowest. No other result in a report uses them, so they are noticed. Any other difference is amber, and what agrees has no mark.
 - **A gap in the data is grey and says why.** It is never drawn as a difference.
 
 ## Size charts
@@ -44,7 +44,7 @@ A click is a press or a choice from a list. Typing is counted as one.
 
 - **One question at a time.** A list of forty invites putting off; one question with two answers does not.
 - **The photos come first and largest**, because they settle most pairs. The facts that agree or differ sit under them.
-- **The two answers are the same size**, so the design does not lean on the person. They stay in view while the page scrolls.
+- **The two answers are the same size and weight, in the same colours**, so the design does not lean on the person. They stay in view while the page scrolls.
 - **An answer can be taken back for six seconds** before it is sent. That makes it safe to be quick.
 
 ## Automatic updates
