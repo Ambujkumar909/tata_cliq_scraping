@@ -23,7 +23,7 @@ type Unit = 'inch' | 'cm';
 const DOT: Record<Platform, string> = { tatacliq: 'bg-cliq', myntra: 'bg-myntra', ajio: 'bg-ajio' };
 // Each shop keeps its own lane, so marks in a straight column agree and none hides another.
 const LANE: Record<Platform, number> = { tatacliq: 0, myntra: 10, ajio: 20 };
-const SEVERITY = { major: { chip: 'tone-lose', bar: 'bg-lose', cell: 'bg-lose-bg text-lose' }, minor: { chip: 'tone-warn', bar: 'bg-warn', cell: 'bg-warn-bg text-warn' } };
+const SEVERITY = { major: { chip: 'bg-warn text-surface', bar: 'bg-warn', cell: 'bg-warn text-surface' }, minor: { chip: 'tone-warn', bar: 'bg-warn', cell: 'bg-warn-bg text-warn' } };
 
 const show = (n: number, unit: Unit) => String(Number(n.toFixed(unit === 'inch' ? 2 : 1)));
 const span = (v: SizeMeasurement | null | undefined, unit: Unit): [number, number] | null => {
@@ -88,7 +88,7 @@ function Line({ row, cell, platforms, unit, lo, hi }: { row: SizeChartRow; cell?
 
 function Result({ cell, unit, count }: { cell?: SizeChartCell; unit: Unit; count: number }) {
   if (cell?.status === 'mismatch' && cell.severity) return <span className={`chip num ${SEVERITY[cell.severity].chip}`}>{gap(cell.delta ?? 0, unit)} apart</span>;
-  if (cell?.status === 'match') return <span className="text-[14px] font-semibold text-win">Agree</span>;
+  if (cell?.status === 'match') return <span className="text-[14px] font-semibold text-soft">Agree</span>;
   if (cell?.status === 'incomparable') return <span className="text-[14px] text-soft">Measured differently</span>;
   return <span className="text-[14px] text-mute">{count === 1 ? 'One shop only' : 'No data'}</span>;
 }
@@ -168,7 +168,7 @@ export default function SizeChartTable({ chart, readAt }: { chart: SizeChartComp
             const c = counts[a.key], active = a.key === axis.key;
             return (
               <button key={a.key} type="button" aria-pressed={active} onClick={() => setPicked(a.key)} className={`btn btn-sm flex-none ${active ? 'btn-main' : 'btn-bare'}`}>
-                {a.label}{c.differ > 0 && <span className={`num rounded-full px-1.5 text-[12px] font-bold leading-[18px] ${active ? 'bg-on-act text-act' : 'bg-lose-bg text-lose'}`}>{c.differ}<span className="sr"> differ</span></span>}
+                {a.label}{c.differ > 0 && <span className={`num rounded-full px-1.5 text-[12px] font-bold leading-[18px] ${active ? 'bg-on-act text-act' : 'bg-warn-bg text-warn'}`}>{c.differ}<span className="sr"> differ</span></span>}
               </button>
             );
           })}

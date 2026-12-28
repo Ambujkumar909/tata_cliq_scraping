@@ -47,11 +47,11 @@ function Filled({ data }: { data: NonNullable<ImportJob['completeness']> }) {
 
 export function ImportProgress({ job }: { job: ImportJob }) {
   const parts = [
-    { n: job.matched, label: 'Matched', colour: 'var(--win)' },
+    { n: job.matched, label: 'Matched', colour: 'var(--act)' },
     { n: job.review ?? 0, label: 'Waiting for review', colour: 'var(--warn)' },
     { n: job.noMatch, label: 'No match', colour: 'var(--edge)' },
     { n: job.notChecked ?? 0, label: 'Not checked', colour: 'color-mix(in srgb, var(--edge) 50%, transparent)' },
-    { n: job.failed, label: 'Not on Tata CLiQ', colour: 'var(--lose)' },
+    { n: job.failed, label: 'Not on Tata CLiQ', colour: 'color-mix(in srgb, var(--warn) 45%, transparent)' },
   ];
   const n = (x: number) => x.toLocaleString('en-IN');
   const said = isRechecking(job)

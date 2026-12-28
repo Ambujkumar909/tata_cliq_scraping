@@ -57,7 +57,7 @@ export function MatchTask({ item, canDecide, onDecide, onSkip, more }: { item: R
   const { dx, props } = useSwipe(canDecide, onDecide);
   return (
     <article className="card relative overflow-clip" {...props}>
-      {Math.abs(dx) > 30 && <span aria-hidden className={`absolute top-6 z-10 rounded-full px-5 py-2.5 text-[17px] font-bold ${dx > 0 ? 'left-5 bg-win-bg text-win' : 'right-5 bg-lose-bg text-lose'} ${Math.abs(dx) > 110 ? 'ring-2 ring-current' : ''}`}>{dx > 0 ? 'Same product' : 'Different'}</span>}
+      {Math.abs(dx) > 30 && <span aria-hidden className={`absolute top-6 z-10 rounded-full px-5 py-2.5 text-[17px] font-bold bg-act text-on-act ${dx > 0 ? 'left-5' : 'right-5'} ${Math.abs(dx) > 110 ? 'ring-2 ring-current' : ''}`}>{dx > 0 ? 'Same product' : 'Different'}</span>}
       <div className="grid gap-x-10 p-4 md:p-7 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <div className="mx-auto grid w-full max-w-[720px] grid-cols-2 gap-3 md:gap-5"><Side side={a} shop="tatacliq" big={big} onBig={setBig} /><Side side={b} shop={item.platform} /></div>
         <div className="mt-6 xl:mt-0">
@@ -77,8 +77,8 @@ export function MatchTask({ item, canDecide, onDecide, onSkip, more }: { item: R
       </div>
       {canDecide ? (
         <div className="sticky bottom-[calc(57px+env(safe-area-inset-bottom))] flex items-center gap-2 border-t border-line bg-surface p-3 md:bottom-0 md:p-5">
-          <button type="button" onClick={() => onDecide('same')} className="btn btn-main flex-1 max-md:!px-3 md:!min-h-[52px]"><Check size={19} aria-hidden />Same product</button>
-          <button type="button" onClick={() => onDecide('different')} className="btn btn-line flex-1 max-md:!px-3 md:!min-h-[52px]"><X size={19} aria-hidden />Different</button>
+          <button type="button" onClick={() => onDecide('same')} className="btn btn-line flex-1 max-md:!px-2 md:!min-h-[52px]"><Check size={19} aria-hidden />Same product</button>
+          <button type="button" onClick={() => onDecide('different')} className="btn btn-line flex-1 max-md:!px-2 md:!min-h-[52px]"><X size={19} aria-hidden />Different</button>
           {more && <button type="button" onClick={onSkip} className="btn btn-bare max-md:w-11 max-md:!px-0" aria-label="Decide later"><SkipForward size={18} aria-hidden /><span className="max-md:hidden">Later</span></button>}
         </div>
       ) : <p className="border-t border-line bg-sunk px-5 py-4 text-center text-[15px] text-soft">Your role can view these pairs. A reviewer or an admin decides them.</p>}
